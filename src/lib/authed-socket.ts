@@ -61,11 +61,11 @@ export function createAuthedSocket(url: string, options: AuthedSocketOptions = {
 
   const start = () => {
     const user = auth.currentUser;
-    if (!user) return; // stay disconnected while logged out
+    if (!user) {return;} // stay disconnected while logged out
     user
       .getIdToken()
       .then((token) => {
-        if (!socket.active) return; // closed before we got a token
+        if (!socket.active) {return;} // closed before we got a token
         socket.auth = { token };
         socket.connect();
       })

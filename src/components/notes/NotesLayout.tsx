@@ -675,14 +675,14 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
   }, [safeFilteredNotes, user?.uid, visibleFolderIds]);
 
   const getOwnerName = (note: Note): string | null => {
-    if ((note as any).ownerName) return (note as any).ownerName;
-    if ((note as any).owner?.displayName) return (note as any).owner.displayName;
+    if ((note as any).ownerName) {return (note as any).ownerName;}
+    if ((note as any).owner?.displayName) {return (note as any).owner.displayName;}
     if (note.ownerId) {
       const found = users?.find(
         (u: any) => u.uid === note.ownerId || u._id === note.ownerId || u.id === note.ownerId
       );
-      if (found?.displayName) return found.displayName;
-      if (found?.email) return found.email;
+      if (found?.displayName) {return found.displayName;}
+      if (found?.email) {return found.email;}
     }
     return null;
   };
