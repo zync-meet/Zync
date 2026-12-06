@@ -77,7 +77,7 @@ const Groq = require('groq-sdk'); // WHAT: Import the Groq SDK. WHY: To interact
 
 // WHAT: Initialize the Groq client if an API key is available. WHY: To avoid crashing if the API key is missing and allow a fallback logic.
 const groq = process.env.GROQ_API_KEY
-  ? new Groq({ apiKey: process.env.GROQ_API_KEY }) // WHAT: Create Groq instance. WHY: To authenticate requests using the provided key.
+  ? new Groq({ apiKey: process.env.GROQ_API_KEY, timeout: 20000, maxRetries: 1 }) // WHAT: Create Groq instance. WHY: To authenticate requests using the provided key.
   : null; // WHAT: Set groq to null. WHY: To signify that the Groq service is unavailable.
 const MODEL_NAME = process.env.GROQ_FAST_MODEL || 'openai/gpt-oss-20b'; // WHAT: Define the LLM model to use. WHY: To specify which model should handle the commit message analysis.
 

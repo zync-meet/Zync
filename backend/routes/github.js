@@ -210,6 +210,7 @@ router.post('/connect', verifyToken, async (req, res) => {
     }
 
     await cache.delByPattern(`gh:*:${uid}*`).catch(() => {});
+    await cache.invalidate(`user:me:${uid}`);
 
     res.json({
       message: 'GitHub connected successfully',
@@ -250,6 +251,7 @@ router.delete('/disconnect', verifyToken, async (req, res) => {
     }
 
     await cache.delByPattern(`gh:*:${uid}*`).catch(() => {});
+    await cache.invalidate(`user:me:${uid}`);
     res.json({ message: 'GitHub disconnected successfully' });
   } catch (error) {
     console.error('Error disconnecting GitHub:', error.message);
@@ -319,6 +321,7 @@ router.post('/callback', verifyToken, async (req, res) => {
     );
 
     await cache.delByPattern(`gh:*:${uid}*`).catch(() => {});
+    await cache.invalidate(`user:me:${uid}`);
 
     res.json({
       message: 'GitHub connected successfully',
@@ -336,7 +339,13 @@ router.get('/repos', verifyToken, async (req, res) => {
   const uid = req.user.uid;
 
   try {
-    const cached = await cache.getJson(`gh:repos:${uid}`);
+    // Cache key MUST include page/per_page and be identical for read and write
+    // (it previously read `gh:repos:<uid>` but wrote `gh:repos:<uid>:<page>`,
+    // so the cache was never hit).
+    const reqPage = Math.max(parseInt(req.query.page) || 1, 1);
+    const reqPerPage = Math.min(Math.max(parseInt(req.query.per_page) || 30, 1), 100);
+    const reposCacheKey = `gh:repos:${uid}:${reqPage}:${reqPerPage}`;
+    const cached = await cache.getJson(reposCacheKey);
     if (cached) return res.json(cached);
 
     const user = await User.findOne({ uid }).lean();
@@ -358,8 +367,8 @@ router.get('/repos', verifyToken, async (req, res) => {
       return res.status(500).json({ message: 'Invalid stored token' });
     }
 
-    const page = parseInt(req.query.page) || 1;
-    const per_page = parseInt(req.query.per_page) || 30;
+    const page = reqPage;
+    const per_page = reqPerPage;
 
     const cacheKey = `repos_${uid}_${page}_${per_page}`;
     const githubResponse = await fetchWithEtag('https://api.github.com/user/repos', {
@@ -379,7 +388,7 @@ router.get('/repos', verifyToken, async (req, res) => {
     const hasNextPage = !!(linkHeader && linkHeader.includes('rel="next"'));
     const result = { repos: githubResponse.data, hasNextPage, page };
 
-    cache.setJson(`gh:repos:${uid}:${page}`, result, 300);
+    cache.setJson(reposCacheKey, result, 300);
     res.json(result);
 
   } catch (error) {
@@ -432,6 +441,7 @@ router.post('/install', verifyToken, async (req, res) => {
 
     res.json({ message: 'GitHub App Installation Connected', user: normalizeDoc(updatedUser) });
     cache.delByPattern(`gh:*:${uid}*`).catch(() => {});
+    cache.invalidate(`user:me:${uid}`);
     invalidateInstallationCaches(uid).catch(() => {});
   } catch (error) {
     console.error('Error saving installation ID:', error);

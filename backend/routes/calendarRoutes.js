@@ -139,7 +139,7 @@ router.get('/holidays', verifyToken, async (req, res) => {
         const url = `https://date.nager.at/api/v3/PublicHolidays/${year}/${countryCode}`;
         // Declares a constant variable 'response' and assigns it the result of an asynchronous 'fetch' request to the constructed 'url'. 'await' pauses execution until the promise returned by 'fetch' resolves.
         // This sends an HTTP request to the external Nager.Date API to retrieve the holiday data, which is an asynchronous operation.
-        const response = await fetch(url);
+        const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
 
         // This is an if statement that checks if the 'status' property of the 'response' object is strictly equal to 404.
         // This checks if the external API responded with a "Not Found" status, indicating that no holiday data exists for the given country code, which is a specific error case to handle.
@@ -202,7 +202,7 @@ router.get('/countries', verifyToken, async (_req, res) => {
     try {
         // Declares a constant variable 'response' and assigns it the result of an asynchronous 'fetch' request to the Nager.Date API's 'AvailableCountries' endpoint. 'await' pauses execution until the promise resolves.
         // This sends an HTTP request to the external Nager.Date API to retrieve the list of available countries, which is an asynchronous operation.
-        const response = await fetch('https://date.nager.at/api/v3/AvailableCountries');
+        const response = await fetch('https://date.nager.at/api/v3/AvailableCountries', { signal: AbortSignal.timeout(8000) });
 
         // This is an if statement that checks if the 'ok' property of the 'response' object is 'false'.
         // This checks if the external API request was unsuccessful (e.g., 5xx server error, 4xx client error), indicating a general failure to retrieve data.

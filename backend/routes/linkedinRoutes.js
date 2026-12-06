@@ -114,6 +114,33 @@ if (!LINKEDIN_CLIENT_ID) {
 // This is needed to define the URL of the frontend application, which is used for redirecting users after authentication, allowing for different environments (production, development).
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 
+const STATE_COOKIE = 'linkedin_oauth_state';
+const STATE_TTL_MS = 10 * 60 * 1000;
+
+const readCookie = (req, name) => {
+  const header = req.headers.cookie;
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    if (part.slice(0, idx).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+};
+
+const statesMatch = (a, b) => {
+  if (!a || !b) return false;
+  const ba = Buffer.from(String(a));
+  const bb = Buffer.from(String(b));
+  return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+};
+
 // Defines an HTTP GET route for the '/auth' path using the Express router.
 // This endpoint initiates the LinkedIn OAuth flow by redirecting the user to LinkedIn's authorization page.
 router.get('/auth', (req, res) => {
@@ -134,6 +161,17 @@ router.get('/auth', (req, res) => {
 
   // Constructs the full LinkedIn authorization URL with all necessary parameters.
   // This is needed to build the complete URL for LinkedIn's authorization endpoint, including all necessary parameters like client ID, redirect URI, state, and requested scopes, to initiate the OAuth flow.
+  // Bind the OAuth state to this browser (CSRF protection). It is verified in
+  // the callback; without this check an attacker could log a victim into an
+  // account of the attacker's choosing.
+  res.cookie(STATE_COOKIE, state, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: STATE_TTL_MS,
+    path: '/api/linkedin',
+  });
+
   const authUrl = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${LINKEDIN_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}&scope=${encodeURIComponent(scope)}`;
 
   // Redirects the user's browser to the constructed LinkedIn authorization URL.
@@ -149,7 +187,16 @@ router.get('/callback', async (req, res) => {
   }
   // Uses destructuring assignment to extract 'code', 'error', and 'error_description' from the request's query parameters.
   // This is needed to retrieve the authorization code (if successful) or error information (if unsuccessful) sent by LinkedIn in the redirect URL.
-  const { code, error, error_description } = req.query;
+  const { code, error, error_description, state } = req.query;
+  const expectedState = readCookie(req, STATE_COOKIE);
+  // One-time use: clear the cookie whatever the outcome.
+  res.clearCookie(STATE_COOKIE, { path: '/api/linkedin' });
+
+  if (!statesMatch(state, expectedState)) {
+    return res.redirect(
+      `${FRONTEND_URL}/login?error=${encodeURIComponent('Invalid login state, please try again')}`
+    );
+  }
 
   // Checks if an 'error' parameter was received from LinkedIn.
   // This is needed to detect if LinkedIn returned an error during the authorization process, indicating the user denied access or an issue occurred.
@@ -243,6 +290,14 @@ router.get('/callback', async (req, res) => {
     // Extracts the user's email from the profile data.
     // This is needed to extract the user's email address, which is essential for identifying or creating a user in Firebase Authentication.
     const email = profile.email;
+
+    // Never attach a LinkedIn login to an existing account (matched by email)
+    // unless LinkedIn itself says the address is verified.
+    if (!email || profile.email_verified !== true) {
+      return res.redirect(
+        `${FRONTEND_URL}/login?error=${encodeURIComponent('LinkedIn email is not verified')}`
+      );
+    }
     // Constructs a unique user ID (UID) for Firebase, prefixed with 'linkedin:'.
     // This is needed to create a unique user ID (UID) for Firebase that clearly indicates the user originated from LinkedIn, using LinkedIn's unique subject identifier.
     const uid = `linkedin:${profile.sub}`;

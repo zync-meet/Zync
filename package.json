@@ -190,6 +190,8 @@
       "ajv-keywords": "3.5.2"
     },
     "cross-spawn": "^7.0.6",
-    "@tootallnate/once": "^3.0.1"
+    "@tootallnate/once": "^3.0.1",
+    "@grpc/grpc-js": "^1.14.7",
+    "ws": "^8.23.1"
   }
 }

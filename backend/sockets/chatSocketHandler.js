@@ -75,7 +75,8 @@
  */
 const Message = require('../models/Message'); // WHAT: Import Message model. WHY: Needed to query and save chat messages in the database.
 const mongoose = require('mongoose'); // WHAT: Import mongoose. WHY: Needed to check database connection status before performing operations.
-const { verifySocketHandshake } = require('./socketAuth'); // WHAT: Import socket auth. WHY: Verify the Firebase ID token in the handshake so users cannot impersonate other uids.
+const { verifySocketHandshake } = require('./socketAuth');
+const { isChatParticipant, isValidChatPair, isValidId } = require('./socketAccess'); // WHAT: Import socket auth. WHY: Verify the Firebase ID token in the handshake so users cannot impersonate other uids.
 const logger = console; // WHAT: Assign console to logger. WHY: Provides a simple logging mechanism for socket events.
 
 /** Helper: is Mongoose connected? */
@@ -181,7 +182,8 @@ module.exports = (io) => { // WHAT: Export a function accepting the Socket.IO in
     }
 
 
-    socket.on('send-message', async (payload) => { // WHAT: Listen for outgoing messages. WHY: Handles user sending a text/file.
+    socket.on('send-message', async (payload) => {
+      payload = payload || {}; // WHAT: Listen for outgoing messages. WHY: Handles user sending a text/file.
       if (!isDbReady()) { // WHAT: Check DB status. WHY: Can't save message if DB is down.
         socket.emit('chat-error', { error: 'Database not available' }); // WHAT: Emit error to sender. WHY: Informs UI of failure.
         return; // WHAT: Abort. WHY: DB unavailable.
@@ -201,6 +203,18 @@ module.exports = (io) => { // WHAT: Export a function accepting the Socket.IO in
           projectName, // WHAT: Related project name. WHY: Context.
           projectOwnerId, // WHAT: Owner of related project. WHY: Context/permissions.
         } = payload;
+
+        // Authorization: the sender must be a participant of this chat and the
+        // receiver must be the other participant. Otherwise any user could post
+        // into (or impersonate traffic in) any conversation.
+        if (!isValidChatPair(chatId, userId, receiverId)) {
+          socket.emit('chat-error', { error: 'Not allowed to send to this chat' });
+          return;
+        }
+        if (text != null && (typeof text !== 'string' || text.length > 10000)) {
+          socket.emit('chat-error', { error: 'Invalid message' });
+          return;
+        }
 
         const msg = await Message.create({ // WHAT: Insert message into DB. WHY: Persists chat history.
           chatId, // WHAT: Assign chat ID. WHY: DB relation.
@@ -239,35 +253,50 @@ module.exports = (io) => { // WHAT: Export a function accepting the Socket.IO in
     });
 
 
-    socket.on('mark-seen', async ({ messageIds, senderId }) => { // WHAT: Listen for read receipts. WHY: Tracks when messages are read.
+    socket.on('mark-seen', async ({ messageIds } = {}) => { // WHAT: Listen for read receipts. WHY: Tracks when messages are read.
       if (!isDbReady()) return; // WHAT: Check DB. WHY: Can't update without DB.
       try { // WHAT: Try-catch block. WHY: Safely update DB.
-        if (!messageIds || messageIds.length === 0) return; // WHAT: Validate input. WHY: Avoid empty queries.
+        if (!Array.isArray(messageIds) || messageIds.length === 0) return;
+        const ids = messageIds.slice(0, 200).filter(isValidId);
+        if (ids.length === 0) return;
+        // Look up the REAL senders of messages addressed to this user instead of
+        // trusting a client-supplied senderId (which could be used to ping any user).
+        const senders = await Message.find({ _id: { $in: ids }, receiverId: userId })
+          .distinct('senderId');
 
         await Message.updateMany( // WHAT: Update read status in DB. WHY: Persists read receipts.
-          { _id: { $in: messageIds }, receiverId: userId }, // WHAT: Match IDs and ensure user is the receiver. WHY: Security - can't mark others' messages.
+          { _id: { $in: ids }, receiverId: userId }, // WHAT: Match IDs and ensure user is the receiver. WHY: Security - can't mark others' messages.
           { $set: { seen: true, seenAt: new Date() } } // WHAT: Update fields. WHY: Sets status.
         );
 
 
-        emitToUser(senderId, 'message-seen', { messageIds }); // WHAT: Notify original sender. WHY: Updates their UI with double-blue-ticks.
+        for (const sid of senders) {
+          emitToUser(sid, 'message-seen', { messageIds: ids });
+        } // WHAT: Notify original sender. WHY: Updates their UI with double-blue-ticks.
       } catch (err) { // WHAT: Catch DB errors. WHY: Prevent crash.
         logger.error('[ChatSocket] mark-seen error:', err); // WHAT: Log error. WHY: Debugging.
       }
     });
 
 
-    socket.on('typing', ({ chatId, receiverId, isTyping }) => { // WHAT: Listen for typing indicators. WHY: Real-time UX feature.
+    socket.on('typing', ({ chatId, receiverId, isTyping } = {}) => {
+      if (!isValidChatPair(chatId, userId, receiverId)) return; // WHAT: Listen for typing indicators. WHY: Real-time UX feature.
       emitToUser(receiverId, 'user-typing', { chatId, userId, isTyping }); // WHAT: Forward to receiver. WHY: Shows "User is typing..." in UI.
     });
 
 
-    socket.on('clear-chat', async ({ chatId, otherUserId }) => { // WHAT: Listen for chat clear request. WHY: User wants to delete history.
+    socket.on('clear-chat', async ({ chatId, otherUserId } = {}) => { // WHAT: Listen for chat clear request. WHY: User wants to delete history.
       if (!isDbReady()) { // WHAT: Check DB. WHY: Can't delete without DB.
         socket.emit('chat-error', { error: 'Database not available' }); // WHAT: Error to client. WHY: UX.
         return; // WHAT: Abort. WHY: No DB.
       }
       try { // WHAT: Try-catch for safety. WHY: Prevent crash.
+        // Only a participant may clear a chat (previously ANY user could wipe
+        // any conversation by sending its chatId).
+        if (!isChatParticipant(chatId, userId)) {
+          socket.emit('chat-error', { error: 'Not allowed to clear this chat' });
+          return;
+        }
         await Message.deleteMany({ chatId }); // WHAT: Delete all messages in room. WHY: Actually clears the history.
         emitToUser(userId, 'messages-cleared', { chatId }); // WHAT: Notify self. WHY: Syncs other devices.
         emitToUser(otherUserId, 'messages-cleared', { chatId }); // WHAT: Notify other user. WHY: Syncs their UI so messages disappear.

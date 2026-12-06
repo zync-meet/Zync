@@ -86,25 +86,7 @@ const { sendZyncEmail } = require('../services/mailer'); // Declares a constant 
 const { getNoteSharedEmailHtml } = require('../utils/emailTemplates'); // Declares a constant variable named 'getNoteSharedEmailHtml' and assigns it the note-sharing email HTML builder.
 const { escapeRegExp } = require('../utils/regexUtils'); // Declares a constant variable named 'escapeRegExp' and assigns it the regex-escaping helper used to build a safe email matcher.
 
-/**
- * Determine the caller's access level to a note.
- * Returns 'owner' | 'editor' | 'viewer' | null.
- *
- * A user has access when they are the owner, have an entry in the
- * `permissions` role map, or are listed in the legacy `sharedWith` array
- * (treated as editor for backwards compatibility).
- */
-const getNoteAccessLevel = (note, uid) => {
-  if (!note || !uid) return null;
-  if (note.ownerId === uid) return 'owner';
-  const role = note.permissions && note.permissions[uid];
-  if (role === 'editor' || role === 'viewer') return role;
-  if (Array.isArray(note.sharedWith) && note.sharedWith.includes(uid)) return 'editor';
-  return null;
-};
-
-/** True when the given access level may edit the note (owner or editor). */
-const canEditWithLevel = (level) => level === 'owner' || level === 'editor';
+const { getNoteAccessLevel, canEditWithLevel } = require('../utils/noteAccess');
 
 router.post('/folders', verifyToken, async (req, res) => { // Defines a POST route handler for the '/folders' endpoint, which is used to create new folders, applying the 'verifyToken' middleware first to ensure the user is authenticated before executing the asynchronous callback function.
   try { // Starts a try block to encapsulate code that might throw an error, allowing for graceful error handling.
@@ -317,12 +299,12 @@ router.get('/', verifyToken, async (req, res) => { // Defines a GET route handle
           { ownerId: userId }, // Condition 1: Notes where the 'ownerId' matches the authenticated user's ID (personal notes).
           { folderId: { $in: sharedFolderIds } }, // Condition 2: Notes whose 'folderId' is present in the 'sharedFolderIds' array (notes within shared folders).
           { sharedWith: userId }, // Condition 3: Notes where the 'sharedWith' array contains the authenticated user's ID (notes explicitly shared with the user).
-          { permissions: { [userId]: { $exists: true } } }, // Condition 4: Notes whose permissions map grants the user a role (note-level sharing).
+          { [`permissions.${userId}`]: { $exists: true } }, // Condition 4: Notes whose permissions map grants the user a role (note-level sharing).
         ],
       };
     }
 
-    const notes = await Note.find(filter).sort({ updatedAt: -1 }).lean(); // Declares a constant variable 'notes' and asynchronously queries the 'notes' collection using the constructed 'filter', sorts the results by 'updatedAt' in descending order, and converts them to plain JavaScript objects.
+    const notes = await Note.find(filter).select('-yjsState').sort({ updatedAt: -1 }).lean(); // yjsState is a large binary used only by the realtime socket; never needed in the list. // Declares a constant variable 'notes' and asynchronously queries the 'notes' collection using the constructed 'filter', sorts the results by 'updatedAt' in descending order, and converts them to plain JavaScript objects.
     const { items, pagination } = paginateArray( // Uses object destructuring to extract 'items' (the paginated array of notes) and 'pagination' (pagination metadata) from the result of the 'paginateArray' function.
       normalizeDocs(notes), // Calls 'normalizeDocs' to transform the retrieved plain JavaScript note objects into a consistent, client-friendly format before pagination.
       req.query // Passes the query parameters from the request (e.g., page, limit) to the 'paginateArray' function to determine pagination settings.

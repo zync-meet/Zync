@@ -28,7 +28,9 @@ const Step = require('../models/Step');
 const User = require('../models/User');
 const projectRoutes = require('../routes/projectRoutes');
 
-const mockIo = { emit: jest.fn() };
+// Project events are scoped to the owner/team via io.to([...uids]).emit(...)
+// (not a global io.emit), so `to()` returns an emitter that records on mockIo.emit.
+const mockIo = { emit: jest.fn(), to: jest.fn(() => ({ emit: (...args) => mockIo.emit(...args) })) };
 const mockTaskIO = { emitToProject: jest.fn(), emitToUser: jest.fn() };
 let app, mongoServer;
 
@@ -274,6 +276,8 @@ test('B24: PUT task emits projectUpdate via io', async () => {
     .set('x-test-uid', 'owner-uid')
     .send({ status: 'Done' });
   expect(mockIo.emit).toHaveBeenCalledWith('projectUpdate', expect.objectContaining({ projectId: String(project._id) }));
+  // ...and it is delivered to the project's owner only, not broadcast to everyone.
+  expect(mockIo.to).toHaveBeenCalledWith(expect.arrayContaining(['owner-uid']));
 });
 
 // B25: POST task emits task-created socket event

@@ -80,7 +80,7 @@ const { PrismaClient } = require('@prisma/client');
 // WHAT: Initializes the Prisma database client. WHY: Allows the application to interact with the database for reading and writing records.
 const prisma = new PrismaClient();
 // WHAT: Initializes the Groq SDK with an API key. WHY: Authenticates the application to communicate with the Groq AI service.
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+const groq = new Groq({ apiKey: process.env.GROQ_API_KEY, timeout: 45000, maxRetries: 1 });
 // WHAT: Defines the specific AI model to use. WHY: Hardcodes the model string to ensure consistent behavior across all generation requests.
 const MODEL_NAME = "openai/gpt-oss-120b";
 

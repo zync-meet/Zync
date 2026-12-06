@@ -113,5 +113,6 @@ const messageSchema = new mongoose.Schema(
 messageSchema.index({ chatId: 1, createdAt: 1 });
 messageSchema.index({ receiverId: 1, delivered: 1 });
 messageSchema.index({ receiverId: 1, createdAt: -1 });
+messageSchema.index({ receiverId: 1, seen: 1 }); // unread counts
 
 module.exports = mongoose.model('Message', messageSchema);

@@ -126,5 +126,7 @@ const projectSchema = new mongoose.Schema(
 projectSchema.index({ ownerId: 1 });
 projectSchema.index({ ownerUid: 1 });
 projectSchema.index({ team: 1 });
+projectSchema.index({ githubRepoOwner: 1, githubRepoName: 1 }); // webhook hot path
+projectSchema.index({ githubRepoIds: 1 }); // webhook hot path
 
 module.exports = mongoose.model('Project', projectSchema);

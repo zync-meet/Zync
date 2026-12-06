@@ -100,4 +100,6 @@ const meetingSchema = new mongoose.Schema(
   }
 );
 
+meetingSchema.index({ organizerId: 1, startTime: -1 });
+
 module.exports = mongoose.model('Meeting', meetingSchema);

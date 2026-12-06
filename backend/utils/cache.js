@@ -116,9 +116,14 @@ async function delByPattern(pattern) { // WHAT: Function to delete keys matching
   try { // WHAT: Try-catch. WHY: Safety.
     const client = getRedisClient(); // WHAT: Get client instance. WHY: Needed for scanIterator.
     let deleted = 0; // WHAT: Counter for deleted keys. WHY: Returns stat to caller.
-    for await (const key of client.scanIterator({ MATCH: pattern, COUNT: 100 })) { // WHAT: Iterate keys matching pattern using SCAN. WHY: Prevents blocking Redis with a massive KEYS command.
-      await client.del(key); // WHAT: Delete each key. WHY: Clears the matched cache.
-      deleted++; // WHAT: Increment counter. WHY: Tracking.
+    // redis v5's scanIterator yields ARRAYS of keys per SCAN page (possibly
+    // empty). Passing an empty array to DEL errors, which used to abort the
+    // loop on the first empty page and leave stale keys behind.
+    for await (const keys of client.scanIterator({ MATCH: pattern, COUNT: 500 })) {
+      const batch = Array.isArray(keys) ? keys : [keys];
+      if (batch.length === 0) continue;
+      await client.unlink(batch);
+      deleted += batch.length;
     }
     return deleted; // WHAT: Return count. WHY: Reporting.
   } catch (err) { // WHAT: Catch error. WHY: Safety.

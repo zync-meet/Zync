@@ -73,13 +73,15 @@
  * @license AGPL-3.0-only
  * ============================================================================
  */
+const { emitToProjectMembers } = require('../utils/projectBroadcast');
 const express = require('express');
 const router = express.Router();
 const { sendInternalError } = require('../utils/errorResponses');
 const verifyGithub = require('../middleware/verifyGithub');
-const { analyzeCommit } = require('../utils/commitAnalysisService');
+const { analyzeCommit, filterCommitMessage } = require('../utils/commitAnalysisService');
+const { findLinkedProject } = require('../services/githubWebhookWorker');
+const { escapeRegExp } = require('../utils/regexUtils');
 const ProjectTask = require('../models/ProjectTask');
-const Project = require('../models/Project');
 const Step = require('../models/Step');
 const Session = require('../models/Session');
 const { normalizeDoc } = require('../utils/normalize');
@@ -137,113 +139,188 @@ async function logTaskProgressActivity({ recipients, taskTitle, projectName, act
 }
 
 
+// --- Delivery de-duplication -------------------------------------------------
+// GitHub retries a delivery if it doesn't get a response within ~10s and users
+// can re-deliver manually. Remember recent X-GitHub-Delivery ids so the same
+// push is never applied twice. (Bounded + TTL so it can't grow forever.)
+const DELIVERY_TTL_MS = 60 * 60 * 1000;
+const DELIVERY_MAX_ENTRIES = 2000;
+const seenDeliveries = new Map();
+
+const markDeliveryIfNew = (deliveryId) => {
+  const now = Date.now();
+  for (const [id, ts] of seenDeliveries) {
+    if (now - ts > DELIVERY_TTL_MS || seenDeliveries.size > DELIVERY_MAX_ENTRIES) {
+      seenDeliveries.delete(id);
+    } else {
+      break; // Map preserves insertion order, so the rest are newer.
+    }
+  }
+  if (seenDeliveries.has(deliveryId)) return false;
+  seenDeliveries.set(deliveryId, now);
+  return true;
+};
+
+const MAX_COMMITS_PER_PUSH = 50;
+
+/**
+ * Apply the commits of a push to the tasks of the project linked to the repo.
+ *
+ * Accuracy: tasks are looked up ONLY within the linked project's steps. The
+ * previous version searched every project, so a "TASK-12" commit in one repo
+ * could move a task in somebody else's project.
+ *
+ * Latency: the cheap regex/commit-code match runs first; the LLM (Groq) is only
+ * consulted when neither finds a task reference.
+ */
+async function processPushCommits({ commits, repository, sender, io }) {
+  const project = await findLinkedProject(repository);
+  if (!project) {
+    console.warn(
+      `[Webhook] No project linked to repository ${repository?.full_name || repository?.id}; ignoring push`
+    );
+    return [];
+  }
+
+  const steps = await Step.find({ projectId: project._id }).select('_id').lean();
+  const stepIds = steps.map((st) => st._id);
+  if (stepIds.length === 0) return [];
+
+  const results = [];
+  let anyUpdated = false;
+
+  for (const commit of commits.slice(0, MAX_COMMITS_PER_PUSH)) {
+    const message = String(commit.message || '');
+    const commitCodesInMessage = extractCommitCodes(message);
+
+    let analysis = filterCommitMessage(message);
+    if (!analysis.found && commitCodesInMessage.length === 0) {
+      analysis = await analyzeCommit(message); // slow path, only when needed
+    }
+
+    let task = null;
+    let displayId = analysis.id || null;
+
+    if (analysis.found && analysis.id) {
+      displayId = analysis.id;
+      task = await ProjectTask.findOne({ stepId: { $in: stepIds }, displayId }).lean();
+      if (!task) {
+        task = await ProjectTask.findOne({
+          stepId: { $in: stepIds },
+          displayId: { $regex: `^${escapeRegExp(String(displayId))}$`, $options: 'i' },
+        }).lean();
+      }
+    }
+
+    if (!task && commitCodesInMessage.length > 0) {
+      task = await ProjectTask.findOne({
+        stepId: { $in: stepIds },
+        commitCode: { $in: commitCodesInMessage },
+      }).lean();
+    }
+
+    if (!task) {
+      results.push({ commit: commit.id, status: 'no_task_found' });
+      continue;
+    }
+
+    const fromStatus = task.status;
+    const hasOwnerGeneratedCommitCode = Boolean(
+      task.commitCode && commitCodesInMessage.includes(String(task.commitCode))
+    );
+
+    const updateData = {
+      commitMessage: message,
+      commitUrl: commit.url,
+      commitAuthor: sender?.login || commit.author?.name || 'Unknown',
+      commitTimestamp: commit.timestamp || new Date().toISOString(),
+    };
+
+    const nextStatus = computeStatusFromCommit({ fromStatus, hasOwnerGeneratedCommitCode });
+    if (nextStatus) updateData.status = nextStatus;
+
+    await ProjectTask.updateOne({ _id: task._id }, { $set: updateData });
+    anyUpdated = true;
+
+    if (updateData.status && updateData.status !== fromStatus) {
+      await logTaskProgressActivity({
+        recipients: [project.ownerUid, ...(project.team || []), task.assignedTo],
+        taskTitle: task.title,
+        projectName: project.name,
+        actorName: sender?.login || commit.author?.name || 'GitHub',
+        projectId: project._id,
+        taskId: task._id,
+        fromStatus,
+        toStatus: updateData.status,
+      });
+    }
+
+    if (io) {
+      emitToProjectMembers(io, project, 'taskUpdated', {
+        task: normalizeDoc({ ...task, ...updateData }),
+        taskId: String(task._id),
+        status: updateData.status || task.status,
+        projectId: String(project._id),
+      });
+    }
+
+    results.push({
+      commit: commit.id,
+      displayId: task.displayId || displayId || null,
+      status: 'updated',
+      action: hasOwnerGeneratedCommitCode ? 'Complete' : 'In Progress',
+    });
+  }
+
+  // One project snapshot per push (was one per commit).
+  if (anyUpdated && io) {
+    const projectData = await getProjectWithSteps(project._id);
+    emitToProjectMembers(io, projectData, 'projectUpdate', {
+      projectId: projectData.id,
+      project: projectData,
+    });
+  }
+
+  return results;
+}
+
 router.post('/github', verifyGithub, async (req, res) => {
   try {
     const event = req.headers['x-github-event'];
-
     if (event !== 'push') {
       return res.status(200).json({ message: `Ignoring event: ${event}` });
     }
 
-    const { commits, repository, sender } = req.body;
-
-    if (!commits || commits.length === 0) {
+    const { commits, repository, sender } = req.body || {};
+    if (!Array.isArray(commits) || commits.length === 0) {
       return res.status(200).json({ message: 'No commits to process' });
     }
 
-    const results = [];
-
-    for (const commit of commits) {
-      const message = commit.message;
-      const analysis = await analyzeCommit(message);
-      const commitCodesInMessage = extractCommitCodes(message);
-
-      let task = null;
-      let displayId = analysis.id || null;
-
-      if (analysis.found && analysis.id) {
-        displayId = analysis.id;
-        task = await ProjectTask.findOne({ displayId }).lean();
-        if (!task) {
-          const taskByDisplayRegex = await ProjectTask.findOne({
-            displayId: { $regex: `^${String(displayId).replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, $options: 'i' }
-          }).lean();
-          task = taskByDisplayRegex || null;
-        }
-      }
-
-      if (!task && commitCodesInMessage.length > 0) {
-        task = await ProjectTask.findOne({ commitCode: { $in: commitCodesInMessage } }).lean();
-      }
-
-      if (!task) {
-        results.push({ commit: commit.id, status: 'no_task_found' });
-        continue;
-      }
-
-
-      const fromStatus = task.status;
-      const hasOwnerGeneratedCommitCode = Boolean(task.commitCode && commitCodesInMessage.includes(String(task.commitCode)));
-      const updateData = {
-        commitMessage: message,
-        commitUrl: commit.url,
-        commitAuthor: sender?.login || commit.author?.name || 'Unknown',
-        commitTimestamp: commit.timestamp || new Date().toISOString(),
-      };
-      const nextStatus = computeStatusFromCommit({
-        fromStatus,
-        hasOwnerGeneratedCommitCode,
-      });
-      if (nextStatus) {
-        updateData.status = nextStatus;
-      }
-
-      await ProjectTask.updateOne({ _id: task._id }, { $set: updateData });
-
-
-      const step = await Step.findById(task.stepId).lean();
-      if (step) {
-        const project = await Project.findById(step.projectId).lean();
-        if (updateData.status && updateData.status !== fromStatus) {
-          await logTaskProgressActivity({
-            recipients: [project?.ownerUid, ...(project?.team || []), task.assignedTo],
-            taskTitle: task.title,
-            projectName: project?.name,
-            actorName: sender?.login || commit.author?.name || 'GitHub',
-            projectId: step.projectId,
-            taskId: task._id,
-            fromStatus,
-            toStatus: updateData.status,
-          });
-        }
-
-        const projectData = await getProjectWithSteps(step.projectId);
-        const io = req.app.get('io');
-        if (io) {
-          const updatedTask = normalizeDoc({ ...task, ...updateData });
-          io.emit('taskUpdated', {
-            task: updatedTask,
-            taskId: String(task._id),
-            status: updateData.status || task.status,
-            projectId: step.projectId.toString(),
-          });
-          io.emit('projectUpdate', { projectId: projectData.id, project: projectData });
-        }
-      }
-
-      results.push({
-        commit: commit.id,
-        displayId: task.displayId || displayId || null,
-        status: 'updated',
-        action: hasOwnerGeneratedCommitCode ? 'Complete' : 'In Progress',
-      });
+    const deliveryId = req.get('x-github-delivery');
+    if (deliveryId && !markDeliveryIfNew(deliveryId)) {
+      return res.status(200).json({ message: 'Duplicate delivery ignored' });
     }
 
-    res.json({ message: 'Webhook processed', results });
+    // Acknowledge immediately: GitHub gives up after ~10s and retries, and the
+    // work below (DB queries, optional LLM call) can take longer than that.
+    res.status(202).json({ message: 'Webhook accepted', commits: commits.length });
+
+    const io = req.app.get('io');
+    setImmediate(() => {
+      processPushCommits({ commits, repository, sender, io }).catch((error) => {
+        console.error('Webhook processing error:', error);
+        // Allow GitHub's redelivery to be processed after a failure.
+        if (deliveryId) seenDeliveries.delete(deliveryId);
+      });
+    });
   } catch (error) {
     console.error('Webhook processing error:', error);
     sendInternalError(res, error, 'Webhook processing failed');
   }
 });
+
+// Exported for tests.
+router.__processPushCommits = processPushCommits;
+router.__resetDeliveries = () => seenDeliveries.clear();
 
 module.exports = router;

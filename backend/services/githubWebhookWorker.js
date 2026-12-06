@@ -79,6 +79,7 @@
  * Why: Decoupling webhook processing from the raw endpoint logic allows us to handle large commit payloads, rate limit gracefully, and analyze architecture impact asynchronously without blocking GitHub's delivery.
  */
 // WHAT: Import Project model. WHY: Query and update projects.
+const { emitToProjectMembers } = require('../utils/projectBroadcast');
 const Project = require('../models/Project');
 // WHAT: Import User model. WHY: Query user for webhook updates.
 const User = require('../models/User');
@@ -481,7 +482,8 @@ const processGithubWebhookJob = async ({ deliveryId, event, payload, getIo, getT
   // WHAT: Retrieve Socket.IO instance. WHY: Enables real-time updates.
   const io = typeof getIo === 'function' ? getIo() : null;
   if (io) {
-    io.emit('projectUpdate', {
+    // Scoped to the project's owner/team (was io.emit -> every connected user).
+    emitToProjectMembers(io, linkedProject, 'projectUpdate', {
       projectId: effect.projectId,
       eventType: 'github_push_aggregated',
       summary: {
@@ -512,4 +514,5 @@ const processGithubWebhookJob = async ({ deliveryId, event, payload, getIo, getT
 // WHAT: Export worker function. WHY: Used by webhook route.
 module.exports = {
   processGithubWebhookJob,
+  findLinkedProject,
 };

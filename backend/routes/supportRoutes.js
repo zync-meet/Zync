@@ -85,19 +85,21 @@ const { sendZyncEmail } = require('../services/mailer');
 // Uses object destructuring to extract the 'getSupportNotificationTemplate' function from the module exported by '../utils/emailTemplates.js'.
 // This imports a utility function that generates the HTML content for the support notification email, ensuring consistent and dynamic email formatting.
 const { getSupportNotificationTemplate } = require('../utils/emailTemplates');
+const { supportFormLimiter } = require('../middleware/formRateLimiters');
+const { isValidEmail, stripControlChars } = require('../utils/formValidation');
 
 // Defines a route handler for HTTP POST requests to the root path ('/') relative to where this router is mounted.
 // The 'async' keyword indicates that this function will perform asynchronous operations, typically involving Promises.
 // 'req' is the request object containing information about the HTTP request, and 'res' is the response object used to send back the HTTP response.
 // This sets up the specific API endpoint that clients will call to submit a support request, allowing the server to process the incoming data.
-router.post('/', async (req, res) => {
+router.post('/', supportFormLimiter, async (req, res) => {
   // Starts a 'try' block, which encloses code that might throw an error during its execution.
   // This is used for error handling; any errors occurring within this block will be caught by the subsequent 'catch' block, preventing the server from crashing and allowing a graceful error response.
   try {
     // Uses object destructuring to extract specific properties ('firstName', 'lastName', 'email', 'phone', 'message') from the 'req.body' object.
     // 'req.body' contains the data sent in the POST request's body (e.g., from a form submission).
     // This extracts the user-provided support request details from the incoming HTTP request, making them easily accessible for processing.
-    const { firstName, lastName, email, phone, message } = req.body;
+    const { firstName, lastName, email, phone, message } = req.body || {};
 
     // Checks if any of the required fields ('firstName', 'email', 'message') are falsy (e.g., null, undefined, or an empty string).
     // The '!' operator negates the boolean value of the variable.
@@ -116,6 +118,22 @@ router.post('/', async (req, res) => {
           // This provides a user-friendly explanation of why the request failed, guiding the client on how to correct their input.
           message: 'Please provide at least first name, email, and a message.',
         });
+    }
+
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ message: 'Please provide a valid email address.' });
+    }
+    if (
+      typeof firstName !== 'string' ||
+      typeof message !== 'string' ||
+      (lastName != null && typeof lastName !== 'string') ||
+      (phone != null && typeof phone !== 'string') ||
+      firstName.length > 100 ||
+      (lastName && lastName.length > 100) ||
+      (phone && phone.length > 40) ||
+      message.length > 5000
+    ) {
+      return res.status(400).json({ message: 'Invalid or too long input.' });
     }
 
     // Declares a constant variable 'recipientsString' and assigns it the value of the 'SUPPORT_RECIPIENTS' environment variable.
@@ -167,7 +185,7 @@ router.post('/', async (req, res) => {
     // Declares a constant variable 'subject' and assigns it a string literal using template literals (backticks `` ` ``).
     // It embeds the 'firstName' and 'lastName' variables to create a dynamic subject line.
     // This dynamically creates a descriptive subject line for the support email, making it easy for recipients to identify the sender and purpose of the email.
-    const subject = `[SUPPORT] New Message from ${firstName} ${lastName}`;
+    const subject = `[SUPPORT] New Message from ${stripControlChars(firstName)} ${stripControlChars(lastName)}`.trim();
 
     // Declares a constant variable 'emailPromises' and assigns it a new array created by mapping over the 'recipients' array.
     // For each 'recipientEmail', it calls 'sendZyncEmail' which is expected to return a Promise.
@@ -218,11 +236,10 @@ router.post('/', async (req, res) => {
     res.status(500).json({
       // Defines a property 'message' in the JSON response, using a template literal to include the error's message.
       // This provides a general error message to the client, optionally including more specific details from the error object.
-      message: `Failed to process support request: ${error.message}`,
+      message: 'Failed to process support request. Please try again later.',
       // Defines an 'error' property in the JSON response. It uses a ternary operator:
       // if the 'NODE_ENV' environment variable is 'development', the actual 'error' object is included; otherwise, 'undefined' is included (effectively omitting it from the JSON).
       // This conditionally exposes detailed error information only in development environments for debugging, while preventing sensitive error details from being exposed in production for security reasons.
-      error: process.env.NODE_ENV === 'development' ? error : undefined,
     });
   }
 });
