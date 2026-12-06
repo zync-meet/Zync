@@ -9,6 +9,12 @@
 const request = require('supertest');
 const express = require('express');
 
+// firebase-admin pulls in ESM-only deps (jose) that can't be require()d under the
+// --experimental-vm-modules runner used by `npm test`, so mock it (as the socket
+// tests do). linkedinRoutes only needs getAuth() at call time.
+jest.mock('firebase-admin/auth', () => ({ getAuth: () => ({}) }));
+jest.mock('firebase-admin/app', () => ({ getApps: () => [{}], initializeApp: jest.fn() }));
+
 jest.mock('../models/User', () => ({
   findOne: jest.fn(),
   findOneAndUpdate: jest.fn(),

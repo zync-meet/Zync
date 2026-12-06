@@ -27,7 +27,7 @@
   "type": "commonjs",
   "dependencies": {
     "@prisma/client": "^5.22.0",
-    "axios": "1.19.0",
+    "axios": "1.22.0",
     "bcryptjs": "^3.0.3",
     "cheerio": "^1.0.0-rc.12",
     "cloudinary": "2.10.0",
@@ -42,9 +42,9 @@
     "groq-sdk": "^0.36.0",
     "helmet": "^8.1.0",
     "mime-types": "^3.0.2",
-    "mongoose": "9.9.2",
+    "mongoose": "9.13.2",
     "multer": "^2.0.2",
-    "nodemailer": "^9.0.1",
+    "nodemailer": "^10.6.4",
     "octokit": "^5.0.4",
     "pg": "^8.16.3",
     "puppeteer": "^25.6.0",
@@ -55,7 +55,7 @@
     "sharp": "^0.35.3",
     "socket.io": "^4.8.3",
     "yjs": "13.6.32",
-    "zod": "4.4.3"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",
