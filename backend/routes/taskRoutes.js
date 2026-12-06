@@ -292,7 +292,7 @@ router.post('/assign', verifyToken, async (req, res) => {
         });
 
         try {
-          await sendZyncEmail(assignee.email, subject, html, text);
+          Promise.resolve(sendZyncEmail(assignee.email, subject, html, text)).catch((e) => console.error('[mail] background send failed:', e && e.message));
         } catch (emailError) {
           console.error(`Failed to send task assignment email to ${assignee.email}:`, emailError);
         }

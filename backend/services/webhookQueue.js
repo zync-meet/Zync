@@ -119,6 +119,8 @@ const pruneOldJobs = () => { // WHAT: Cleans up old jobs from the map. WHY: Keep
   }
 };
 
+const JOB_TIMEOUT_MS = Number(process.env.WEBHOOK_JOB_TIMEOUT_MS) || 60000;
+
 const processOneJob = async (queuedItem) => { // WHAT: Processes a single job from the queue. WHY: Encapsulates the execution and state transitions of one unit of work.
   const job = jobsByDeliveryId.get(queuedItem.deliveryId); // WHAT: Retrieves the tracking object for this job. WHY: We need to update its state.
   if (!job) return; // WHAT: Early return if job was somehow deleted. WHY: Failsafe.
@@ -132,7 +134,21 @@ const processOneJob = async (queuedItem) => { // WHAT: Processes a single job fr
   job.updatedAt = toIsoNow(); // WHAT: Updates modified time. WHY: Auditing.
 
   try { // WHAT: Try block wrapping the processor execution. WHY: Webhook processors can throw errors if parsing or business logic fails.
-    const result = await webhookProcessor(queuedItem); // WHAT: Awaits the external processor function. WHY: Executes the actual work.
+    // Per-job timeout: one hung job (e.g. a stalled upstream call) must not
+    // block every webhook queued behind it.
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`Webhook job timed out after ${JOB_TIMEOUT_MS}ms`)),
+        JOB_TIMEOUT_MS
+      );
+    });
+    let result;
+    try {
+      result = await Promise.race([webhookProcessor(queuedItem), timeout]);
+    } finally {
+      clearTimeout(timer);
+    } // WHAT: Awaits the external processor function. WHY: Executes the actual work.
     job.status = 'completed'; // WHAT: Marks as completed on success. WHY: State machine progression.
     job.result = result || null; // WHAT: Stores the result. WHY: Auditing.
     job.completedAt = toIsoNow(); // WHAT: Sets completion time. WHY: Auditing.
@@ -177,7 +193,12 @@ const enqueueWebhookJob = ({ deliveryId, event, payload, getIo, getTaskIO }) => 
   }
 
   const existingJob = jobsByDeliveryId.get(normalizedDeliveryId); // WHAT: Checks if this delivery ID was already seen. WHY: The core of the idempotency logic.
-  if (existingJob) { // WHAT: If seen before. WHY: We shouldn't process it again.
+  // A previously FAILED delivery must be re-processable: GitHub's redelivery
+  // (or a manual retry) reuses the same delivery id, and treating it as a
+  // duplicate would silently drop the event forever.
+  if (existingJob && existingJob.status === 'failed') {
+    jobsByDeliveryId.delete(normalizedDeliveryId);
+  } else if (existingJob) { // WHAT: If seen before. WHY: We shouldn't process it again.
     return { // WHAT: Returns early. WHY: Acknowledges the duplicate gracefully.
       duplicate: true, // WHAT: Flags as duplicate. WHY: Caller might want to know.
       job: toPublicJob(existingJob), // WHAT: Returns current state. WHY: Caller can check if it's done or pending.

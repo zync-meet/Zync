@@ -330,13 +330,13 @@ router.post('/join', verifyToken, async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
 
     // Creates a new array of pending members by spreading the existing pending members and adding the new user's 'uid'.
-    const newPendingMembers = [...(team.pendingMembers || []), uid];
+    // $addToSet is atomic: concurrent requests can't overwrite each other.
     // Updates the team document in the database by setting its 'pendingMembers' array to 'newPendingMembers'.
     const updatedTeam = await Team.findByIdAndUpdate(
       // Specifies the team to update by its MongoDB '_id'.
       team._id,
       // Uses the '$set' operator to update the 'pendingMembers' field.
-      { $set: { pendingMembers: newPendingMembers } },
+      { $addToSet: { pendingMembers: uid } },
       // Options: 'returnDocument: 'after'' returns the updated document, and 'lean: true' returns a plain JavaScript object.
       { returnDocument: 'after', lean: true }
     );

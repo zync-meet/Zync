@@ -777,7 +777,7 @@ router.post('/sync', authMiddleware, async (req, res) => {
 
     const syncPromises = projects.map(async (p) => {
       try {
-        const repoRes = await axios.get(`https://api.github.com/repos/${p.githubRepoOwner}/${p.githubRepoName}`, { headers });
+        const repoRes = await axios.get(`https://api.github.com/repos/${p.githubRepoOwner}/${p.githubRepoName}`, { headers, timeout: 8000 });
         if (repoRes.data && repoRes.data.name !== p.githubRepoName) {
           p.githubRepoName = repoRes.data.name;
           p.name = repoRes.data.name;
@@ -785,7 +785,8 @@ router.post('/sync', authMiddleware, async (req, res) => {
           updatedCount++;
         }
       } catch (err) {
-        if (err.response && (err.response.status === 404 || err.response.status === 401)) {
+        // 401 means the user's token is invalid/expired, NOT that the repo is gone.
+        if (err.response && err.response.status === 404) {
           await Project.deleteOne({ _id: p._id });
           await Step.deleteMany({ projectId: p._id });
           deletedCount++;
@@ -812,7 +813,11 @@ router.get('/', authMiddleware, async (req, res) => {
     const cacheKey = `projects:${ownerUid}`;
 
     const cached = await cache.getJson(cacheKey);
-    if (cached) return res.json(cached);
+    if (cached) {
+      const { items, pagination } = paginateArray(cached, req.query);
+      setPaginationHeaders(res, pagination);
+      return res.json(items);
+    }
 
 
     const [projects, assignedTasks] = await Promise.all([
@@ -846,41 +851,10 @@ router.get('/', authMiddleware, async (req, res) => {
     [...projects, ...assignedProjects].forEach((p) => projectMap.set(p.id, p));
     let allProjects = Array.from(projectMap.values());
 
-    const user = await User.findOne({ uid: ownerUid }).lean();
-    if (user && user.githubIntegration?.connected && user.githubIntegration?.accessToken) {
-      const accessToken = decryptToken(user.githubIntegration.accessToken);
-      if (accessToken) {
-        const headers = {
-          Authorization: `Bearer ${accessToken}`,
-          Accept: 'application/vnd.github.v3+json',
-        };
-
-        const projectsWithOwnerRepo = allProjects.filter(p => p.ownerUid === ownerUid && p.githubRepoName && p.githubRepoOwner);
-
-        const checkPromises = projectsWithOwnerRepo.map(async (p) => {
-          // Avoid pruning recently created projects to allow GitHub replication to complete
-          const isRecent = p.createdAt && (new Date() - new Date(p.createdAt)) < 120000;
-          if (isRecent) return null;
-
-          try {
-            await axios.get(`https://api.github.com/repos/${p.githubRepoOwner}/${p.githubRepoName}`, { headers });
-          } catch (err) {
-            if (err.response && (err.response.status === 404 || err.response.status === 401)) {
-              await Project.deleteOne({ _id: p._id || p.id });
-              await Step.deleteMany({ projectId: p._id || p.id });
-              console.log(`Pruned project ${p.name} (${p._id || p.id}) because its GitHub repo was deleted.`);
-              return p._id || p.id;
-            }
-          }
-          return null;
-        });
-
-        const deletedIds = (await Promise.all(checkPromises)).filter(id => id !== null);
-        if (deletedIds.length > 0) {
-          allProjects = allProjects.filter(p => !deletedIds.includes(p._id || p.id));
-        }
-      }
-    }
+    // NOTE: we deliberately do NOT probe GitHub for every repo here. That made
+    // this endpoint as slow as the slowest GitHub call and deleted projects
+    // when a user's token merely expired (401). Deleted repos are handled by
+    // the `repository.deleted` webhook and the explicit /sync endpoint.
 
     const { items, pagination } = paginateArray(allProjects, req.query);
     setPaginationHeaders(res, pagination);
@@ -1096,7 +1070,7 @@ router.post(
             ],
           });
           try {
-            await sendZyncEmail(assigneeUser.email, subject, html, text);
+            Promise.resolve(sendZyncEmail(assigneeUser.email, subject, html, text)).catch((e) => console.error('[mail] background send failed:', e && e.message));
           } catch (emailError) {
             console.error('Failed to send assignment email:', emailError);
           }
@@ -1212,7 +1186,7 @@ router.put(
             });
 
             try {
-              await sendZyncEmail(assigneeUser.email, subject, html, text);
+              Promise.resolve(sendZyncEmail(assigneeUser.email, subject, html, text)).catch((e) => console.error('[mail] background send failed:', e && e.message));
             } catch (emailError) {
               console.error('Failed to send assignment email:', emailError);
             }
@@ -1378,7 +1352,9 @@ router.get('/tasks/search', authMiddleware, async (req, res) => {
     if (projectIds.length === 0) return res.json([]);
 
 
-    const steps = await Step.find({ projectId: { $in: projectIds } }).lean();
+    const steps = await Step.find({ projectId: { $in: projectIds } })
+      .select('_id projectId title')
+      .lean();
     const stepMap = new Map();
     steps.forEach((s) => stepMap.set(s._id.toString(), s));
 
@@ -1387,9 +1363,9 @@ router.get('/tasks/search', authMiddleware, async (req, res) => {
 
     const matchedTasks = await ProjectTask.find({
       stepId: { $in: stepIds },
-      title: { $regex: query, $options: 'i' },
+      title: { $regex: escapeRegExp(String(query).slice(0, 64)), $options: 'i' },
     })
-      .limit(10)
+      .limit(100)
       .lean();
 
     const results = matchedTasks.map((task) => {
@@ -1487,7 +1463,7 @@ router.post('/:projectId/quick-task', authMiddleware, async (req, res) => {
           ],
         });
         try {
-          await sendZyncEmail(assigneeUser.email, subject, html, text);
+          Promise.resolve(sendZyncEmail(assigneeUser.email, subject, html, text)).catch((e) => console.error('[mail] background send failed:', e && e.message));
         } catch (emailError) {
           console.error('Failed to send assignment email:', emailError);
         }
