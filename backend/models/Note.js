@@ -100,5 +100,6 @@ const noteSchema = new mongoose.Schema(
 noteSchema.index({ ownerId: 1 });
 noteSchema.index({ folderId: 1 });
 noteSchema.index({ sharedWith: 1 });
+noteSchema.index({ ownerId: 1, updatedAt: -1 }); // notes list sort
 
 module.exports = mongoose.model('Note', noteSchema);
