@@ -83,6 +83,7 @@ const verifyToken = require('../middleware/authMiddleware');
 const User = require('../models/User');
 // Imports the 'normalizeDoc' utility function using object destructuring from the specified path.
 const { normalizeDoc } = require('../utils/normalize');
+const cache = require('../utils/cache');
 
 
 // Defines a route handler for HTTP POST requests to the '/connect' endpoint.
@@ -139,6 +140,9 @@ router.post('/connect', verifyToken, async (req, res) => {
         // Checks if no user document was found and updated (i.e., 'user' is null or undefined).
         if (!user) return res.status(404).json({ message: 'User not found' });
 
+        // /users/me is cached and includes integration state: drop it.
+        await cache.invalidate(`user:me:${uid}`);
+
         // Sends an HTTP 200 (OK) status code to the client.
         res.status(200).json({
             // Provides a success message indicating that Google is connected.
@@ -191,6 +195,7 @@ router.delete('/disconnect', verifyToken, async (req, res) => {
                 }
             }
         );
+        await cache.invalidate(`user:me:${uid}`);
 
         // Sends an HTTP 200 (OK) status code to the client.
         // Returns a JSON response with a success message, confirming that Google was disconnected.

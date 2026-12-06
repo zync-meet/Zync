@@ -85,6 +85,11 @@ const rateLimit = require('express-rate-limit');
 require('dotenv').config();
 const { loadSheddingMiddleware } = require('./middleware/loadShedding');
 
+// Every outbound axios call (GitHub, Google, LinkedIn, ...) gets a default
+// timeout so a slow upstream can never hang a request indefinitely. Individual
+// calls may still override this.
+require('axios').defaults.timeout = 15000;
+
 const app = express();
 
 // Initialize architecture queue for health monitoring
@@ -170,12 +175,17 @@ const errorHandler = require('./middleware/errorHandler');
 
 app.use(createSecurityMiddleware());
 
+// gzip/deflate responses (project trees, notes and the inspiration list are large JSON).
+app.use(require('compression')());
+
 app.use(cors(corsOptions));
 
 const isProduction = process.env.NODE_ENV === 'production';
 const limiter = rateLimit({
   windowMs: isProduction ? 15 * 60 * 1000 : 60 * 1000,
   max: isProduction ? 100 : 600,
+  skip: (req) =>
+    req.path.startsWith('/webhooks') || req.path.startsWith('/github-app'),
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -240,6 +250,11 @@ const internalAuth = (req, res, next) => {
 };
 app.use('/internal', internalAuth, internalMetricsRoutes);
 
+
+// Unknown API routes return JSON, not Express's default HTML error page.
+app.use(['/api', '/internal'], (req, res) => {
+  res.status(404).json({ message: 'Not found' });
+});
 
 const distPath = path.join(__dirname, '..', 'dist');
 const distIndexHtml = path.join(distPath, 'index.html');
@@ -395,5 +410,31 @@ const startServer = (port) => {
 };
 
 startServer(PORT);
+
+// Keep-alive must outlive typical reverse-proxy idle timeouts (ALB/nginx/Render
+// use 60s) or clients see sporadic 502s on reused connections.
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+
+let shuttingDown = false;
+const shutdown = async (signal) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[Shutdown] ${signal} received, draining...`);
+  const force = setTimeout(() => process.exit(1), 15000);
+  force.unref();
+  try {
+    await new Promise((resolve) => server.close(resolve));
+    io.close();
+    await mongoose.disconnect().catch(() => {});
+  } finally {
+    process.exit(0);
+  }
+};
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('unhandledRejection', (reason) => {
+  console.error('[Process] Unhandled promise rejection:', reason);
+});
 
 app.use(errorHandler);

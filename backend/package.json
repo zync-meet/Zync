@@ -31,6 +31,7 @@
     "bcryptjs": "^3.0.3",
     "cheerio": "^1.0.0-rc.12",
     "cloudinary": "2.10.0",
+    "compression": "^1.8.2",
     "cors": "^2.8.5",
     "crypto-js": "^4.2.0",
     "dotenv": "^17.4.2",
