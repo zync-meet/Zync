@@ -234,9 +234,8 @@ router.post('/create', verifyToken, async (req, res) => {
     const teamObj = normalizeDoc(savedTeam.toObject());
 
     // Creates a new array of team memberships for the user. It takes existing memberships (if any) and adds the ID of the newly created team.
-    const memberships = [...(user.teamMemberships || []), teamObj.id];
     // Updates the user's document in the database to include the new team's ID in their 'teamMemberships' array.
-    await User.updateOne({ uid }, { $set: { teamMemberships: memberships } });
+    await User.updateOne({ uid }, { $addToSet: { teamMemberships: teamObj.id } });
     // Invalidates the cache entry for the current user, ensuring fresh data is fetched on subsequent requests.
     await cache.invalidate(`user:me:${uid}`);
     // Runs an asynchronous synchronization task to upsert (update or insert) the new team's snapshot in Firebase.
@@ -473,7 +472,7 @@ router.delete('/:teamId/members/:memberUid', verifyToken, async (req, res) => {
       // Specifies the team to update by its MongoDB '_id'.
       { _id: team._id },
       // Uses the '$set' operator to update the 'members' array.
-      { $set: { members: team.members.filter((id) => id !== memberUid) } } // Filters out the 'memberUid' from the 'members' array.
+      { $pull: { members: memberUid } } // Filters out the 'memberUid' from the 'members' array.
     );
 
     // Finds the user document for the removed member. '.lean()' optimizes the query.
@@ -617,7 +616,7 @@ router.post('/:teamId/leave', verifyToken, async (req, res) => {
       // Specifies the team to update by its MongoDB '_id'.
       { _id: team._id },
       // Uses the '$set' operator to update the 'members' array.
-      { $set: { members: team.members.filter((id) => id !== uid) } } // Filters out the authenticated user's 'uid' from the 'members' array.
+      { $pull: { members: uid } } // Filters out the authenticated user's 'uid' from the 'members' array.
     );
 
     // Finds the user document for the user who is leaving. '.lean()' optimizes the query.
@@ -870,8 +869,7 @@ router.post('/:teamId/accept-member', verifyToken, async (req, res) => {
 
     const user = await User.findOne({ uid: userId }).lean();
     if (user) {
-      const memberships = [...(user.teamMemberships || []), teamId];
-      await User.updateOne({ uid: userId }, { $set: { teamMemberships: memberships } });
+      await User.updateOne({ uid: userId }, { $addToSet: { teamMemberships: String(teamId) } });
       await cache.invalidate(`user:me:${userId}`);
     }
 

@@ -81,6 +81,11 @@ const { sendInternalError } = require('../utils/errorResponses');
 // This line declares a constant variable named 'router' and initializes it as an instance of an Express router.
 // This router is used to group related route handlers and middleware, making the API structure modular and organized.
 const Session = require('../models/Session');
+const Team = require('../models/Team');
+
+// Hard caps so one request can never load unbounded data.
+const MAX_BATCH_USER_IDS = 100;
+const MAX_SESSION_ROWS = 2000;
 // This line declares a constant variable named 'Session' and assigns it the Mongoose model for session data.
 // This model is essential for interacting with the 'sessions' collection in the MongoDB database, allowing for CRUD operations on session documents.
 const verifyToken = require('../middleware/authMiddleware');
@@ -178,11 +183,35 @@ router.post('/batch', async (req, res) => {
       // This line sends an HTTP response with a 400 (Bad Request) status code and an error message.
       // It informs the client that the 'userIds' array is a mandatory part of the request.
     }
-    const sessions = await Session.find({ userId: { $in: userIds } })
+    if (userIds.length > MAX_BATCH_USER_IDS) {
+      return res
+        .status(400)
+        .json({ message: `userIds may contain at most ${MAX_BATCH_USER_IDS} ids` });
+    }
+    if (!userIds.every((id) => typeof id === 'string')) {
+      return res.status(400).json({ message: 'userIds must be strings' });
+    }
+
+    // Authorization: a user may only read activity for themselves and people who
+    // share a team with them. Previously ANY user could read ANY user's session
+    // log by passing arbitrary ids. Ids the caller may not see are dropped.
+    const callerUid = req.user.uid;
+    const teams = await Team.find({ members: callerUid }).select('members').lean();
+    const allowed = new Set([callerUid]);
+    for (const team of teams) {
+      for (const m of team.members || []) allowed.add(m);
+    }
+    const permittedIds = [...new Set(userIds)].filter((id) => allowed.has(id));
+    if (permittedIds.length === 0) {
+      return res.json([]);
+    }
+
+    const sessions = await Session.find({ userId: { $in: permittedIds } })
       // This line declares a constant variable 'sessions' and asynchronously queries the 'sessions' collection.
       // 'Session.find()' retrieves documents, and '{ userId: { $in: userIds } }' is a MongoDB query operator that matches documents where the 'userId' field is present in the provided 'userIds' array.
       // This is needed to retrieve all sessions belonging to any of the specified users.
       .sort({ startTime: -1 })
+      .limit(MAX_SESSION_ROWS)
       // This method sorts the retrieved sessions in descending order based on their 'startTime'.
       // This ensures that the most recent sessions appear first in the results.
       .lean();
@@ -320,6 +349,7 @@ router.get('/:userId', async (req, res) => {
       // 'Session.find()' retrieves documents, and '{ userId: req.params.userId }' filters documents where the 'userId' field matches the ID from the URL parameters.
       // This is needed to retrieve all sessions belonging to the specified user.
       .sort({ startTime: -1 })
+      .limit(MAX_SESSION_ROWS)
       // This method sorts the retrieved sessions in descending order based on their 'startTime'.
       // This ensures that the most recent sessions appear first in the results.
       .lean();

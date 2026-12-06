@@ -73,6 +73,7 @@
  * @license AGPL-3.0-only
  * ============================================================================
  */
+const { emitToProjectMembers } = require('../utils/projectBroadcast');
 const express = require('express');
 const router = express.Router();
 const { sendInternalError } = require('../utils/errorResponses');
@@ -878,10 +879,9 @@ router.post('/:id/team', authMiddleware, async (req, res) => {
     }
 
     if (!project.team.includes(userId) && project.ownerUid !== userId) {
-      const newTeam = [...project.team, userId];
       await Project.updateOne(
         { _id: req.params.id },
-        { $set: { team: newTeam } }
+        { $addToSet: { team: userId } }
       );
     }
 
@@ -1198,10 +1198,11 @@ router.put(
 
       const updatedProject = await getProjectWithSteps(projectId);
 
-      req.app.get('io').emit('projectUpdate', {
+      // Scoped to the project's owner/team (was io.emit -> every connected user).
+      emitToProjectMembers(req.app.get('io'), updatedProject, 'projectUpdate', {
         projectId: updatedProject.id,
         project: updatedProject,
-      });
+      }, [req.user.uid]);
 
       const taskIO = req.app.get('taskIO');
       if (taskIO) {
@@ -1278,10 +1279,11 @@ router.delete(
 
       const updatedProject = await getProjectWithSteps(projectId);
 
-      req.app.get('io').emit('projectUpdate', {
+      // Scoped to the project's owner/team (was io.emit -> every connected user).
+      emitToProjectMembers(req.app.get('io'), updatedProject, 'projectUpdate', {
         projectId: updatedProject.id,
         project: updatedProject,
-      });
+      }, [req.user.uid]);
 
       const taskIO = req.app.get('taskIO');
       if (taskIO) {

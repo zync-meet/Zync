@@ -124,7 +124,8 @@ describe('GitHub webhook aggregation and fanout reduction', () => {
     const ioEmit = jest.fn();
     const app = express();
     app.use(express.json());
-    app.set('io', { emit: ioEmit });
+    const ioTo = jest.fn(() => ({ emit: ioEmit }));
+    app.set('io', { emit: jest.fn(), to: ioTo });
 
     mockProjectFindOne.mockReturnValue({
       lean: jest.fn().mockResolvedValue({
@@ -132,6 +133,8 @@ describe('GitHub webhook aggregation and fanout reduction', () => {
         name: 'Project One',
         githubRepoOwner: 'owner-a',
         githubRepoName: 'repo-a',
+        ownerUid: 'owner-uid',
+        team: ['member-uid'],
       }),
     });
     mockProjectUpdateOne.mockResolvedValue({ acknowledged: true, modifiedCount: 1 });
@@ -149,6 +152,8 @@ describe('GitHub webhook aggregation and fanout reduction', () => {
 
     expect(mockProjectUpdateOne).toHaveBeenCalledTimes(1);
     expect(ioEmit).toHaveBeenCalledTimes(1);
+    // Delivered only to the project's owner + team (not a global broadcast).
+    expect(ioTo).toHaveBeenCalledWith(['owner-uid', 'member-uid']);
     expect(ioEmit).toHaveBeenCalledWith(
       'projectUpdate',
       expect.objectContaining({

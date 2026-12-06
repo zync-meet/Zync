@@ -459,10 +459,18 @@ router.post('/chat-request', verifyToken, async (req, res) => {
       createdAt: new Date().toISOString(),
     };
 
-    await User.updateOne(
-      { uid: recipientId },
-      { $set: { chatRequests: [...existingRequests, newRequest] } }
+    // Atomic push + atomic de-dupe: only appends if there is no pending request from
+    // this sender yet, so concurrent requests can't overwrite each other.
+    const pushResult = await User.updateOne(
+      {
+        uid: recipientId,
+        chatRequests: { $not: { $elemMatch: { senderId: senderUid, status: 'pending' } } },
+      },
+      { $push: { chatRequests: newRequest } }
     );
+    if (pushResult && pushResult.matchedCount === 0) {
+      return res.status(400).json({ message: 'Request already sent' });
+    }
 
     Promise.resolve(sendZyncEmail(
       recipient.email,
@@ -509,29 +517,24 @@ router.post('/chat-request/respond', verifyToken, async (req, res) => {
       return res.status(404).json({ message: 'Pending request not found' });
     }
 
-    chatRequests[requestIndex] = { ...chatRequests[requestIndex], status };
-
+    // Atomic updates (positional operator + $addToSet) instead of rewriting whole arrays.
+    const recipientUpdate = { $set: { 'chatRequests.$.status': status } };
+    if (status === 'accepted') recipientUpdate.$addToSet = { connections: senderId };
+    const recipientResult = await User.updateOne(
+      {
+        uid: recipientUid,
+        chatRequests: { $elemMatch: { senderId, status: 'pending' } },
+      },
+      recipientUpdate
+    );
+    if (recipientResult && recipientResult.matchedCount === 0) {
+      return res.status(404).json({ message: 'Pending request not found' });
+    }
     if (status === 'accepted') {
-      const recipientConnections = [...(recipient.connections || [])];
-      const senderConnections = [...(sender.connections || [])];
-
-      if (!recipientConnections.includes(senderId))
-        recipientConnections.push(senderId);
-      if (!senderConnections.includes(recipientUid))
-        senderConnections.push(recipientUid);
-
-      await Promise.all([
-        User.updateOne(
-          { uid: senderId },
-          { $set: { connections: senderConnections } }
-        ),
-        User.updateOne(
-          { uid: recipientUid },
-          { $set: { chatRequests, connections: recipientConnections } }
-        ),
-      ]);
-    } else {
-      await User.updateOne({ uid: recipientUid }, { $set: { chatRequests } });
+      await User.updateOne(
+        { uid: senderId },
+        { $addToSet: { connections: recipientUid } }
+      );
     }
 
     res.json({ message: `Request ${status}` });
@@ -547,29 +550,30 @@ router.post('/close-friends/toggle', verifyToken, async (req, res) => {
   const uid = req.user.uid;
 
   try {
-    const user = await User.findOne({ uid }).lean();
-    if (!user) return res.status(404).json({ message: 'User not found' });
-
-    const closeFriends = [...(user.closeFriends || [])];
-    const index = closeFriends.indexOf(friendId);
-
-    if (index > -1) {
-      closeFriends.splice(index, 1);
-      await User.updateOne({ uid }, { $set: { closeFriends } });
+    if (typeof friendId !== 'string' || !friendId) {
+      return res.status(400).json({ message: 'friendId is required' });
+    }
+    // Atomic toggle: try to remove first; if nothing was removed, add.
+    const removed = await User.updateOne(
+      { uid, closeFriends: friendId },
+      { $pull: { closeFriends: friendId } }
+    );
+    if (removed && removed.modifiedCount > 0) {
       cache.invalidate(`user:me:${uid}`);
       return res.json({
         message: 'Removed from Close Friends',
         isCloseFriend: false,
       });
-    } else {
-      closeFriends.push(friendId);
-      await User.updateOne({ uid }, { $set: { closeFriends } });
-      cache.invalidate(`user:me:${uid}`);
-      return res.json({
-        message: 'Added to Close Friends',
-        isCloseFriend: true,
-      });
     }
+    const added = await User.updateOne({ uid }, { $addToSet: { closeFriends: friendId } });
+    if (added && added.matchedCount === 0) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    cache.invalidate(`user:me:${uid}`);
+    return res.json({
+      message: 'Added to Close Friends',
+      isCloseFriend: true,
+    });
   } catch (error) {
     console.error('Error toggling close friend:', error);
     res.status(500).json({ message: 'Server error' });
@@ -791,13 +795,7 @@ router.post('/delete/confirm', verifyToken, async (req, res) => {
       return res.status(400).json({ message: 'Code expired' });
     }
 
-    const teamsWithUser = await Team.find({ members: uid }).lean();
-    for (const team of teamsWithUser) {
-      await Team.updateOne(
-        { _id: team._id },
-        { $set: { members: team.members.filter((m) => m !== uid) } }
-      );
-    }
+    await Team.updateMany({ members: uid }, { $pull: { members: uid } });
     console.log(`[DELETE] Removed user ${uid} from teams`);
 
 
