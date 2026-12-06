@@ -132,6 +132,8 @@ const userSchema = new mongoose.Schema(
 
     teamMemberships: { type: [String], default: [] },
     securityPin: { type: String, select: false },
+    pinFailedAttempts: { type: Number, default: 0, select: false },
+    pinLockedUntil: { type: Date, default: null, select: false },
     welcomeNotificationSent: { type: Boolean, default: false },
   },
   {
@@ -141,5 +143,7 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.index({ displayName: 'text', firstName: 'text', lastName: 'text' });
+userSchema.index({ 'githubIntegration.installationId': 1 }, { sparse: true }); // webhook user lookup
+userSchema.index({ 'githubIntegration.username': 1 }, { sparse: true });
 
 module.exports = mongoose.model('User', userSchema);

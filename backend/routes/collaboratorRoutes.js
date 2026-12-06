@@ -82,6 +82,14 @@ const router = express.Router();
 // Declares a constant variable named 'nodemailer' and assigns it the Nodemailer module. `require()` is a Node.js function used to import modules.
 // This line imports the Nodemailer library, which is used to send emails from Node.js applications, specifically for notifying an admin about new beta signups.
 const nodemailer = require('nodemailer');
+const { escapeHtml } = require('../utils/emailTemplateLoader');
+const { collaboratorFormLimiter } = require('../middleware/formRateLimiters');
+const {
+  isValidEmail,
+  isValidGithubUsername,
+  stripControlChars,
+  safeGithubProfileUrl,
+} = require('../utils/formValidation');
 // NOTE: Repository invitations are intentionally NOT automated. Granting push
 // access from an unverified public beta form is a self-serve repo-access vector
 // — anyone could invite themselves. The route below only records the request
@@ -91,11 +99,11 @@ const nodemailer = require('nodemailer');
 // The `async` keyword indicates that this function will perform asynchronous operations, allowing `await` to be used inside.
 // `req` is the request object containing incoming HTTP request details, and `res` is the response object used to send back HTTP responses.
 // This sets up the API endpoint that clients will call to submit their beta application data, allowing the server to process the request asynchronously.
-router.post('/', async (req, res) => {
+router.post('/', collaboratorFormLimiter, async (req, res) => {
   // Uses object destructuring to extract 'githubUsername', 'githubProfileUrl', and 'email' properties from the `req.body` object.
   // `req.body` contains the data sent in the POST request's body, typically from a form submission or JSON payload.
   // This efficiently retrieves the necessary user input from the incoming request, which includes the details required for the beta application.
-  const { githubUsername, githubProfileUrl, email } = req.body;
+  const { githubUsername, githubProfileUrl, email } = req.body || {};
 
   // Checks if either 'githubUsername' or 'email' is a falsy value (e.g., null, undefined, or an empty string).
   // The `!` operator negates the truthiness of the variable, and `||` is the logical OR operator.
@@ -106,6 +114,19 @@ router.post('/', async (req, res) => {
     // If required fields are missing, this immediately informs the client about the validation error, indicating that their request was malformed or incomplete.
     return res.status(400).json({ error: 'GitHub username and email are required.' });
   }
+
+  if (!isValidGithubUsername(githubUsername)) {
+    return res.status(400).json({ error: 'Please provide a valid GitHub username.' });
+  }
+  if (!isValidEmail(email)) {
+    return res.status(400).json({ error: 'Please provide a valid email address.' });
+  }
+  // Everything below is user-controlled: validate, then escape before it is
+  // placed in the HTML email sent to the admin.
+  const safeUsername = escapeHtml(githubUsername.trim());
+  const safeEmail = escapeHtml(email.trim());
+  const profileUrl = safeGithubProfileUrl(githubProfileUrl);
+  const safeProfileUrl = profileUrl ? escapeHtml(profileUrl) : null;
 
   // Starts a `try` block, which encloses code that might throw an error.
   // This block is used to safely execute the email sending logic, allowing any potential errors during the process to be caught and handled gracefully.
@@ -166,9 +187,9 @@ router.post('/', async (req, res) => {
             <p style="color: #555; line-height: 1.5;">A new user has requested to join the Zync Beta program!</p>
             
             <div style="background-color: #f9f9f9; padding: 15px; border-radius: 6px; margin: 20px 0;">
-              <p style="margin: 0 0 10px 0;"><strong>GitHub Username:</strong> ${githubUsername}</p>
-              <p style="margin: 0 0 10px 0;"><strong>GitHub Profile:</strong> <a href="${githubProfileUrl}" style="color: #0366d6;">${githubProfileUrl}</a></p>
-              <p style="margin: 0 0 10px 0;"><strong>Email Address:</strong> <a href="mailto:${email}" style="color: #0366d6;">${email}</a></p>
+              <p style="margin: 0 0 10px 0;"><strong>GitHub Username:</strong> ${safeUsername}</p>
+              <p style="margin: 0 0 10px 0;"><strong>GitHub Profile:</strong> ${safeProfileUrl ? `<a href="${safeProfileUrl}" style="color: #0366d6;">${safeProfileUrl}</a>` : '(not provided)'}</p>
+              <p style="margin: 0 0 10px 0;"><strong>Email Address:</strong> <a href="mailto:${safeEmail}" style="color: #0366d6;">${safeEmail}</a></p>
               <p style="margin: 0; padding-top: 10px; border-top: 1px solid #e0e0e0; color: ${inviteSuccess ? '#28a745' : '#d73a49'};"><strong>Automation Status:</strong> ${inviteStatusMessage}</p>
             </div>
             
@@ -177,7 +198,7 @@ router.post('/', async (req, res) => {
         `,
         // Sets the HTML content of the email body. It uses a multi-line template literal to define a structured and styled email message.
         // This provides a rich, formatted message for the admin, presenting the new collaborator's details clearly and professionally within the email.
-        subject: `New Zync Beta Collaborator: ${githubUsername}`,
+        subject: `New Zync Beta Collaborator: ${stripControlChars(githubUsername)}`,
       };
 
       // Calls the `sendMail` method on the 'transporter' object, passing the 'mailOptions' object.
@@ -192,7 +213,7 @@ router.post('/', async (req, res) => {
       console.warn('SMTP credentials not found in .env. Skipping actual email dispatch.');
       // Logs a message to the console, using a template literal to include the 'githubUsername' and 'email' of the applicant.
       // This ensures that even without email dispatch, the essential details of the beta signup are recorded in the server logs, providing a record of applications.
-      console.log(`[BETA SIGNUP] User: ${githubUsername}, Email: ${email}, GitHub Invite: ${inviteSuccess}`);
+      console.log(`[BETA SIGNUP] User: ${stripControlChars(githubUsername)}, Email: ${stripControlChars(email)}, GitHub Invite: ${inviteSuccess}`);
     }
 
     // Sends an HTTP response with a status code of 200 (OK) and a JSON object indicating success.

@@ -31,6 +31,20 @@ function errorHandler(err, req, res, next) {
     return res.status(err.status || 403).json({ message: 'Not allowed by CORS' });
   }
 
+  // Malformed ObjectIds (e.g. /projects/not-an-id) are a client error, not a 500.
+  if (err && err.name === 'CastError') {
+    return res.status(400).json({ message: 'Invalid id' });
+  }
+
+  // body-parser errors (malformed JSON, payload too large, ...) are client
+  // errors and must not surface as 500s.
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ message: 'Invalid JSON in request body' });
+  }
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ message: 'Request body too large' });
+  }
+
   return sendInternalError(res, err, 'Internal Server Error');
 }
 

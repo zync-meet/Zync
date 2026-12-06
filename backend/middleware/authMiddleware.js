@@ -99,7 +99,7 @@ const verifyToken = async (req, res, next) => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    console.log('Middleware 401: Auth header missing or invalid:', authHeader);
+    // Never log the header itself: it may contain a (mis-formatted) credential.
     return res.status(401).json({ message: 'Unauthorized: No token provided' });
   }
 
@@ -113,8 +113,10 @@ const verifyToken = async (req, res, next) => {
     };
     next();
   } catch (error) {
-    console.error('Error verifying token:', error);
-    return res.status(403).json({ message: `Unauthorized: ${error.message}` });
+    console.error('Error verifying token:', error && error.code ? error.code : error);
+    // 401 (not 403): the credentials are missing/invalid. Do not echo the
+    // verifier's internal error text back to the client.
+    return res.status(401).json({ message: 'Unauthorized: invalid or expired token' });
   }
 };
 

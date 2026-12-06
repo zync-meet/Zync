@@ -95,6 +95,7 @@ const {
 const { deleteCloudinaryAsset } = require('../services/cloudinaryService');
 const { resolveIp } = require('../services/geoService');
 const cache = require('../utils/cache');
+const { escapeRegExp } = require('../utils/regexUtils');
 
 const getNewUserAlertRecipients = () => {
   const recipients =
@@ -169,7 +170,7 @@ router.get('/me', verifyToken, async (req, res) => {
 
     const user = await User.findOne({ uid: req.user.uid })
       .select(
-        '-githubIntegration.accessToken -deleteConfirmationCode -deleteConfirmationExpires -phoneVerificationCode -phoneVerificationCodeExpires'
+        '-githubIntegration.accessToken -googleIntegration.accessToken -googleIntegration.refreshToken -deleteConfirmationCode -deleteConfirmationExpires -phoneVerificationCode -phoneVerificationCodeExpires'
       )
       .lean();
     if (!user) return res.status(404).json({ message: 'User not found' });
@@ -390,12 +391,15 @@ router.get('/detect-location', verifyToken, async (req, res) => {
 });
 
 router.get('/search', verifyToken, async (req, res) => {
-  const { query } = req.query;
-  if (!query) return res.json([]);
+  const rawQuery = req.query.query;
+  if (typeof rawQuery !== 'string' || !rawQuery.trim()) return res.json([]);
+  // Escape user input (a bare '(' used to 500, and crafted patterns can burn DB CPU)
+  // and cap its length.
+  const query = rawQuery.trim().slice(0, 64);
 
   try {
     const currentUserUid = req.user.uid;
-    const searchLower = query.toLowerCase();
+    const searchLower = escapeRegExp(query.toLowerCase());
 
     const users = await User.find({
       uid: { $ne: currentUserUid },
@@ -407,6 +411,7 @@ router.get('/search', verifyToken, async (req, res) => {
       ],
     })
       .select('uid displayName email photoURL status lastSeen teamMemberships')
+      .limit(200)
       .lean();
 
     const { items, pagination } = paginateArray(
@@ -459,7 +464,7 @@ router.post('/chat-request', verifyToken, async (req, res) => {
       { $set: { chatRequests: [...existingRequests, newRequest] } }
     );
 
-    await sendZyncEmail(
+    Promise.resolve(sendZyncEmail(
       recipient.email,
       `New Chat Request from ${sender.displayName || 'a Zync User'}`,
       getChatRequestEmailHtml({
@@ -467,7 +472,7 @@ router.post('/chat-request', verifyToken, async (req, res) => {
         message: message || '',
       }),
       `New Chat Request from ${sender.displayName}: "${message}"`
-    );
+    )).catch((e) => console.error('[mail] background send failed:', e && e.message));
 
     cache.invalidate(`user:me:${recipientId}`);
     res.json({ message: 'Chat request sent successfully' });
@@ -656,24 +661,55 @@ router.get('/:uid', verifyToken, async (req, res) => {
   }
 });
 
+// Only these profile fields may be changed through this endpoint. Everything
+// else (isPhoneVerified, securityPin, connections, role, integrations, ...)
+// is server-controlled and must never be settable by the client.
+const PROFILE_UPDATE_FIELDS = [
+  'displayName',
+  'firstName',
+  'lastName',
+  'photoURL',
+  'phoneNumber',
+  'country',
+  'countryCode',
+  'city',
+  'timezone',
+];
+const PROFILE_FIELD_MAX_LEN = 500;
+
 router.put('/:uid', verifyToken, async (req, res) => {
   try {
     if (req.params.uid !== req.user.uid) {
       return res.status(403).json({ message: 'Unauthorized: can only update your own profile' });
     }
     const { uid } = req.params;
-    const updates = req.body;
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
 
-    if (updates.phoneNumber) {
-      const user = await User.findOne({ uid }).lean();
-      if (user && user.phoneNumber !== updates.phoneNumber) {
-        updates.isPhoneVerified = false;
-        updates.phoneVerificationCode = null;
-        updates.phoneVerificationCodeExpires = null;
+    const safeUpdates = {};
+    for (const field of PROFILE_UPDATE_FIELDS) {
+      if (!Object.prototype.hasOwnProperty.call(body, field)) continue;
+      const value = body[field];
+      if (value !== null && typeof value !== 'string') {
+        return res.status(400).json({ message: `Invalid value for ${field}` });
       }
+      if (typeof value === 'string' && value.length > PROFILE_FIELD_MAX_LEN) {
+        return res.status(400).json({ message: `${field} is too long` });
+      }
+      safeUpdates[field] = value;
     }
 
-    const { id, uid: _uid, createdAt, updatedAt, ...safeUpdates } = updates;
+    if (Object.keys(safeUpdates).length === 0) {
+      return res.status(400).json({ message: 'No updatable fields provided' });
+    }
+
+    if (Object.prototype.hasOwnProperty.call(safeUpdates, 'phoneNumber')) {
+      const existing = await User.findOne({ uid }).lean();
+      if (existing && existing.phoneNumber !== safeUpdates.phoneNumber) {
+        safeUpdates.isPhoneVerified = false;
+        safeUpdates.phoneVerificationCode = null;
+        safeUpdates.phoneVerificationCodeExpires = null;
+      }
+    }
 
     const user = await User.findOneAndUpdate(
       { uid },
@@ -872,21 +908,75 @@ router.post('/verify-phone/confirm', verifyToken, async (req, res) => {
   }
 });
 
+// --- Security PIN -----------------------------------------------------------
+// PIN must be 4-6 digits. After PIN_MAX_ATTEMPTS wrong guesses the PIN is
+// locked for PIN_LOCK_MS so it cannot be brute-forced (a 4-digit PIN only has
+// 10,000 combinations, far more than the global IP rate limit stops).
+const PIN_REGEX = /^\d{4,6}$/;
+const PIN_MAX_ATTEMPTS = 5;
+const PIN_LOCK_MS = 15 * 60 * 1000;
+
+// Returns minutes remaining if the PIN is currently locked, otherwise 0.
+const pinLockMinutes = (user) => {
+  if (user.pinLockedUntil && user.pinLockedUntil.getTime() > Date.now()) {
+    return Math.ceil((user.pinLockedUntil.getTime() - Date.now()) / 60000);
+  }
+  return 0;
+};
+
+// Checks a PIN guess and updates the failure counter atomically.
+// Returns true on match; false on mismatch (after recording the failure).
+const checkPinAttempt = async (user, candidate) => {
+  const isMatch = await bcrypt.compare(String(candidate), user.securityPin);
+  if (isMatch) {
+    if (user.pinFailedAttempts || user.pinLockedUntil) {
+      await User.updateOne(
+        { uid: user.uid },
+        { $set: { pinFailedAttempts: 0, pinLockedUntil: null } }
+      );
+    }
+    return true;
+  }
+  const expired =
+    user.pinLockedUntil && user.pinLockedUntil.getTime() <= Date.now();
+  const attempts = (expired ? 0 : user.pinFailedAttempts || 0) + 1;
+  const update =
+    attempts >= PIN_MAX_ATTEMPTS
+      ? { pinFailedAttempts: 0, pinLockedUntil: new Date(Date.now() + PIN_LOCK_MS) }
+      : { pinFailedAttempts: attempts };
+  await User.updateOne({ uid: user.uid }, { $set: update });
+  return false;
+};
+
 router.post('/set-pin', verifyToken, async (req, res) => {
-  const { newPin, currentPin } = req.body;
+  const { newPin, currentPin } = req.body || {};
   try {
-    const user = await User.findOne({ uid: req.user.uid }).select('+securityPin');
+    if (typeof newPin !== 'string' || !PIN_REGEX.test(newPin)) {
+      return res.status(400).json({ message: 'PIN must be 4-6 digits' });
+    }
+    const user = await User.findOne({ uid: req.user.uid }).select(
+      '+securityPin +pinFailedAttempts +pinLockedUntil'
+    );
     if (!user) return res.status(404).json({ message: 'User not found' });
-    
+
     if (user.securityPin) {
       if (!currentPin) return res.status(400).json({ message: 'Current PIN required' });
-      const isMatch = await bcrypt.compare(currentPin, user.securityPin);
-      if (!isMatch) return res.status(401).json({ message: 'Invalid current PIN' });
+      const locked = pinLockMinutes(user);
+      if (locked) {
+        return res
+          .status(429)
+          .json({ message: `Too many incorrect attempts. Try again in ${locked} minute(s).` });
+      }
+      if (!(await checkPinAttempt(user, currentPin))) {
+        return res.status(401).json({ message: 'Invalid current PIN' });
+      }
     }
-    
+
     user.securityPin = await bcrypt.hash(newPin, 10);
+    user.pinFailedAttempts = 0;
+    user.pinLockedUntil = null;
     await user.save();
-    
+
     res.json({ message: 'Security PIN updated successfully' });
   } catch (error) {
     console.error('Error setting PIN:', error);
@@ -895,17 +985,29 @@ router.post('/set-pin', verifyToken, async (req, res) => {
 });
 
 router.post('/verify-pin', verifyToken, async (req, res) => {
-  const { pin } = req.body;
+  const { pin } = req.body || {};
   try {
-    if (!pin) return res.status(400).json({ message: 'PIN required' });
-    const user = await User.findOne({ uid: req.user.uid }).select('+securityPin').lean();
+    if (typeof pin !== 'string' || !pin) {
+      return res.status(400).json({ message: 'PIN required' });
+    }
+    const user = await User.findOne({ uid: req.user.uid })
+      .select('+securityPin +pinFailedAttempts +pinLockedUntil')
+      .lean();
     if (!user) return res.status(404).json({ message: 'User not found' });
-    
+
     if (!user.securityPin) return res.status(400).json({ message: 'Security PIN not set' });
-    
-    const isMatch = await bcrypt.compare(pin, user.securityPin);
-    if (!isMatch) return res.status(401).json({ message: 'Invalid Security PIN' });
-    
+
+    const locked = pinLockMinutes(user);
+    if (locked) {
+      return res
+        .status(429)
+        .json({ message: `Too many incorrect attempts. Try again in ${locked} minute(s).` });
+    }
+
+    if (!(await checkPinAttempt(user, pin))) {
+      return res.status(401).json({ message: 'Invalid Security PIN' });
+    }
+
     res.json({ message: 'Security PIN verified successfully', valid: true });
   } catch (error) {
     console.error('Error verifying PIN:', error);
