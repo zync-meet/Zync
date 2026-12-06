@@ -19,6 +19,10 @@ module.exports = (io) => {
       socket.disconnect();
       return;
     }
+
+    // Join a personal room so server-side `io.to(uid).emit(...)` (e.g. GitHub
+    // webhook notifications) actually reaches this user's sockets.
+    socket.join(uid);
     // No additional root-namespace events are handled — the client only
     // receives io.emit() broadcasts.
   });

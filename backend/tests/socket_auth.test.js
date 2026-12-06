@@ -34,6 +34,14 @@ jest.mock('../services/firebaseAdmin', () => ({
   getFirestoreAdmin: jest.fn(),
 }));
 
+// Authorization (DB-backed) is covered in socket_authorization.test.js; here
+// we only exercise authentication, so grant access.
+jest.mock('../sockets/socketAccess', () => ({
+  ...jest.requireActual('../sockets/socketAccess'),
+  getNoteLevel: jest.fn(async () => 'editor'),
+  canAccessProject: jest.fn(async () => true),
+}));
+
 const { verifySocketHandshake } = require('../sockets/socketAuth');
 const verifyIdTokenMock = mockVerifyIdToken;
 
@@ -159,7 +167,7 @@ describe('notes namespace identity comes from the token, not the payload', () =>
     // userId — the server must key presence by the verified uid instead.
     const joinNoteCall = socket.on.mock.calls.find((c) => c[0] === 'join_note');
     expect(joinNoteCall).toBeDefined();
-    joinNoteCall[1]({
+    await joinNoteCall[1]({
       noteId: 'note-1',
       userId: 'spoofed_uid',
       userName: 'Impostor',
