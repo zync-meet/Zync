@@ -14,7 +14,9 @@
  * isolated from the main Zync backend.
  *
  * Required env vars (set in the new Render service):
- *   MONGO_URI                   — same Atlas cluster as main backend (read project docs)
+ *   MONGO_URI                   — same Atlas cluster as main backend (read project docs).
+ *                                 Optional at boot: if Mongo is down or unset, the AI routes
+ *                                 keep serving and DB-backed routes answer 503 until it connects.
  *   REDIS_URL                   — same Redis instance (quota counters)
  *   REDIS_TLS                   — true if rediss://
  *   FIREBASE_SERVICE_ACCOUNT    — JSON or path (auth token verification)
@@ -40,6 +42,11 @@ const cors       = require('cors');
 const helmet     = require('helmet');
 const rateLimit  = require('express-rate-limit');
 const mongoose   = require('mongoose');
+const { connectWithRetry, requireDb, dbStatus } = require('./utils/gatewayDb');
+
+// Fail fast instead of buffering queries for 10s while MongoDB is down. Set
+// before the routes load their models.
+mongoose.set('bufferCommands', false);
 
 // ─── App ─────────────────────────────────────────────────────────────────────
 const app = express();
@@ -103,6 +110,7 @@ app.get('/health', (req, res) => {
       heapUsedMB: Math.round(mem.heapUsed / 1024 / 1024),
       heapTotalMB: Math.round(mem.heapTotal / 1024 / 1024),
     },
+    mongo: dbStatus(),
     kilo: {
       configured: !!(process.env.KILO_CODE_GATEWAY_URL && process.env.KILO_CODE_GATEWAY_API_KEY),
       model: process.env.KILO_CODE_GATEWAY_MODEL || 'kilo-auto/free',
@@ -112,11 +120,13 @@ app.get('/health', (req, res) => {
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
 app.use('/api/architecture-agent', require('./routes/architectureAgentRoutes'));
-app.use('/api/generate-project',   require('./routes/generateProjectRoutes'));
+// These routes read and write project documents, so they answer 503 while
+// MongoDB is unavailable instead of hanging or crashing the process.
+app.use('/api/generate-project',   requireDb, require('./routes/generateProjectRoutes'));
 // Project analyze-architecture endpoint lives inside projectRoutes but we
 // expose only that sub-path to avoid mounting the entire projects router.
 const projectRoutes = require('./routes/projectRoutes');
-app.use('/api/projects', projectRoutes);
+app.use('/api/projects', requireDb, projectRoutes);
 
 // ─── 404 catch-all ────────────────────────────────────────────────────────────
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
@@ -129,28 +139,22 @@ app.use((err, req, res, _next) => {
 });
 
 // ─── Database ─────────────────────────────────────────────────────────────────
-const MONGO_URI = process.env.MONGO_URI;
-if (!MONGO_URI) {
-  console.error('[kilo-gateway] MONGO_URI is not set — exiting.');
-  process.exit(1);
+// Connects in the background with backoff. A Mongo outage must not stop the
+// AI proxy, so nothing here exits the process.
+if (require.main === module) {
+  connectWithRetry(process.env.MONGO_URI);
 }
-
-mongoose
-  .connect(MONGO_URI, { serverSelectionTimeoutMS: 10000 })
-  .then(() => console.log('[kilo-gateway] MongoDB connected'))
-  .catch((err) => {
-    console.error('[kilo-gateway] MongoDB connection failed:', err.message);
-    process.exit(1);
-  });
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 5001;
 const server = http.createServer(app);
-server.listen(PORT, () => {
-  console.log(`[kilo-gateway] Listening on port ${PORT}`);
-  console.log(`[kilo-gateway] Kilo gateway: ${process.env.KILO_CODE_GATEWAY_URL || '(not configured)'}`);
-  console.log(`[kilo-gateway] Model: ${process.env.KILO_CODE_GATEWAY_MODEL || 'kilo-auto/free'}`);
-  console.log(`[kilo-gateway] Frontend origins: ${allowedOrigins.join(', ')}`);
-});
+if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log(`[kilo-gateway] Listening on port ${PORT}`);
+    console.log(`[kilo-gateway] Kilo gateway: ${process.env.KILO_CODE_GATEWAY_URL || '(not configured)'}`);
+    console.log(`[kilo-gateway] Model: ${process.env.KILO_CODE_GATEWAY_MODEL || 'kilo-auto/free'}`);
+    console.log(`[kilo-gateway] Frontend origins: ${allowedOrigins.join(', ')}`);
+  });
+}
 
 module.exports = { app, server };
