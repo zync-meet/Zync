@@ -120,6 +120,7 @@ interface Project {
   createdAt: string;
   githubRepoName?: string;
   githubRepoOwner?: string;
+  githubDisconnectedAt?: string | null;
   isTrackingActive?: boolean;
 }
 
@@ -209,7 +210,7 @@ const Workspace = ({ onSelectProject, onOpenNote, onNavigate, currentUser, users
         });
         if (response.ok) {
           const data = await response.json();
-          if (isMounted && (data.updatedCount > 0 || data.deletedCount > 0)) {
+          if (isMounted && (data.updatedCount > 0 || data.disconnectedCount > 0)) {
             queryClient.invalidateQueries({ queryKey: ["projects"] });
           }
         }
@@ -797,6 +798,14 @@ const Workspace = ({ onSelectProject, onOpenNote, onNavigate, currentUser, users
                     <div className="flex items-center gap-2 mt-3 p-2 bg-secondary/30 rounded-md text-xs">
                       <Github className="w-3 h-3 flex-shrink-0" />
                       <span className="truncate flex-1">{project.githubRepoOwner}/{project.githubRepoName}</span>
+                      {project.githubDisconnectedAt && (
+                        <span
+                          className="flex-shrink-0 text-amber-600 dark:text-amber-400"
+                          title="GitHub can't find this repository. It may have been deleted, or you lost access. Your project and tasks are safe."
+                        >
+                          Disconnected
+                        </span>
+                      )}
                     </div>
                   )}
                 </CardContent>

@@ -755,17 +755,17 @@ router.post('/sync', authMiddleware, async (req, res) => {
 
     const github = user.githubIntegration;
     if (!github || !github.connected || !github.accessToken) {
-      return res.json({ updatedCount: 0, deletedCount: 0 });
+      return res.json({ updatedCount: 0, disconnectedCount: 0 });
     }
 
     const accessToken = decryptToken(github.accessToken);
     if (!accessToken) {
-      return res.json({ updatedCount: 0, deletedCount: 0 });
+      return res.json({ updatedCount: 0, disconnectedCount: 0 });
     }
 
     const projects = await Project.find({ ownerUid, githubRepoName: { $exists: true, $ne: '' } });
     if (projects.length === 0) {
-      return res.json({ updatedCount: 0, deletedCount: 0 });
+      return res.json({ updatedCount: 0, disconnectedCount: 0 });
     }
 
     const headers = {
@@ -774,34 +774,40 @@ router.post('/sync', authMiddleware, async (req, res) => {
     };
 
     let updatedCount = 0;
-    let deletedCount = 0;
+    let disconnectedCount = 0;
 
     const syncPromises = projects.map(async (p) => {
       try {
         const repoRes = await axios.get(`https://api.github.com/repos/${p.githubRepoOwner}/${p.githubRepoName}`, { headers, timeout: 8000 });
-        if (repoRes.data && repoRes.data.name !== p.githubRepoName) {
-          p.githubRepoName = repoRes.data.name;
-          p.name = repoRes.data.name;
+        const renamed = repoRes.data && repoRes.data.name !== p.githubRepoName;
+        if (renamed || p.githubDisconnectedAt) {
+          if (renamed) {
+            p.githubRepoName = repoRes.data.name;
+            p.name = repoRes.data.name;
+          }
+          p.githubDisconnectedAt = null;
           await p.save();
           updatedCount++;
         }
       } catch (err) {
         // 401 means the user's token is invalid/expired, NOT that the repo is gone.
-        if (err.response && err.response.status === 404) {
-          await Project.deleteOne({ _id: p._id });
-          await Step.deleteMany({ projectId: p._id });
-          deletedCount++;
+        // 404 is ambiguous: GitHub also returns it when the user merely lost
+        // access. Never delete the user's work here, only flag the link.
+        if (err.response && err.response.status === 404 && !p.githubDisconnectedAt) {
+          p.githubDisconnectedAt = new Date();
+          await p.save();
+          disconnectedCount++;
         }
       }
     });
 
     await Promise.allSettled(syncPromises);
 
-    if (updatedCount > 0 || deletedCount > 0) {
+    if (updatedCount > 0 || disconnectedCount > 0) {
       invalidateProjectCache({ ownerUid, team: [] });
     }
 
-    res.json({ updatedCount, deletedCount });
+    res.json({ updatedCount, disconnectedCount });
   } catch (error) {
     console.error('Error syncing GitHub repos:', error);
     sendInternalError(res, error, 'Server error');

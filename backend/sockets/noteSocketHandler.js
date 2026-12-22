@@ -17,8 +17,14 @@ const logger = require('../utils/logger');
 const { verifySocketHandshake } = require('./socketAuth');
 const { getNoteLevel } = require('./socketAccess');
 const { canEditWithLevel } = require('../utils/noteAccess');
+const noteDocStore = require('../services/noteDocStore');
 
 const MAX_UPDATE_BYTES = 512 * 1024;
+
+// Below socket.io's 1 MB message limit, which would drop the connection.
+const MAX_YJS_UPDATE_BYTES = 900 * 1024;
+const ACCESS_RECHECK_MS = 60 * 1000;
+const liveRoom = (noteId) => `yjs:${noteId}`;
 
 const sizeOf = (data) => {
   if (data == null) return 0;
@@ -160,6 +166,79 @@ module.exports = (io) => {
       if (!joined.has(noteId)) return;
       if (sizeOf(update) > MAX_UPDATE_BYTES) return;
       socket.to(noteId).emit('awareness-update', update);
+    });
+
+    // ---- Live document (stored on the server) -------------------------------
+    // Separate events and room from 'note-update' above, which browser tabs
+    // opened before this version still use. Their documents have an unrelated
+    // history and would duplicate the text if merged.
+    const accessCheckedAt = new Map();
+
+    /** Access level, re-read once a minute so revoking access takes effect. */
+    const currentLevel = async (noteId) => {
+      if (!joined.has(noteId)) return null;
+      if (Date.now() - (accessCheckedAt.get(noteId) || 0) > ACCESS_RECHECK_MS) {
+        const level = await getNoteLevel(socket.uid, noteId);
+        if (!level) {
+          joined.delete(noteId);
+          socket.leave(noteId);
+          socket.leave(liveRoom(noteId));
+          socket.emit('note-access-denied', { noteId });
+          return null;
+        }
+        joined.set(noteId, level);
+        accessCheckedAt.set(noteId, Date.now());
+      }
+      return joined.get(noteId);
+    };
+
+    const isBytes = (value) => Buffer.isBuffer(value) || value instanceof Uint8Array;
+
+    const withAck = (handler) => async (payload, ack) => {
+      const reply = typeof ack === 'function' ? ack : () => {};
+      try {
+        reply(await handler(payload || {}));
+      } catch (err) {
+        logger.error('[NoteSocket] Live document error:', err.message);
+        reply({ ok: false, reason: 'error' });
+      }
+    };
+
+    socket.on('yjs-join', withAck(async ({ noteId }) => {
+      if (!(await authorizeAndJoin(noteId))) return { ok: false, reason: 'denied' };
+      accessCheckedAt.delete(noteId);
+      const level = await currentLevel(noteId);
+      if (!level) return { ok: false, reason: 'denied' };
+      // Join first: an edit made while we load is then delivered, not missed.
+      socket.join(liveRoom(noteId));
+      const doc = await noteDocStore.load(noteId);
+      if (!doc) return { ok: false, reason: 'denied' };
+      return { ok: true, level, ...doc };
+    }));
+
+    socket.on('yjs-init', withAck(async ({ noteId, update }) => {
+      if (!canEditWithLevel(await currentLevel(noteId))) return { ok: false, reason: 'denied' };
+      if (!isBytes(update)) return { ok: false, reason: 'error' };
+      const result = await noteDocStore.init(noteId, update);
+      if (!result) return { ok: false, reason: 'denied' };
+      if (result.created) socket.to(liveRoom(noteId)).emit('yjs-ready', { noteId });
+      return { ok: true, state: result.state };
+    }));
+
+    socket.on('yjs-update', withAck(async ({ noteId, update }) => {
+      if (!canEditWithLevel(await currentLevel(noteId))) return { ok: false, reason: 'denied' };
+      if (!isBytes(update) || sizeOf(update) > MAX_YJS_UPDATE_BYTES) {
+        return { ok: false, reason: 'error' };
+      }
+      noteDocStore.append(noteId, update);
+      socket.to(liveRoom(noteId)).emit('yjs-update', { noteId, update });
+      return { ok: true };
+    }));
+
+    socket.on('yjs-awareness', (payload) => {
+      const { noteId, update } = payload || {};
+      if (!joined.has(noteId) || !isBytes(update) || sizeOf(update) > MAX_YJS_UPDATE_BYTES) return;
+      socket.to(liveRoom(noteId)).emit('yjs-awareness', { noteId, update });
     });
 
     socket.on('disconnect', () => {

@@ -91,6 +91,7 @@ export interface Project {
     steps: any[];
     createdAt: string;
     githubRepoName?: string;
+    githubDisconnectedAt?: string | null;
     githubRepoOwner?: string;
 }
 

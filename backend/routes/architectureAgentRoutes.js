@@ -7,6 +7,7 @@ const axios = require('axios');
 
 const authMiddleware = require('../middleware/authMiddleware');
 const Project = require('../models/Project');
+const { canAccessProject } = require('../sockets/socketAccess');
 const { chatThrottle, getUserQuota } = require('../services/usageService');
 
 const router = express.Router();
@@ -25,6 +26,18 @@ router.post('/chat', authMiddleware, async (req, res) => {
   if (!message || typeof message !== 'string' || !message.trim()) {
     return res.status(400).json({ error: 'message is required' });
   }
+
+  if (projectId && !(await canAccessProject(req.user.uid, projectId))) {
+    return res.status(403).json({ error: 'You do not have access to this project.' });
+  }
+
+  // Only real chat turns: a client-supplied 'system' role would override our prompt.
+  const safeHistory = (Array.isArray(history) ? history : [])
+    .filter(
+      (m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string'
+    )
+    .slice(-10)
+    .map(({ role, content }) => ({ role, content }));
 
   // Soft chat throttle (min-gap per user) — pacing, never a hard block.
   const waitMs = await chatThrottle(req.user.uid);
@@ -70,7 +83,7 @@ ${projectContext || 'No project context.'}
         model: KILO_CODE_GATEWAY_MODEL,
         messages: [
           { role: 'system', content: systemPrompt },
-          ...(Array.isArray(history) ? history.slice(-10) : []),
+          ...safeHistory,
           { role: 'user', content: message },
         ],
         temperature: 0.7,

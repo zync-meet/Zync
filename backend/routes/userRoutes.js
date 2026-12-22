@@ -83,6 +83,12 @@ const Team = require('../models/Team');
 const Project = require('../models/Project');
 const { encrypt } = require('../utils/encryption');
 const { sendZyncEmail } = require('../services/mailer');
+const {
+  PUBLIC_USER_FIELDS,
+  OWN_USER_FIELDS,
+  stripPrivateUserFields,
+} = require('../utils/userFields');
+const { isTeamMember } = require('../utils/teamAccess');
 const { appendRow } = require('../services/sheetLogger');
 const { normalizeDoc, normalizeDocs } = require('../utils/normalize');
 const { paginateArray, setPaginationHeaders } = require('../utils/pagination');
@@ -170,7 +176,7 @@ router.get('/me', verifyToken, async (req, res) => {
 
     const user = await User.findOne({ uid: req.user.uid })
       .select(
-        '-githubIntegration.accessToken -googleIntegration.accessToken -googleIntegration.refreshToken -deleteConfirmationCode -deleteConfirmationExpires -phoneVerificationCode -phoneVerificationCodeExpires'
+        OWN_USER_FIELDS
       )
       .lean();
     if (!user) return res.status(404).json({ message: 'User not found' });
@@ -191,7 +197,6 @@ router.get('/me', verifyToken, async (req, res) => {
 router.post('/sync', verifyToken, async (req, res) => {
   const {
     uid: bodyUid,
-    email,
     displayName,
     photoURL,
     phoneNumber,
@@ -207,7 +212,9 @@ router.post('/sync', verifyToken, async (req, res) => {
 
   try {
     const existingUser = await User.findOne({ uid }).lean();
-    const safeEmail = email || existingUser?.email;
+    // Only the verified token may set the email. It is used to find people when
+    // sharing notes, so a client-supplied value would allow impersonation.
+    const safeEmail = req.user.email || existingUser?.email;
     if (!safeEmail) {
       return res
         .status(400)
@@ -260,7 +267,7 @@ router.post('/sync', verifyToken, async (req, res) => {
 
     if (isNewUserInsert) {
       console.log(
-        `[SYNC] Sending welcome notifications for newly inserted user: ${uid} (${email})`
+        `[SYNC] Sending welcome notifications for newly inserted user: ${uid}`
       );
 
       dispatchNewUserNotifications({
@@ -296,7 +303,7 @@ router.post('/sync', verifyToken, async (req, res) => {
     const teamInfo = teams.length > 0 ? normalizeDoc(teams[0]) : null;
 
     cache.invalidate(`user:me:${uid}`);
-    res.status(200).json({ ...normalizeDoc(user), teamId: teamInfo });
+    res.status(200).json({ ...stripPrivateUserFields(normalizeDoc(user)), teamId: teamInfo });
   } catch (error) {
     console.error('Error syncing user:', error);
     res.status(500).json({ message: 'Server error' });
@@ -330,7 +337,7 @@ router.post('/sync-github', verifyToken, async (req, res) => {
         returnDocument: 'after',
         lean: true,
         select:
-          '-githubIntegration.accessToken -deleteConfirmationCode -deleteConfirmationExpires -phoneVerificationCode -phoneVerificationCodeExpires',
+          OWN_USER_FIELDS,
       }
     );
 
@@ -590,10 +597,13 @@ router.get('/', verifyToken, async (req, res) => {
     if (teamId) {
       const team = await Team.findById(teamId).lean();
       if (!team) return res.status(404).json({ message: 'Team not found' });
+      if (!isTeamMember(team, req.user.uid)) {
+        return res.status(403).json({ message: 'You are not a member of this team' });
+      }
       const users = await User.find({ uid: { $in: team.members } })
         .sort({ lastSeen: -1 })
         .select(
-          '-githubIntegration.accessToken -deleteConfirmationCode -deleteConfirmationExpires -phoneVerificationCode -phoneVerificationCodeExpires'
+          PUBLIC_USER_FIELDS
         )
         .lean();
       const { items, pagination } = paginateArray(
@@ -628,7 +638,7 @@ router.get('/', verifyToken, async (req, res) => {
 
     const users = await User.find({ uid: { $in: Array.from(relatedUids) } })
       .select(
-        '-githubIntegration.accessToken -deleteConfirmationCode -deleteConfirmationExpires -phoneVerificationCode -phoneVerificationCodeExpires'
+        PUBLIC_USER_FIELDS
       )
       .sort({ lastSeen: -1 })
       .lean();
@@ -655,7 +665,7 @@ router.get('/:uid', verifyToken, async (req, res) => {
     }
     const user = await User.findOne({ uid: req.params.uid })
       .select(
-        '-githubIntegration.accessToken -deleteConfirmationCode -deleteConfirmationExpires -phoneVerificationCode -phoneVerificationCodeExpires'
+        OWN_USER_FIELDS
       )
       .lean();
     if (!user) return res.status(404).json({ message: 'User not found' });
@@ -722,7 +732,7 @@ router.put('/:uid', verifyToken, async (req, res) => {
     );
     if (!user) return res.status(404).json({ message: 'User not found' });
     cache.invalidate(`user:me:${uid}`);
-    res.status(200).json(normalizeDoc(user));
+    res.status(200).json(stripPrivateUserFields(normalizeDoc(user)));
   } catch (error) {
     console.error('Error updating profile:', error);
     res.status(500).json({ message: 'Server error' });

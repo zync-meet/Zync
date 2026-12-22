@@ -1164,7 +1164,6 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
                   email: user.email,
                   photoURL: user.photoURL,
                 }}
-                isShared={true}
                 onUpdate={(updated) => {
                   setSelectedNote(updated);
                   setNotes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));

@@ -89,6 +89,7 @@ const Project = require('../models/Project');
 const { createInstantMeet } = require('../services/googleMeet');
 // This line imports the 'createInstantMeet' function from the Google Meet service, which is responsible for generating new Google Meet links for meetings.
 const { sendZyncEmail } = require('../services/mailer');
+const { canAccessProject } = require('../sockets/socketAccess');
 // This line imports the 'sendZyncEmail' function from the mailer service, which is used to send email notifications, such as meeting invitations, to users.
 const { getMeetingInviteTextVersion, getMeetingEmailHtml } = require('../utils/emailTemplates');
 // This line imports utility functions for generating the plain text and HTML content of meeting invitation emails, ensuring consistent email formatting.
@@ -386,6 +387,10 @@ router.post('/invite', verifyToken, async (req, res) => {
     // This line checks if the authenticated user's ID does not match the 'senderId' provided in the request body.
         return res.status(403).json({ message: 'Unauthorized sender' });
         // This line sends a 403 Forbidden status code and a JSON error message if the authenticated user is not the declared sender, preventing unauthorized actions.
+    }
+
+    if (projectId && !(await canAccessProject(senderId, projectId))) {
+        return res.status(403).json({ message: 'You do not have access to this project' });
     }
 
     try {

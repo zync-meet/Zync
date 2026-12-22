@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -10,6 +10,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useConfirm } from '@/hooks/use-confirm';
 import { cn } from '@/lib/utils';
+import NoteEditor from '@/components/notes/NoteEditor';
 
 interface MobileNotesProps {
   user: { uid: string; displayName?: string; email?: string; photoURL?: string } | null;
@@ -23,9 +24,6 @@ const MobileNotes = ({ user }: MobileNotesProps) => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
-  const [editTitle, setEditTitle] = useState('');
-  const [editContent, setEditContent] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
 
   useEffect(() => {
@@ -53,8 +51,6 @@ const MobileNotes = ({ user }: MobileNotesProps) => {
         ownerId: user?.uid || '',
       });
       setSelectedNote({ ...newNote, id: newNote.id || newNote._id } as Note);
-      setEditTitle('Untitled');
-      setEditContent('');
       toast({ title: 'Note created' });
     } catch {
       toast({ title: 'Error', description: 'Failed to create note.', variant: 'destructive' });
@@ -87,53 +83,23 @@ const MobileNotes = ({ user }: MobileNotesProps) => {
     }
   };
 
-  const handleSaveNote = useCallback(async () => {
-    if (!selectedNote) {return;}
-    setIsSaving(true);
-    try {
-      await updateNote(selectedNote.id, {
-        title: editTitle.trim() || 'Untitled',
-        content: editContent,
-      });
-      toast({ title: 'Saved' });
-    } catch {
-      toast({ title: 'Error', description: 'Failed to save.', variant: 'destructive' });
-    } finally {
-      setIsSaving(false);
-    }
-  }, [selectedNote, editTitle, editContent, toast]);
-
-  const handleOpenNote = (note: Note) => {
-    setSelectedNote(note);
-    setEditTitle(note.title);
-    setEditContent(typeof note.content === 'string' ? note.content : '');
-  };
-
-  // Note Editor View
-  if (selectedNote) {
+  if (selectedNote && user) {
     return (
       <div className="flex flex-col h-full">
-        <div className="flex items-center gap-2 pl-4 pr-14 py-3 shrink-0 border-b border-border/10">
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { handleSaveNote(); setSelectedNote(null); }}>
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-          <Input
-            value={editTitle}
-            onChange={e => setEditTitle(e.target.value)}
-            className="flex-1 h-9 border-none bg-transparent text-base font-medium focus-visible:ring-0"
-            placeholder="Note title"
-          />
-          <Button variant="ghost" size="icon" className="h-8 w-8" disabled={isSaving} onClick={handleSaveNote}>
-            {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Pin className={cn('w-4 h-4', selectedNote.isPinned && 'fill-foreground')} />}
+        <div className="flex items-center pl-4 pr-14 py-2 shrink-0 border-b border-border/10">
+          <Button variant="ghost" size="sm" className="gap-2 -ml-2" onClick={() => setSelectedNote(null)}>
+            <ArrowLeft className="w-5 h-5" /> Notes
           </Button>
         </div>
-        <div className="flex-1 overflow-y-auto p-4">
-          <textarea
-            value={editContent}
-            onChange={e => setEditContent(e.target.value)}
-            placeholder="Start writing…"
-            className="w-full h-full resize-none bg-transparent text-sm leading-relaxed outline-none border-none"
-            style={{ minHeight: '60vh' }}
+        <div className="flex-1 min-h-0">
+          <NoteEditor
+            key={selectedNote.id}
+            note={selectedNote}
+            user={user}
+            onUpdate={(updated) => {
+              setSelectedNote((prev) => (prev?.id === updated.id ? updated : prev));
+              setNotes((prev) => prev.map((n) => (n.id === updated.id ? { ...n, title: updated.title } : n)));
+            }}
           />
         </div>
       </div>
@@ -184,7 +150,7 @@ const MobileNotes = ({ user }: MobileNotesProps) => {
                   <NoteCard
                     key={note.id}
                     note={note}
-                    onOpen={() => handleOpenNote(note)}
+                    onOpen={() => setSelectedNote(note)}
                     onDelete={() => handleDeleteNote(note.id)}
                     onTogglePin={() => handleTogglePin(note)}
                   />
@@ -200,7 +166,7 @@ const MobileNotes = ({ user }: MobileNotesProps) => {
                   <NoteCard
                     key={note.id}
                     note={note}
-                    onOpen={() => handleOpenNote(note)}
+                    onOpen={() => setSelectedNote(note)}
                     onDelete={() => handleDeleteNote(note.id)}
                     onTogglePin={() => handleTogglePin(note)}
                   />

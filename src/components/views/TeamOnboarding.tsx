@@ -158,6 +158,9 @@ const TeamOnboarding = ({ onSuccess }: TeamOnboardingProps) => {
             }
 
             toast.success("Team created successfully!");
+            if (data?.failedInvites?.length) {
+                toast.error(`Could not email: ${data.failedInvites.join(", ")}. Share the invite code with them instead.`);
+            }
             onSuccess();
         } catch (error: any) {
             console.error("Error creating team:", error);

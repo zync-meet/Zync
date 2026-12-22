@@ -177,6 +177,9 @@ export const CreateTeamDialog = ({ open, onOpenChange, onSuccess }: CreateTeamDi
     },
     onSuccess: (data) => {
       toast.success('Team created successfully!');
+      if (data?.failedInvites?.length) {
+        toast.error(`Could not email: ${data.failedInvites.join(', ')}. Share the invite code with them instead.`);
+      }
 
 
       if (data && auth.currentUser) {

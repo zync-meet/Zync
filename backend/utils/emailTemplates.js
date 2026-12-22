@@ -266,7 +266,7 @@ const getTestReportEmailHtml = ({
   });
 };
 
-module.exports = { // WHAT: Export all the builder functions. WHY: So controllers and background workers can generate specific emails as needed.
+module.exports = { escapeHtml, // WHAT: Export all the builder functions. WHY: So controllers and background workers can generate specific emails as needed.
   getMeetingEmailHtml,
   getMeetingInviteTextVersion,
   getSupportNotificationTemplate,

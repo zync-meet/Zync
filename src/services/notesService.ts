@@ -102,6 +102,22 @@ export interface Note {
 
 
 
+const LIST_REFRESH_MS = 30000;
+
+/** Run now, every 30s while the tab is visible, and when the user comes back to it. */
+const pollWhileVisible = (fetchNow: () => void) => {
+    const refresh = () => {
+        if (document.visibilityState === 'visible') {fetchNow();}
+    };
+    fetchNow();
+    const interval = setInterval(refresh, LIST_REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+        clearInterval(interval);
+        document.removeEventListener('visibilitychange', refresh);
+    };
+};
+
 /**
  * Replaces Firestore onSnapshot subscription with a one-shot fetch + polling.
  * Returns an unsubscribe function to cancel the interval.
@@ -123,12 +139,11 @@ export const subscribeToFolders = (userId: string, callback: (folders: Folder[])
         }
     };
 
-    fetchFolders();
-    const interval = setInterval(fetchFolders, 10000);
+    const stopPolling = pollWhileVisible(fetchFolders);
 
     return () => {
         cancelled = true;
-        clearInterval(interval);
+        stopPolling();
     };
 };
 
@@ -149,12 +164,11 @@ export const subscribeToNotes = (userId: string, sharedFolderIds: string[], call
         }
     };
 
-    fetchNotes();
-    const interval = setInterval(fetchNotes, 10000);
+    const stopPolling = pollWhileVisible(fetchNotes);
 
     return () => {
         cancelled = true;
-        clearInterval(interval);
+        stopPolling();
     };
 };
 
@@ -190,7 +204,8 @@ export const createNote = async (data: Partial<Omit<Note, 'id' | '_id' | 'create
     return res.json();
 };
 
-export const updateNote = async (id: string, data: Partial<Note>) => {
+/** `fromLiveDoc`: the content is a copy of the live document; without it the server refuses to replace one. */
+export const updateNote = async (id: string, data: Partial<Note> & { fromLiveDoc?: boolean }) => {
     const h = await getAuthHeaders();
     const res = await fetch(`${API_BASE_URL}/api/notes/${id}`, {
         method: 'PUT',

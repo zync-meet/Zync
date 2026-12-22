@@ -81,7 +81,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const { Server } = require('socket.io');
-const rateLimit = require('express-rate-limit');
+const { createRateLimiters } = require('./config/rateLimit');
 require('dotenv').config();
 const { loadSheddingMiddleware } = require('./middleware/loadShedding');
 
@@ -139,6 +139,8 @@ const io = new Server(server, {
 
 app.set('io', io);
 
+// Must run before the handlers below: see registerSocketAuth.
+require('./sockets/socketAuth').registerSocketAuth(io);
 require('./sockets/noteSocketHandler')(io);
 require('./sockets/presenceSocketHandler')(io);
 require('./sockets/chatSocketHandler')(io);
@@ -181,22 +183,7 @@ app.use(require('compression')());
 app.use(cors(corsOptions));
 
 const isProduction = process.env.NODE_ENV === 'production';
-const limiter = rateLimit({
-  windowMs: isProduction ? 15 * 60 * 1000 : 60 * 1000,
-  max: isProduction ? 100 : 600,
-  skip: (req) =>
-    req.path.startsWith('/webhooks') || req.path.startsWith('/github-app'),
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    message:
-      'Too many requests from this IP, please try again after 15 minutes',
-    status: 429,
-  },
-});
-
-
-app.use('/api/', limiter);
+app.use('/api/', ...createRateLimiters({ isProduction }));
 app.use('/api/', loadSheddingMiddleware);
 
 
@@ -208,7 +195,8 @@ const webhookJsonParser = express.json({
 app.use('/api/webhooks', webhookJsonParser);
 app.use('/api/github-app', webhookJsonParser);
 
-
+// Long notes are bigger than the default 100kb body limit.
+app.use('/api/notes', express.json({ limit: '5mb' }));
 app.use(express.json());
 
 // Uploaded files are NOT served publicly. The generic upload route is
@@ -426,6 +414,7 @@ const shutdown = async (signal) => {
   try {
     await new Promise((resolve) => server.close(resolve));
     io.close();
+    await require('./services/noteDocStore').flushAll();
     await mongoose.disconnect().catch(() => {});
   } finally {
     process.exit(0);
