@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { Plus, FileText, ArrowLeft, Search, Trash2, Pin, Loader2 } from 'lucide-react';
+import { Plus, FileText, ArrowLeft, Search, Trash2, Pin, Loader2, Share2 } from 'lucide-react';
 import { format } from 'date-fns';
 import {
   Note, createNote, subscribeToNotes, deleteNote, updateNote,
@@ -10,20 +10,24 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useConfirm } from '@/hooks/use-confirm';
 import { cn } from '@/lib/utils';
+import { ShareDialog } from '@/components/notes/ShareDialog';
 import NoteEditor from '@/components/notes/NoteEditor';
 
 interface MobileNotesProps {
   user: { uid: string; displayName?: string; email?: string; photoURL?: string } | null;
   users?: any[];
+  /** Opens this note at the start, from a link. */
+  initialNoteId?: string | null;
 }
 
-const MobileNotes = ({ user }: MobileNotesProps) => {
+const MobileNotes = ({ user, users = [], initialNoteId }: MobileNotesProps) => {
   const { toast } = useToast();
   const { confirm } = useConfirm();
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
 
   useEffect(() => {
@@ -34,6 +38,18 @@ const MobileNotes = ({ user }: MobileNotesProps) => {
     });
     return () => unsub();
   }, [user?.uid]);
+
+  const openedLinkRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialNoteId || loading || openedLinkRef.current === initialNoteId) {return;}
+    openedLinkRef.current = initialNoteId;
+    const note = notes.find((item) => item.id === initialNoteId);
+    if (note) {
+      setSelectedNote(note);
+    } else {
+      toast({ title: 'Note not found', description: 'It was deleted, or it is no longer shared with you.', variant: 'destructive' });
+    }
+  }, [initialNoteId, loading, notes, toast]);
 
   const filteredNotes = notes.filter(n =>
     n.title.toLowerCase().includes(searchTerm.toLowerCase())
@@ -59,6 +75,15 @@ const MobileNotes = ({ user }: MobileNotesProps) => {
     }
   };
 
+  // The + button in the bottom bar belongs to the layout, which announces a tap like this.
+  const createRef = useRef(handleCreateNote);
+  createRef.current = handleCreateNote;
+  useEffect(() => {
+    const create = () => createRef.current();
+    window.addEventListener('mobile-notes-new', create);
+    return () => window.removeEventListener('mobile-notes-new', create);
+  }, []);
+
   const handleDeleteNote = async (noteId: string) => {
     const isConfirmed = await confirm({
       title: 'Delete Note',
@@ -78,6 +103,7 @@ const MobileNotes = ({ user }: MobileNotesProps) => {
   const handleTogglePin = async (note: Note) => {
     try {
       await updateNote(note.id, { isPinned: !note.isPinned });
+      setNotes((prev) => prev.map((item) => (item.id === note.id ? { ...item, isPinned: !note.isPinned } : item)));
     } catch {
       toast({ title: 'Error', description: 'Failed to update note.', variant: 'destructive' });
     }
@@ -90,6 +116,19 @@ const MobileNotes = ({ user }: MobileNotesProps) => {
           <Button variant="ghost" size="sm" className="gap-2 -ml-2" onClick={() => setSelectedNote(null)}>
             <ArrowLeft className="w-5 h-5" /> Notes
           </Button>
+          <Button variant="ghost" size="sm" className="ml-auto gap-2" onClick={() => setShareOpen(true)}>
+            <Share2 className="w-4 h-4" /> Share
+          </Button>
+          <ShareDialog
+            target={shareOpen ? {
+              kind: 'note',
+              id: selectedNote.id,
+              name: selectedNote.title || 'Untitled',
+              canManage: selectedNote.ownerId === user.uid,
+            } : null}
+            users={users}
+            onClose={() => setShareOpen(false)}
+          />
         </div>
         <div className="flex-1 min-h-0">
           <NoteEditor
@@ -204,9 +243,11 @@ const NoteCard = ({ note, onOpen, onDelete, onTogglePin }: {
         <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={onTogglePin}>
           <Pin className={cn('w-3 h-3', note.isPinned && 'fill-foreground')} />
         </Button>
-        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={onDelete}>
-          <Trash2 className="w-3 h-3" />
-        </Button>
+        {(!note.myAccess || note.myAccess === 'owner') && (
+          <Button variant="ghost" size="icon" aria-label={`Delete ${note.title}`} className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={onDelete}>
+            <Trash2 className="w-3 h-3" />
+          </Button>
+        )}
       </div>
     </div>
   </Card>

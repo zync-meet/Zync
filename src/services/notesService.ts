@@ -75,6 +75,16 @@
  */
 import { getAuthHeaders } from '@/lib/auth-headers';
 import { API_BASE_URL } from '@/lib/utils';
+import { apiRequest } from '@/lib/api-request';
+
+export type ShareRole = 'viewer' | 'editor';
+
+export interface SharePerson {
+    uid: string;
+    name: string;
+    photoURL: string | null;
+    role: ShareRole | 'owner';
+}
 
 export interface Folder {
     id: string;
@@ -85,6 +95,7 @@ export interface Folder {
     type: 'personal' | 'team' | 'project';
     color: string;
     collaborators?: string[];
+    collaboratorRoles?: Record<string, ShareRole>;
 }
 
 export interface Note {
@@ -98,6 +109,8 @@ export interface Note {
     updatedAt: any;
     isPinned?: boolean;
     permissions?: Record<string, 'viewer' | 'editor' | 'owner'>;
+    /** What the signed-in person may do with this note, directly or through its folder. */
+    myAccess?: ShareRole | 'owner';
 }
 
 
@@ -258,16 +271,6 @@ export const shareFolder = async (folderId: string, collaboratorIds: string[]) =
     return res.json();
 };
 
-export const unshareFolder = async (folderId: string, userId: string) => {
-    const h = await getAuthHeaders();
-    const res = await fetch(`${API_BASE_URL}/api/notes/folders/${folderId}/unshare`, {
-        method: 'POST',
-        headers: h,
-        body: JSON.stringify({ userId })
-    });
-    if (!res.ok) {throw new Error('Failed to unshare folder');}
-    return res.json();
-};
 
 export const getNote = async (id: string): Promise<Note | null> => {
     try {
@@ -289,54 +292,23 @@ export const duplicateNote = async (originalNoteId: string, targetFolderId: stri
         title: `${originalNote.title} (Copy)`,
         content: originalNote.content,
         ownerId: userId,
-        folderId: targetFolderId,
-        isPinned: false
+        folderId: targetFolderId
     });
 };
 
-export const updateNotePermissions = async (noteId: string, permissions: Record<string, string>) => {
-    const h = await getAuthHeaders();
-    const res = await fetch(`${API_BASE_URL}/api/notes/${noteId}`, {
-        method: 'PUT',
-        headers: h,
-        body: JSON.stringify({ permissions })
-    });
-    if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'Failed to update permissions');
-    }
-    return res.json();
-};
+type ShareTarget = { kind: 'note' | 'folder'; id: string };
 
-/**
- * Invite a Zync user (by email) to a note as an editor.
- * The backend resolves the email to a uid and notifies the invitee.
- */
-export const inviteToShareNote = async (noteId: string, email: string) => {
-    const h = await getAuthHeaders();
-    const res = await fetch(`${API_BASE_URL}/api/notes/${noteId}/share`, {
+const sharePath = ({ kind, id }: ShareTarget) => `/api/notes/${kind === 'folder' ? 'folders/' : ''}${id}`;
+
+/** Everyone who can open this note or folder, the owner first. */
+export const fetchSharePeople = (target: ShareTarget) => apiRequest<SharePerson[]>(`${sharePath(target)}/people`);
+
+/** Gives somebody access, or changes the role they have. Notes also accept an email address. */
+export const shareWith = (target: ShareTarget, who: { userId: string } | { email: string }, role: ShareRole) =>
+    apiRequest(`${sharePath(target)}/share`, {
         method: 'POST',
-        headers: h,
-        body: JSON.stringify({ email })
+        body: target.kind === 'folder' && 'userId' in who ? { collaboratorIds: [who.userId], role } : { ...who, role },
     });
-    if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'Failed to invite user');
-    }
-    return res.json();
-};
 
-/** Remove a user's note-level access (owner only). */
-export const unshareNote = async (noteId: string, userId: string) => {
-    const h = await getAuthHeaders();
-    const res = await fetch(`${API_BASE_URL}/api/notes/${noteId}/unshare`, {
-        method: 'POST',
-        headers: h,
-        body: JSON.stringify({ userId })
-    });
-    if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'Failed to update sharing');
-    }
-    return res.json();
-};
+export const removeShare = (target: ShareTarget, userId: string) =>
+    apiRequest(`${sharePath(target)}/unshare`, { method: 'POST', body: { userId } });

@@ -73,7 +73,7 @@
  * @license AGPL-3.0-only
  * ============================================================================
  */
-import { useEffect, useCallback, useRef } from 'react'; // Imports the useEffect, useCallback, and useRef hooks from the 'react' library, which are used for handling side effects, memoizing functions, and creating references to DOM nodes or values, respectively.
+import { useEffect, useRef } from 'react';
 import {
   connectTaskSocket, // Imports the connectTaskSocket function, which establishes a connection to the task socket, allowing the application to receive task updates.
   disconnectTaskSocket, // Imports the disconnectTaskSocket function, which severs the connection to the task socket, stopping the flow of task updates.
@@ -110,34 +110,15 @@ export function useTaskUpdates({ userId, projectIds, onTaskChange }: UseTaskUpda
     };
   }, [userId]); // Specifies that the effect should re-run when the userId changes, ensuring that the task socket connection is updated accordingly.
 
-  const prevProjectIdsRef = useRef<Set<string>>(new Set()); // Creates a reference to a set of previous project IDs using the useRef hook, allowing it to be updated and accessed across re-renders.
+  // A plain string, so that a refreshed list with the same projects changes nothing.
+  const projectKey = [...new Set(projectIds || [])].sort().join(',');
 
-  useEffect(() => { // Uses the useEffect hook to handle the side effect of joining or leaving project rooms when the projectIds change.
-    if (!userId || !projectIds) { return; } // If the userId or projectIds are falsy, returns immediately, as there is no user or projects to join.
-
-    const currentIds = new Set(projectIds); // Creates a set of the current project IDs from the projectIds array.
-    const prevIds = prevProjectIdsRef.current; // Retrieves the previous set of project IDs from the prevProjectIdsRef.
-
-    for (const id of currentIds) { // Iterates over the current project IDs.
-      if (!prevIds.has(id)) { // If the previous set of project IDs does not include the current ID, joins the project room.
-        joinProject(id); // Joins the project room with the specified ID, enabling the application to receive task updates for that project.
-      }
-    }
-
-    for (const id of prevIds) { // Iterates over the previous set of project IDs.
-      if (!currentIds.has(id)) { // If the current set of project IDs does not include the previous ID, leaves the project room.
-        leaveProject(id); // Leaves the project room with the specified ID, preventing the application from receiving task updates for that project.
-      }
-    }
-
-    prevProjectIdsRef.current = currentIds; // Updates the previous set of project IDs to the current set.
-
-    return () => { // Returns a cleanup function that will be executed when the component unmounts or the projectIds change.
-      for (const id of currentIds) { // Iterates over the current project IDs.
-        leaveProject(id); // Leaves the project room with the specified ID, preventing the application from receiving task updates for that project.
-      }
-    };
-  }, [userId, projectIds]); // Specifies that the effect should re-run when the userId or projectIds change, ensuring that the project room membership is updated accordingly.
+  useEffect(() => {
+    if (!userId || !projectKey) { return; }
+    const ids = projectKey.split(',');
+    ids.forEach(joinProject);
+    return () => ids.forEach(leaveProject);
+  }, [userId, projectKey]);
 
   useEffect(() => { // Uses the useEffect hook to handle the side effect of setting up task event listeners when the component mounts or the userId changes.
     if (!userId) { return; } // If the userId is falsy, returns immediately, as there is no user to set up task event listeners for.

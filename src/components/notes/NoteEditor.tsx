@@ -87,7 +87,6 @@ import FixedToolbar from './FixedToolbar';
 import { toast } from 'sonner';
 import { EditorHeader } from './editor/EditorHeader';
 import { TaskDialogs } from './editor/TaskDialogs';
-import { ShareDialog } from './editor/ShareDialog';
 
 import * as Y from 'yjs';
 import { IndexeddbPersistence } from 'y-indexeddb';
@@ -141,21 +140,17 @@ const NoteEditorInner: React.FC<
   const [projects, setProjects] = useState<Project[]>([]);
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [taskLinkDialogOpen, setTaskLinkDialogOpen] = useState(false);
-  const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [selectedTaskText, setSelectedTaskText] = useState('');
 
   const { activeUsers, updateCursorPosition, remoteCursors } = useNotePresence(note.id, user);
 
   useEffect(() => {
     const handleOpenLinkTask = () => setTaskLinkDialogOpen(true);
-    const handleOpenShare = () => setShareDialogOpen(true);
 
     window.addEventListener('open-link-task-dialog', handleOpenLinkTask);
-    window.addEventListener('open-share-note-dialog', handleOpenShare);
 
     return () => {
       window.removeEventListener('open-link-task-dialog', handleOpenLinkTask);
-      window.removeEventListener('open-share-note-dialog', handleOpenShare);
     };
   }, []);
 
@@ -468,17 +463,6 @@ const NoteEditorInner: React.FC<
         onCreateTask={(pid) => handleCreateTask(pid)}
         onLinkTask={handleInsertTaskLink}
       />
-
-      <ShareDialog
-        noteId={note.id}
-        isOpen={shareDialogOpen}
-        onOpenChange={setShareDialogOpen}
-        // The owner is implicit server-side; surface them in the dialog list.
-        currentPermissions={{
-          ...(note.permissions || {}),
-          ...(note.ownerId ? { [note.ownerId]: 'owner' as const } : {}),
-        }}
-      />
     </div>
   );
 };
@@ -577,7 +561,7 @@ const NoteEditor: React.FC<NoteEditorProps> = (props) => {
         }
         const current = noteRef.current;
         if (ydoc.getXmlFragment(NOTE_FRAGMENT).length > 0) {
-          const role = current.ownerId === user.uid ? 'owner' : current.permissions?.[user.uid];
+          const role = current.ownerId === user.uid ? 'owner' : current.myAccess;
           setView({
             doc: ydoc,
             provider: live,

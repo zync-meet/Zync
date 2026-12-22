@@ -96,12 +96,15 @@ const updatedListeners = new Set<TaskEventCallback>();
 const deletedListeners = new Set<TaskEventCallback>();
 const assignedListeners = new Set<TaskEventCallback>();
 
-const joinedProjects = new Set<string>();
+/** Rooms in use, with how many screens need each. */
+const joinedProjects = new Map<string, number>();
+let users = 0;
 
 /**
  * Connect to the /tasks namespace. Safe to call multiple times.
  */
 export function connectTaskSocket(userId: string): Socket {
+  users += 1;
   // The socket connects asynchronously once its ID token resolves, so check
   // `active` (not `connected`) to avoid creating duplicates while pending.
   if (socket?.active) { return socket; }
@@ -131,7 +134,7 @@ export function connectTaskSocket(userId: string): Socket {
 
 
   socket.on('connect', () => {
-    joinedProjects.forEach(projectId => {
+    joinedProjects.forEach((_count, projectId) => {
       socket?.emit('join-project', projectId);
     });
   });
@@ -139,7 +142,10 @@ export function connectTaskSocket(userId: string): Socket {
   return socket;
 }
 
+/** Closes the connection once the last screen using it is gone. */
 export function disconnectTaskSocket() {
+  users = Math.max(0, users - 1);
+  if (users > 0) { return; }
   socket?.disconnect();
   socket = null;
   joinedProjects.clear();
@@ -151,12 +157,18 @@ export function getTaskSocket(): Socket | null {
 
 /** Join a project room to receive its task events */
 export function joinProject(projectId: string) {
-  joinedProjects.add(projectId);
-  socket?.emit('join-project', projectId);
+  const count = joinedProjects.get(projectId) || 0;
+  joinedProjects.set(projectId, count + 1);
+  if (count === 0) { socket?.emit('join-project', projectId); }
 }
 
 /** Leave a project room */
 export function leaveProject(projectId: string) {
+  const count = joinedProjects.get(projectId) || 0;
+  if (count > 1) {
+    joinedProjects.set(projectId, count - 1);
+    return;
+  }
   joinedProjects.delete(projectId);
   socket?.emit('leave-project', projectId);
 }

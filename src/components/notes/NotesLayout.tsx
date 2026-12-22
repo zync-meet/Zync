@@ -79,13 +79,12 @@ import {
   Folder,
   createFolder,
   createNote,
-  shareFolder,
+  duplicateNote,
   subscribeToFolders,
   subscribeToNotes,
   deleteNote,
   updateNote,
   deleteFolder,
-  inviteToShareNote,
 } from '../../services/notesService';
 import {
   DndContext,
@@ -111,6 +110,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import NoteEditor from './NoteEditor';
+import { ShareDialog, ShareDialogTarget } from './ShareDialog';
 import { useNotePresence, ActiveUser } from '@/hooks/useNotePresence';
 import { cn } from '@/lib/utils';
 import {
@@ -120,6 +120,7 @@ import {
   FileText,
   ChevronRight,
   ChevronDown,
+  Pin,
   Share2,
   Users,
   MoreHorizontal,
@@ -142,6 +143,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -176,6 +180,7 @@ interface NoteListItemProps {
   onDelete: (id: string) => void;
   onRename: (note: Note) => void;
   onShare: (note: Note) => void;
+  onTogglePin: (note: Note) => void;
 }
 
 const SortableNoteListItem = ({ note, ...props }: NoteListItemProps) => {
@@ -206,7 +211,10 @@ const NoteListItem: React.FC<NoteListItemProps> = ({
   onDelete,
   onRename,
   onShare,
+  onTogglePin,
 }) => {
+  // Notes made a moment ago have no access level yet: they are the person's own.
+  const isOwner = !note.myAccess || note.myAccess === 'owner';
   const formattedDate = useMemo(() => {
     if (!note.updatedAt && !note.createdAt) {
       return '';
@@ -277,6 +285,7 @@ const NoteListItem: React.FC<NoteListItemProps> = ({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
+          {note.myAccess !== 'viewer' && (
           <DropdownMenuItem
             onClick={(e) => {
               e.stopPropagation();
@@ -285,6 +294,16 @@ const NoteListItem: React.FC<NoteListItemProps> = ({
           >
             <Edit className="mr-2 h-4 w-4" />
             Rename
+          </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            onClick={(e) => {
+              e.stopPropagation();
+              onTogglePin(note);
+            }}
+          >
+            <Pin className="mr-2 h-4 w-4" />
+            {note.isPinned ? 'Unpin' : 'Pin to workspace'}
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={(e) => {
@@ -295,6 +314,8 @@ const NoteListItem: React.FC<NoteListItemProps> = ({
             <Share2 className="mr-2 h-4 w-4" />
             Share
           </DropdownMenuItem>
+          {isOwner && (
+            <>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             className="text-red-600 focus:text-red-600"
@@ -306,6 +327,8 @@ const NoteListItem: React.FC<NoteListItemProps> = ({
             <Trash className="mr-2 h-4 w-4" />
             Delete
           </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -318,6 +341,9 @@ const FolderListItem: React.FC<{
   notes: Note[];
   selectedNoteId: string | null;
   isOwner: boolean;
+  /** Whether this person may add notes to the folder. */
+  canWrite: boolean;
+  onTogglePin: (note: Note) => void;
   onSelectNote: (note: Note) => void;
   onCreateNote: () => void;
   onShare: () => void;
@@ -330,6 +356,8 @@ const FolderListItem: React.FC<{
   notes,
   selectedNoteId,
   isOwner,
+  canWrite,
+  onTogglePin,
   onSelectNote,
   onCreateNote,
   onShare,
@@ -368,9 +396,14 @@ const FolderListItem: React.FC<{
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40">
-            <DropdownMenuItem onClick={onCreateNote}>
+            {canWrite && <DropdownMenuItem onClick={onCreateNote}>
               <Plus size={14} className="mr-2" /> New Note
-            </DropdownMenuItem>
+            </DropdownMenuItem>}
+            {!isOwner && (
+              <DropdownMenuItem onClick={onShare}>
+                <Users size={14} className="mr-2" /> People
+              </DropdownMenuItem>
+            )}
             {isOwner && (
               <>
                 <DropdownMenuSeparator />
@@ -402,6 +435,7 @@ const FolderListItem: React.FC<{
                 onDelete={onDeleteNote}
                 onRename={onRenameNote}
                 onShare={onShareNote}
+                onTogglePin={onTogglePin}
               />
             ))}
           </div>
@@ -570,15 +604,7 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
   );
 
 
-  const [shareDialogOpen, setShareDialogOpen] = useState(false);
-  const [folderToShare, setFolderToShare] = useState<Folder | null>(null);
-  const [selectedUserId, setSelectedUserId] = useState('');
-
-  // Note-level sharing (invite by email)
-  const [noteToShare, setNoteToShare] = useState<Note | null>(null);
-  const [noteShareEmail, setNoteShareEmail] = useState('');
-  const [noteShareLoading, setNoteShareLoading] = useState(false);
-
+  const [shareTarget, setShareTarget] = useState<ShareDialogTarget | null>(null);
 
   useEffect(() => {
     if (isPreview) {
@@ -741,19 +767,6 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
     }
   };
 
-  const executeShare = async () => {
-    if (!folderToShare || !selectedUserId) {
-      return;
-    }
-    try {
-      await shareFolder(folderToShare.id, [selectedUserId]);
-      toast.success('Folder shared');
-      setShareDialogOpen(false);
-    } catch (error) {
-      toast.error('Failed to share folder');
-    }
-  };
-
   const handleDeleteFolder = async (id: string) => {
     const isConfirmed = await confirm({
       title: 'Delete Folder',
@@ -824,37 +837,41 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
     }
   };
 
-  const handleShareNote = (note: Note) => {
-    // Only the owner can share a note; non-owners (e.g. in a shared folder)
-    // get the folder-level sharing flow instead.
-    if (user?.uid && note.ownerId && note.ownerId !== user.uid) {
-      toast('Only the note owner can share this note by email', {
-        description: 'Ask the owner to invite you, or share the containing folder.',
-      });
-      return;
-    }
-    setNoteToShare(note);
-    setNoteShareEmail('');
-  };
+  const handleShareNote = (note: Note) =>
+    setShareTarget({ kind: 'note', id: note.id, name: note.title || 'Untitled', canManage: note.ownerId === user?.uid });
 
-  const handleNoteShareSubmit = async () => {
-    if (!noteToShare || !noteShareEmail.trim()) {
-      return;
-    }
-    setNoteShareLoading(true);
+  const handleDuplicateNote = async (note: Note) => {
+    if (!user?.uid) {return;}
     try {
-      await inviteToShareNote(noteToShare.id, noteShareEmail.trim());
-      toast.success('Invitation sent');
-      setNoteToShare(null);
-      setNoteShareEmail('');
-    } catch (error: any) {
-      console.error(error);
-      toast.error(error?.message || 'Failed to invite user');
-    } finally {
-      setNoteShareLoading(false);
+      const copy = await duplicateNote(note.id, null, user.uid);
+      const created: Note = { ...copy, id: copy.id || copy._id, myAccess: 'owner' };
+      setNotes((prev) => [created, ...prev]);
+      setSelectedNote(created);
+      toast.success('Note duplicated');
+    } catch (error) {
+      toast.error('Failed to duplicate note');
     }
   };
 
+  const handleMoveNote = async (note: Note, folderId: string | null) => {
+    try {
+      await updateNote(note.id, { folderId });
+      setNotes((prev) => prev.map((n) => (n.id === note.id ? { ...n, folderId } : n)));
+      setSelectedNote((prev) => (prev?.id === note.id ? { ...prev, folderId } : prev));
+      toast.success('Note moved');
+    } catch (error) {
+      toast.error('Failed to move note');
+    }
+  };
+
+  const handleTogglePin = async (note: Note) => {
+    try {
+      await updateNote(note.id, { isPinned: !note.isPinned });
+      setNotes((prev) => prev.map((n) => (n.id === note.id ? { ...n, isPinned: !note.isPinned } : n)));
+    } catch (error) {
+      toast.error('Failed to pin note');
+    }
+  };
 
   const breadcrumb = useMemo(() => {
     if (!selectedNote) {
@@ -944,11 +961,13 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
                     isOwner={false}
                     onSelectNote={setSelectedNote}
                     onCreateNote={() => handleCreateNote(folder.id)}
-                    onShare={() => {}}
+                    canWrite={folder.collaboratorRoles?.[user?.uid || ''] === 'editor'}
+                    onShare={() => setShareTarget({ kind: 'folder', id: folder.id, name: folder.name, canManage: false })}
                     onDeleteFolder={handleDeleteFolder}
                     onDeleteNote={handleDeleteNote}
                     onRenameNote={handleRenameStart}
                     onShareNote={handleShareNote}
+                    onTogglePin={handleTogglePin}
                   />
                 ))}
                 <div className="space-y-0.5">
@@ -962,6 +981,7 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
                       onDelete={handleDeleteNote}
                       onRename={handleRenameStart}
                       onShare={handleShareNote}
+                      onTogglePin={handleTogglePin}
                     />
                   ))}
                 </div>
@@ -983,14 +1003,13 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
                     isOwner={true}
                     onSelectNote={setSelectedNote}
                     onCreateNote={() => handleCreateNote(folder.id)}
-                    onShare={() => {
-                      setFolderToShare(folder);
-                      setShareDialogOpen(true);
-                    }}
+                    canWrite
+                    onShare={() => setShareTarget({ kind: 'folder', id: folder.id, name: folder.name, canManage: true })}
                     onDeleteFolder={handleDeleteFolder}
                     onDeleteNote={handleDeleteNote}
                     onRenameNote={handleRenameStart}
                     onShareNote={handleShareNote}
+                    onTogglePin={handleTogglePin}
                   />
                 ))}
               </div>
@@ -1021,6 +1040,7 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
                       onDelete={handleDeleteNote}
                       onRename={handleRenameStart}
                       onShare={handleShareNote}
+                      onTogglePin={handleTogglePin}
                     />
                   ))}
                   {myUnorganizedNotes.length === 0 && sharedWithMeNotes.length === 0 && !searchQuery && (
@@ -1053,6 +1073,8 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
                       <input
                         value={editingTitle}
                         onChange={handleTitleChangeTopBar}
+                        readOnly={selectedNote.myAccess === 'viewer'}
+                        aria-label="Note title"
                         className="bg-transparent border-none outline-none text-foreground font-medium truncate min-w-[50px] w-full focus:ring-0"
                         placeholder="Untitled"
                       />
@@ -1119,7 +1141,7 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => window.dispatchEvent(new CustomEvent('open-share-note-dialog'))}
+                  onClick={() => handleShareNote(selectedNote)}
                   className="h-8 px-3 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors duration-200"
                 >
                   <Share2 size={14} className="mr-1.5" /> Share
@@ -1135,19 +1157,35 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem>Duplicate</DropdownMenuItem>
-                    <DropdownMenuItem>Move to folder</DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      className="text-red-600 focus:text-red-600"
-                      onClick={() => {
-                        if (selectedNote) {
-                          handleDeleteNote(selectedNote.id);
-                        }
-                      }}
-                    >
-                      <Trash size={14} className="mr-2" /> Delete
-                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleDuplicateNote(selectedNote)}>Duplicate</DropdownMenuItem>
+                    {selectedNote.ownerId === user.uid && (
+                      <>
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger>Move to folder</DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent>
+                            {selectedNote.folderId && (
+                              <DropdownMenuItem onClick={() => handleMoveNote(selectedNote, null)}>No folder</DropdownMenuItem>
+                            )}
+                            {safeFolders
+                              .filter((folder) => folder.id !== selectedNote.folderId)
+                              .filter((folder) => folder.ownerId === user.uid || folder.collaboratorRoles?.[user.uid] === 'editor')
+                              .map((folder) => (
+                                <DropdownMenuItem key={folder.id} onClick={() => handleMoveNote(selectedNote, folder.id)}>
+                                  {folder.name}
+                                </DropdownMenuItem>
+                              ))}
+                            {safeFolders.length === 0 && <DropdownMenuItem disabled>No folders yet</DropdownMenuItem>}
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="text-red-600 focus:text-red-600"
+                          onClick={() => handleDeleteNote(selectedNote.id)}
+                        >
+                          <Trash size={14} className="mr-2" /> Delete
+                        </DropdownMenuItem>
+                      </>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -1220,74 +1258,7 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
         </DialogContent>
       </Dialog>
 
-      {/* Share Dialog */}
-      <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Share Folder</DialogTitle>
-            <DialogDescription>Share "{folderToShare?.name}" with a team member.</DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            <Select value={selectedUserId} onValueChange={setSelectedUserId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select a user" />
-              </SelectTrigger>
-              <SelectContent>
-                {users
-                  .filter((u) => u.uid !== user?.uid)
-                  .map((u) => (
-                    <SelectItem key={u.uid} value={u.uid}>
-                      {u.displayName || u.email}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setShareDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={executeShare} disabled={!selectedUserId}>
-              Share
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Share Note Dialog (invite by email) */}
-      <Dialog open={noteToShare !== null} onOpenChange={(open) => !open && setNoteToShare(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Share Note</DialogTitle>
-            <DialogDescription>
-              Invite a Zync user by email to collaborate on “{noteToShare?.title || 'Untitled'}”.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2 py-2">
-            <Label htmlFor="note-share-email">Email address</Label>
-            <div className="flex gap-2">
-              <Input
-                id="note-share-email"
-                type="email"
-                placeholder="colleague@example.com"
-                value={noteShareEmail}
-                onChange={(e) => setNoteShareEmail(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    handleNoteShareSubmit();
-                  }
-                }}
-              />
-              <Button
-                onClick={handleNoteShareSubmit}
-                disabled={!noteShareEmail.trim() || noteShareLoading}
-              >
-                {noteShareLoading ? 'Sending…' : 'Invite'}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ShareDialog target={shareTarget} users={users} onClose={() => setShareTarget(null)} />
     </div>
   );
 };

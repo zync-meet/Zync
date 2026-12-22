@@ -1,269 +1,202 @@
-/**
- * @fileoverview KanbanBoard.tsx
- * @module KanbanBoard
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Client-Side Presentation & Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
-import { useState, useMemo } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { motion, AnimatePresence } from "framer-motion";
-import { format, formatDistanceToNow, isToday, isYesterday } from "date-fns";
-import TaskDetailDialog, { TaskDetailTask } from "./TaskDetailDialog";
-
-interface Task {
-  _id: string;
-  id: string;
-  title: string;
-  description: string;
-  status: string;
-  assignedTo?: string;
-  assignedToName?: string;
-  githubBranchName?: string;
-  completionCommitMessage?: string;
-  githubPrUrl?: string;
-  githubPrNumber?: number;
-  merged?: boolean;
-  projectId?: string;
-  updatedAt?: string;
-  createdAt?: string;
-}
-
-interface Step {
-  _id: string;
-  id: string;
-  title: string;
-  tasks: Task[];
-}
+import { KeyboardEvent, useState } from 'react';
+import {
+  closestCorners, DndContext, DragEndEvent, DragOverEvent, DragOverlay, KeyboardSensor, PointerSensor,
+  useDroppable, useSensor, useSensors,
+} from '@dnd-kit/core';
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { TaskBadges } from '@/components/tasks/TaskBadges';
+import { TaskDialog } from '@/components/tasks/TaskDialog';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { TASK_COLUMNS, TaskItem, taskKey, TaskStatus } from '@/lib/tasks';
+import { cn, getFullUrl, getUserInitials } from '@/lib/utils';
 
 interface KanbanBoardProps {
-  steps: Step[];
-  onUpdateTask: (stepId: string, taskId: string, updates: any) => void;
+  /** Sorted by position. */
+  tasks: TaskItem[];
   users: any[];
-  isOwner?: boolean;
-  currentUser?: any;
-  readOnly?: boolean;
-  onDeleteTask?: (stepId: string, taskId: string) => void;
+  /** Saves a move. `index` is the place among the other tasks of the column. */
+  onMoveTask: (task: TaskItem, status: TaskStatus, index: number) => Promise<void>;
+  onAddTask: (status: TaskStatus) => void;
+  onChanged?: () => void;
 }
 
-const COLUMN_MAPPING: Record<string, string> = {
-  'Ready': 'Ready',
-  'Active': 'Active',
-  'In Progress': 'In Progress',
-  'Done': 'Done',
-  'PR Raised': 'PR Raised',
-  // Legacy fallbacks for any old data still in the DB
-  'Pending': 'Ready',
-  'Backlog': 'Ready',
-  'Completed': 'Done',
-  'In Review': 'PR Raised'
+type Columns = Record<TaskStatus, string[]>;
+
+const isColumn = (id: unknown): id is TaskStatus => (TASK_COLUMNS as readonly unknown[]).includes(id);
+
+const TaskCard = ({ task, users, className }: { task: TaskItem; users: any[]; className?: string }) => {
+  const assignee = users.find((user) => user.uid === task.assignedTo);
+  const name = assignee?.displayName || task.assignedToName || 'Unknown';
+  return (
+    <div className={cn('space-y-2 rounded-xl border border-border/20 bg-card p-3 shadow-sm transition-colors hover:border-border/60', className)}>
+      <div className="flex items-start gap-2">
+        <span className="min-w-0 flex-1 break-words text-sm font-medium leading-snug line-clamp-3">{task.title}</span>
+        {task.assignedTo && (
+          <Avatar className="h-6 w-6 shrink-0" title={name}>
+            <AvatarImage src={getFullUrl(assignee?.photoURL)} alt={name} />
+            <AvatarFallback className="bg-secondary text-[9px]">{getUserInitials({ displayName: name })}</AvatarFallback>
+          </Avatar>
+        )}
+      </div>
+      <TaskBadges task={task} />
+      <p className="truncate text-[11px] text-muted-foreground">
+        {[taskKey(task), task.projectName].filter(Boolean).join(' · ')}
+      </p>
+    </div>
+  );
 };
 
-const COLUMNS = ['Ready', 'Active', 'In Progress', 'Done', 'PR Raised'];
-
-const relativeDayLabel = (value?: string) => {
-  if (!value) {
-    return null;
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  
-  const absolute = format(date, 'd MMMM yyyy');
-  let relative = '';
-
-  if (isToday(date)) {
-    relative = 'Today';
-  } else if (isYesterday(date)) {
-    relative = 'Yesterday';
-  } else {
-    relative = formatDistanceToNow(date, { addSuffix: true });
-  }
-
-  return { absolute, relative };
+const SortableCard = ({ task, users, onOpen }: { task: TaskItem; users: any[]; onOpen: () => void }) => {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
+  const startDrag = listeners?.onKeyDown as ((event: KeyboardEvent) => void) | undefined;
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn('cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', isDragging && 'opacity-30')}
+      {...attributes}
+      {...listeners}
+      aria-roledescription="task, press Enter to open or Space to move"
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && !isDragging) {
+          onOpen();
+        } else {
+          startDrag?.(event);
+        }
+      }}
+    >
+      <TaskCard task={task} users={users} />
+    </div>
+  );
 };
 
-const KanbanBoard = ({ steps, onUpdateTask, users, isOwner, currentUser }: KanbanBoardProps) => {
-  const [activeTask, setActiveTask] = useState<(Task & { stepId: string }) | null>(null);
+const Column = ({ status, count, onAdd, children }: { status: TaskStatus; count: number; onAdd?: () => void; children: React.ReactNode }) => {
+  const { setNodeRef, isOver } = useDroppable({ id: status });
+  return (
+    <section aria-label={status} className="flex h-full min-w-[190px] flex-col gap-3">
+      <div className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-border/10 bg-secondary/10 px-3">
+        <h3 className="truncate text-sm font-semibold">{status}</h3>
+        <Badge variant="secondary" className="shrink-0">{count}</Badge>
+        {onAdd && (
+          <button
+            type="button"
+            aria-label={`Add a task to ${status}`}
+            className="ml-auto rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
+            onClick={onAdd}
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+      <div
+        ref={setNodeRef}
+        className={cn('custom-scrollbar flex-1 space-y-2.5 overflow-y-auto rounded-xl p-0.5 pb-10 transition-colors', isOver && 'bg-secondary/20')}
+      >
+        {children}
+      </div>
+    </section>
+  );
+};
 
-  const handleTaskOpen = (task: Task & { stepId: string }) => {
-    const isReadyLike = task.status === 'Ready';
-    const isAssignee = task.assignedTo && currentUser?.uid && task.assignedTo === currentUser.uid;
-    const resolvedTaskId = task._id || task.id;
-    const resolvedStepId = task.stepId;
+const KanbanBoard = ({ tasks, users, onMoveTask, onAddTask, onChanged }: KanbanBoardProps) => {
+  const [openTask, setOpenTask] = useState<TaskItem | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  // The arrangement while dragging. Outside a drag the board simply shows the tasks.
+  const [preview, setPreview] = useState<Columns | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] },
+    })
+  );
 
-    if (resolvedTaskId && resolvedStepId && isAssignee && isReadyLike) {
-      onUpdateTask(resolvedStepId, resolvedTaskId, { status: 'Active' });
-    }
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const saved = Object.fromEntries(
+    TASK_COLUMNS.map((status) => [status, tasks.filter((task) => task.status === status).map((task) => task.id)])
+  ) as Columns;
+  const columns = preview || saved;
+  const dragged = draggedId ? byId.get(draggedId) : undefined;
 
-    setActiveTask(task);
+  const columnOf = (id: unknown): TaskStatus | undefined =>
+    isColumn(id) ? id : TASK_COLUMNS.find((status) => columns[status].includes(String(id)));
+
+  const stopDrag = () => {
+    setDraggedId(null);
+    setPreview(null);
   };
 
-  const allTasks = useMemo(() => {
-    return steps.flatMap(step =>
-      step.tasks.map(task => ({
-        ...task,
-        status: COLUMN_MAPPING[task.status] || 'Ready',
-        stepId: step._id
-      }))
-    );
-  }, [steps]);
+  const handleDragOver = ({ active, over }: DragOverEvent) => {
+    const from = columnOf(active.id);
+    const to = columnOf(over?.id);
+    if (!over || !from || !to || from === to) {return;}
+    const id = String(active.id);
+    const position = columns[to].indexOf(String(over.id));
+    const target = [...columns[to]];
+    target.splice(position < 0 ? target.length : position, 0, id);
+    setPreview({ ...columns, [from]: columns[from].filter((item) => item !== id), [to]: target });
+  };
 
-  const columns = useMemo(() => {
-    const cols: Record<string, typeof allTasks> = {};
-    COLUMNS.forEach(c => cols[c] = []);
-    allTasks.forEach(task => {
-      if (cols[task.status]) {cols[task.status].push(task);}
-    });
-    return cols;
-  }, [allTasks]);
+  const handleDragEnd = async ({ active, over }: DragEndEvent) => {
+    const id = String(active.id);
+    const task = byId.get(id);
+    const status = columnOf(active.id);
+    stopDrag();
+    if (!over || !task || !status) {return;}
+
+    const list = columns[status];
+    const overIndex = list.indexOf(String(over.id));
+    const index = overIndex < 0 ? list.indexOf(id) : overIndex;
+    const order = arrayMove(list, list.indexOf(id), index);
+    if (status === task.status && order.join() === saved[status].join()) {return;}
+
+    if (status === 'PR Raised' && task.status !== status && !task.githubPrUrl && !task.githubPrNumber) {
+      toast.info('A task moves to PR Raised by itself when its pull request is opened on GitHub.');
+      return;
+    }
+    try {
+      await onMoveTask(task, status, index);
+    } catch (error) {
+      toast.error(`The task was not moved. ${(error as Error).message}`);
+    }
+  };
 
   return (
-    <div className="w-full h-full flex flex-col bg-background overflow-hidden">
-      <div className="w-full h-full px-4 py-4 grid grid-cols-5 gap-3 min-w-0">
-        {COLUMNS.map(column => (
-          <div key={column} className="flex flex-col h-full gap-3 min-w-0">
-            <div className="sticky top-0 z-20 backdrop-blur-xl bg-secondary/10 px-3 py-2.5 rounded-xl border border-border/10 shadow-sm flex items-center justify-between">
-              <span className="font-bold tracking-wide text-sm truncate">{column}</span>
-              <Badge variant="secondary" className="bg-secondary text-foreground border-none shrink-0">{columns[column].length}</Badge>
-            </div>
-
-            <div className="flex-1 overflow-y-auto pr-1 pb-6 custom-scrollbar space-y-2.5 min-w-0">
-              <AnimatePresence mode="popLayout">
-                {columns[column].map(task => {
-                  const assignedUser = users.find((u: any) => u.uid === task.assignedTo);
-                  const assignedLabel = task.assignedToName || assignedUser?.displayName || assignedUser?.email || 'Unknown';
-                  const assignedInitials = assignedLabel.substring(0, 2).toUpperCase();
-                  const photoURL = assignedUser?.photoURL;
-                  const dayLabel = relativeDayLabel(task.updatedAt || task.createdAt);
-
-                  return (
-                    <motion.div
-                      key={task._id}
-                      layoutId={task._id}
-                      layout
-                      initial={{ opacity: 0, scale: 0.9, y: 20 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.2 } }}
-                      whileHover={{ y: -4, transition: { duration: 0.2 } }}
-                      className="relative group"
-                    >
-                      <div
-                        onClick={() => handleTaskOpen(task)}
-                        className="relative w-full p-3 rounded-xl backdrop-blur-md transition-all duration-300 bg-secondary/10 border border-border/10 shadow-sm group-hover:border-border/30 hover:shadow-md hover:bg-secondary/20 cursor-pointer"
-                      >
-                        <span className="block text-sm font-medium leading-snug text-foreground mb-2.5 line-clamp-2">
-                          {task.title}
-                        </span>
-
-                        {task.assignedTo && (
-                          <div className="flex items-center justify-between gap-2">
-                            <Avatar className="w-8 h-8 ring-1 ring-border/20">
-                              {photoURL && <AvatarImage src={photoURL} alt={assignedLabel} />}
-                              <AvatarFallback className="text-[10px] bg-secondary text-foreground">
-                                {assignedInitials || 'U'}
-                              </AvatarFallback>
-                            </Avatar>
-                            {dayLabel && (
-                              <div className="flex flex-col items-end text-right">
-                                <span className="text-[11px] font-medium text-foreground tracking-tight">{dayLabel.absolute}</span>
-                                <span className="text-[10px] text-muted-foreground">{dayLabel.relative}</span>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </motion.div>
-                  );
+    <div className="h-full w-full overflow-x-auto">
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        onDragStart={({ active }) => setDraggedId(String(active.id))}
+        onDragOver={handleDragOver}
+        onDragEnd={handleDragEnd}
+        onDragCancel={stopDrag}
+      >
+        <div className="grid h-full min-w-[1000px] grid-cols-5 gap-3 px-4 py-4">
+          {TASK_COLUMNS.map((status) => (
+            <Column
+              key={status}
+              status={status}
+              count={columns[status].length}
+              onAdd={status === 'PR Raised' ? undefined : () => onAddTask(status)}
+            >
+              <SortableContext items={columns[status]} strategy={verticalListSortingStrategy}>
+                {columns[status].map((id) => {
+                  const task = byId.get(id);
+                  return task && <SortableCard key={id} task={task} users={users} onOpen={() => setOpenTask(task)} />;
                 })}
-              </AnimatePresence>
-            </div>
-          </div>
-        ))}
-      </div>
+              </SortableContext>
+            </Column>
+          ))}
+        </div>
+        <DragOverlay>{dragged && <TaskCard task={dragged} users={users} className="rotate-2 cursor-grabbing shadow-xl" />}</DragOverlay>
+      </DndContext>
 
-      <TaskDetailDialog
-        task={activeTask as TaskDetailTask | null}
-        open={Boolean(activeTask)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setActiveTask(null);
-          }
-        }}
-        isOwner={isOwner}
-        onMerged={() => setActiveTask(null)}
-        users={users}
-      />
+      <TaskDialog task={openTask} users={users} onClose={() => setOpenTask(null)} onChanged={onChanged} />
     </div>
   );
 };

@@ -74,7 +74,7 @@
  * ============================================================================
  */
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
 import {
@@ -105,6 +105,8 @@ import MobileActivityLogView from "@/components/views/mobile/MobileActivityLogVi
 import MobileDashboardView from "@/components/views/mobile/MobileDashboardView";
 import MobileTeamView from "@/components/views/mobile/MobileTeamView";
 import MobileWorkspace from "@/components/views/mobile/MobileWorkspace";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { TaskLinkDialog } from "@/components/tasks/TaskLinkDialog";
 import MobileTasks from "@/components/views/mobile/MobileTasks";
 import MobileCalendar from "@/components/views/mobile/MobileCalendar";
 import MobileNotes from "@/components/views/mobile/MobileNotes";
@@ -113,8 +115,27 @@ import MobileSettings from "@/components/views/mobile/MobileSettings";
 import MobileMessages from "@/components/views/mobile/MobileMessages";
 import MyProjectsView from "./MyProjectsView";
 
+/** The address of each tab, so that links and the back button work. */
+const TAB_PATHS: Record<string, string> = {
+  Home: '/dashboard',
+  'My Workspace': '/dashboard/workspace',
+  'My Projects': '/dashboard/projects',
+  Calendar: '/dashboard/calendar',
+  Tasks: '/dashboard/tasks',
+  Notes: '/dashboard/notes',
+  Activity: '/dashboard/activity',
+  People: '/dashboard/people',
+  Meet: '/dashboard/meet',
+  Settings: '/dashboard/settings',
+  Messages: '/dashboard/chat',
+};
+const tabFor = (path: string) => Object.keys(TAB_PATHS).find((tab) => TAB_PATHS[tab] === path);
+
 const MobileView = () => {
-  const [activeTab, setActiveTab] = useState("Home");
+  const navigate = useNavigate();
+  const location = useLocation();
+  const activeTab = tabFor(location.pathname) || 'Home';
+  const setActiveTab = (tab: string) => navigate(TAB_PATHS[tab] || '/dashboard');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const { isError: userMeError, refetch: refetchMe } = useMe();
   const [usersList, setUsersList] = useState<any[]>([]);
@@ -127,7 +148,6 @@ const MobileView = () => {
   const [myTeams, setMyTeams] = useState<any[]>([]);
   const [elapsedTime, setElapsedTime] = useState("00:00:00");
   const [sessionStartTime, setSessionStartTime] = useState<Date | null>(null);
-  const navigate = useNavigate();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -157,6 +177,15 @@ const MobileView = () => {
       fetchUsers();
     }
   }, [currentUser]);
+
+  // Links to one chat or one note, as notifications have.
+  const params = new URLSearchParams(location.search);
+  const linkedNoteId = params.get('note');
+  const chatWith = params.get('with');
+  useEffect(() => {
+    const person = chatWith && usersList.find((user) => user.uid === chatWith);
+    if (person) { setSelectedChatUser(person); }
+  }, [chatWith, usersList]);
 
   const handleNavigate = (path: string) => {
     if (path === "New Project") {
@@ -440,7 +469,7 @@ const MobileView = () => {
       case "Calendar":
         return <MobileCalendar currentUser={currentUser} users={usersList} />;
       case "Notes":
-        return <MobileNotes user={currentUser ? { uid: currentUser.uid, displayName: currentUser.displayName || undefined, email: currentUser.email || undefined, photoURL: currentUser.photoURL || undefined } : null} users={usersList} />;
+        return <MobileNotes user={currentUser ? { uid: currentUser.uid, displayName: currentUser.displayName || undefined, email: currentUser.email || undefined, photoURL: currentUser.photoURL || undefined } : null} users={usersList} initialNoteId={linkedNoteId} />;
       case "Meet":
         return <MobileMeet currentUser={currentUser} usersList={usersList} userStatuses={{}} />;
       case "Settings":
@@ -501,12 +530,8 @@ const MobileView = () => {
               window.dispatchEvent(event);
             }
           : activeTab === 'Tasks'
-            ? undefined
-            : activeTab === 'Calendar'
-              ? undefined
-              : activeTab === 'People'
-                ? undefined
-                : () => navigate('/new-project')
+            ? () => window.dispatchEvent(new CustomEvent('mobile-task-new'))
+            : () => navigate('/new-project')
       }
       user={currentUser ? {
         displayName: currentUser.displayName || undefined,
@@ -514,6 +539,7 @@ const MobileView = () => {
         photoURL: currentUser.photoURL ? getFullUrl(currentUser.photoURL) : undefined
       } : null}
       drawerContent={DrawerContent}
+      rightHeaderAction={<NotificationBell uid={currentUser?.uid} />}
       headerTitle="Zync"
     >
       {userMeError && currentUser && (
@@ -538,6 +564,7 @@ const MobileView = () => {
         </div>
       )}
       {renderContent()}
+      <TaskLinkDialog currentUser={currentUser} users={usersList} />
     </MobileLayout>
   );
 };

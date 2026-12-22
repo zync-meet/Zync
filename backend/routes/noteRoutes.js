@@ -106,6 +106,12 @@ const isUid = (uid) => typeof uid === 'string' && /^[^.$\s]{1,128}$/.test(uid);
 const peopleWithRoles = async (roles) =>
   (await describePeople(Object.keys(roles))).map((person) => ({ ...person, role: roles[person.uid] }));
 
+/** A note as one person sees it: pins are personal, so others' are not sent. */
+const noteFor = (uid, note, extra = {}) => {
+  const { pinnedBy = [], ...rest } = normalizeDoc(note);
+  return { ...rest, isPinned: pinnedBy.includes(uid), ...extra };
+};
+
 const canWriteInFolder = async (folderId, uid) => {
   if (!mongoose.isValidObjectId(folderId)) return false;
   return getFolderAccessLevel(await Folder.findById(folderId).lean(), uid) === 'editor';
@@ -357,13 +363,14 @@ router.get('/', verifyToken, async (req, res) => { // Defines a GET route handle
       .select('ownerId collaborators collaboratorRoles')
       .lean();
     const folderById = new Map(folders.map((folder) => [String(folder._id), folder]));
-    const visible = normalizeDocs(notes).map((note) => ({
-      ...note,
-      myAccess: combineLevels(
-        getNoteAccessLevel(note, userId),
-        getFolderAccessLevel(folderById.get(String(note.folderId)), userId)
-      ),
-    }));
+    const visible = notes.map((note) =>
+      noteFor(userId, note, {
+        myAccess: combineLevels(
+          getNoteAccessLevel(note, userId),
+          getFolderAccessLevel(folderById.get(String(note.folderId)), userId)
+        ),
+      })
+    );
 
     const { items, pagination } = paginateArray(visible, req.query);
     setPaginationHeaders(res, pagination); // Calls 'setPaginationHeaders' to add pagination-related HTTP headers to the response, providing clients with pagination metadata.
@@ -380,7 +387,7 @@ router.get('/:id', verifyToken, async (req, res) => {
     if (!note) return res.status(404).json({ error: 'Note not found' });
     const myAccess = await resolveNoteLevel(note, req.user.uid);
     if (!myAccess) return res.status(403).json({ error: 'Access denied' });
-    res.json({ ...normalizeDoc(note), myAccess });
+    res.json(noteFor(req.user.uid, note, { myAccess }));
   } catch (error) {
     sendInternalError(res, error);
   }
@@ -456,13 +463,21 @@ router.put('/:id', verifyToken, async (req, res) => { // Defines a PUT route han
       updateData.permissions = clean;
     }
 
+    if (typeof req.body.isPinned === 'boolean') {
+      await Note.updateOne(
+        { _id: note._id },
+        { [req.body.isPinned ? '$addToSet' : '$pull']: { pinnedBy: req.user.uid } },
+        { timestamps: false }
+      );
+    }
+
     if (Object.keys(updateData).length > 0) {
       await Note.findByIdAndUpdate(req.params.id, { $set: updateData }, { returnDocument: 'after', lean: true });
     }
 
     // Re-fetch so the response reflects any concurrent changes.
     const updatedNote = await Note.findById(req.params.id).lean();
-    res.json(normalizeDoc(updatedNote)); // Sends the normalized, updated note document to the client.
+    res.json(noteFor(req.user.uid, updatedNote, { myAccess: accessLevel }));
   } catch (error) { // Catches any errors that occur within the try block.
     res.status(500).json({ error: 'Failed to update note' });
   }
@@ -470,10 +485,10 @@ router.put('/:id', verifyToken, async (req, res) => { // Defines a PUT route han
 
 router.post('/:id/share', verifyToken, async (req, res) => { // Invites a user (by email) to a note as an editor. Owner-only.
   try {
-    const { email } = req.body;
+    const { email, userId } = req.body; // a team mate is picked by uid, anyone else by email
     const role = cleanRole(req.body.role, 'editor');
     if (!role) return res.status(400).json({ error: 'Invalid role' });
-    if (!email || typeof email !== 'string' || !email.includes('@')) {
+    if (!isUid(userId) && (typeof email !== 'string' || !email.includes('@'))) {
       return res.status(400).json({ error: 'A valid email address is required' });
     }
 
@@ -484,9 +499,9 @@ router.post('/:id/share', verifyToken, async (req, res) => { // Invites a user (
     }
 
     // Resolve the invitee's email to a uid (case-insensitive exact match).
-    const invitee = await User.findOne({
-      email: { $regex: `^${escapeRegExp(email.trim())}$`, $options: 'i' },
-    }).lean();
+    const invitee = await User.findOne(
+      isUid(userId) ? { uid: userId } : { email: { $regex: `^${escapeRegExp(email.trim())}$`, $options: 'i' } }
+    ).lean();
     if (!invitee) {
       return res.status(404).json({ error: 'No Zync user with that email address' });
     }

@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { auth, messaging, getToken, onMessage } from '@/lib/firebase';
+import { auth, messaging, getToken } from '@/lib/firebase';
 import { API_BASE_URL } from '@/lib/utils';
-import { toast } from 'sonner';
 
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY as string | undefined;
 
@@ -66,44 +65,9 @@ export const usePushNotifications = () => {
       }
     });
 
-    const unsubscribeOnMessage = onMessage(messagingInstance, (payload: any) => {
-      const title = payload.notification?.title || 'Zync Notification';
-      const body = payload.notification?.body || '';
-      const data = payload.data || {};
-
-      if (data.type === 'task-assigned') {
-        toast(title, {
-          description: body,
-          duration: 5000,
-          action: {
-            label: 'View Task',
-            onClick: () => {
-              localStorage.setItem('ZYNC-active-section', 'Tasks');
-              window.dispatchEvent(new CustomEvent('ZYNC-navigate', { detail: { section: 'Tasks' } }));
-            },
-          },
-        });
-      } else if (data.type === 'meeting-invite') {
-        toast(title, {
-          description: body,
-          duration: 5000,
-          action: {
-            label: 'Join Meeting',
-            onClick: () => {
-              if (data.meetLink) {
-                window.open(data.meetLink, '_blank');
-              }
-            },
-          },
-        });
-      } else {
-        toast(title, { description: body, duration: 4000 });
-      }
-    });
-
+    // While the app is open, the live inbox (use-notifications) shows what arrives.
     return () => {
       unsubscribeAuth();
-      unsubscribeOnMessage();
     };
   }, []);
 };

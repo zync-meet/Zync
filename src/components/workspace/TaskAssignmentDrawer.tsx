@@ -78,7 +78,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+import { TaskFields } from "@/components/tasks/TaskFields";
+import type { TaskChanges } from "@/api/tasks";
 import { CheckSquare, Loader2, UserPlus } from 'lucide-react';
 import { Github } from '@/components/ui/GithubIcon';;
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -107,10 +108,10 @@ interface TaskAssignmentDrawerProps {
   onTaskNameChange: (value: string) => void;
   taskDescription: string;
   onTaskDescriptionChange: (value: string) => void;
-  activeCollaborators: AssignableUser[];
+  fields: TaskChanges;
+  onFieldsChange: (changes: TaskChanges) => void;
+  hasRepository: boolean;
   availableTeamMembers: AssignableUser[];
-  selectedUserId: string | null;
-  onSelectUser: (userId: string) => void;
   onInviteCollaborator: (userId: string) => void;
   onSubmit: () => void;
   isSubmitting?: boolean;
@@ -127,10 +128,10 @@ const TaskAssignmentDrawer = ({
   onTaskNameChange,
   taskDescription,
   onTaskDescriptionChange,
-  activeCollaborators,
+  fields,
+  onFieldsChange,
+  hasRepository,
   availableTeamMembers,
-  selectedUserId,
-  onSelectUser,
   onInviteCollaborator,
   onSubmit,
   isSubmitting = false,
@@ -147,7 +148,7 @@ const TaskAssignmentDrawer = ({
             <SheetTitle>Assign Task</SheetTitle>
           </div>
           <SheetDescription>
-            Create a task for <span className="font-medium text-foreground">{project?.name || "project"}</span> and assign it to one or more team members.
+            Create a task for <span className="font-medium text-foreground">{project?.name || "project"}</span> and give it to someone.
           </SheetDescription>
         </SheetHeader>
 
@@ -174,61 +175,9 @@ const TaskAssignmentDrawer = ({
             />
           </div>
 
-          <div className="space-y-2">
-            <Label>Assignees (Repository Collaborators)</Label>
-            <div className="rounded-md border max-h-[280px] overflow-y-auto">
-              {isLoadingUsers ? (
-                <div className="p-4 text-sm text-muted-foreground flex items-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Loading users...
-                </div>
-              ) : githubAppNotInstalled ? (
-                <div className="p-4 text-sm text-destructive">
-                  Unable to fetch collaborators. Please install the Zync GitHub App or link your GitHub account.
-                </div>
-              ) : activeCollaborators.length === 0 ? (
-                <div className="p-4 text-sm text-muted-foreground">
-                  No team members are collaborators on this repository yet.
-                </div>
-              ) : (
-                <div className="p-2 space-y-1">
-                  {activeCollaborators.map((user) => {
-                    const isChecked = selectedUserId === user.uid;
-                    return (
-                      <label
-                        key={user.uid}
-                        className="flex items-center gap-3 p-2 rounded-md hover:bg-secondary/50 cursor-pointer"
-                      >
-                        <Checkbox
-                          checked={isChecked}
-                          onCheckedChange={() => onSelectUser(user.uid)}
-                        />
-                        <Avatar className="h-7 w-7">
-                          <AvatarImage src={getFullUrl(user.photoURL || undefined)} />
-                          <AvatarFallback className="text-[10px]">
-                            {(user.displayName || user.email || user.uid || 'U').substring(0, 2).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium truncate">
-                            {user.displayName || user.email || user.uid}
-                            {" "}
-                            <span className="text-xs text-muted-foreground font-normal">
-                              (GitHub: {user.githubUsername ? `@${user.githubUsername}` : 'Not connected'})
-                            </span>
-                          </p>
-                          {user.email && (
-                            <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-                          )}
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
+          {project && <TaskFields projectId={project.id} value={fields} onChange={onFieldsChange} />}
 
+          {hasRepository && (
           <div className="space-y-3 rounded-lg border border-border/10 bg-secondary/10 p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -243,6 +192,10 @@ const TaskAssignmentDrawer = ({
                 <div className="p-3 text-sm text-muted-foreground flex items-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   Loading available members...
+                </div>
+              ) : githubAppNotInstalled ? (
+                <div className="p-3 text-sm text-muted-foreground">
+                  Install the Zync GitHub App to invite people to the repository. You can assign the task without it.
                 </div>
               ) : availableTeamMembers.length === 0 ? (
                 <div className="p-3 text-sm text-muted-foreground">
@@ -282,6 +235,7 @@ const TaskAssignmentDrawer = ({
               )}
             </div>
           </div>
+          )}
         </div>
 
         <div className="p-6 border-t flex justify-end gap-2">

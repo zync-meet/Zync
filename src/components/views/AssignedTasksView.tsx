@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -17,22 +16,12 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Trash2, AlertTriangle, GitBranch, Loader2, Users } from 'lucide-react';
 import { toast } from 'sonner';
+import { TaskBadges } from '@/components/tasks/TaskBadges';
+import { TaskDialog } from '@/components/tasks/TaskDialog';
+import { useTaskUpdates } from '@/hooks/use-task-updates';
+import { byOrder, flattenTasks, TaskItem } from '@/lib/tasks';
 
-interface AssignedTask {
-  id: string;
-  _id: string;
-  title: string;
-  description?: string;
-  status: string;
-  assignedTo: string;
-  assignedToName?: string;
-  projectId: string;
-  projectName: string;
-  stepId: string;
-  githubBranchName?: string;
-  githubRepoName?: string;
-  githubRepoOwner?: string;
-}
+type AssignedTask = TaskItem;
 
 interface Props {
   currentUser: any;
@@ -50,6 +39,8 @@ const statusColors: Record<string, string> = {
 const AssignedTasksView = ({ currentUser, users }: Props) => {
   const [tasksByProject, setTasksByProject] = useState<Record<string, AssignedTask[]>>({});
   const [loading, setLoading] = useState(true);
+  const [projectIds, setProjectIds] = useState<string[]>([]);
+  const [openTask, setOpenTask] = useState<TaskItem | null>(null);
 
   const [deleteDialog, setDeleteDialog] = useState<{
     open: boolean;
@@ -60,42 +51,16 @@ const AssignedTasksView = ({ currentUser, users }: Props) => {
 
   const loadTasks = useCallback(async () => {
     if (!currentUser?.uid) {return;}
-    setLoading(true);
     try {
       const projects = await fetchProjects();
       const grouped: Record<string, AssignedTask[]> = {};
-
-      projects.forEach((p) => {
-        p.steps.forEach((step: any) => {
-          (step.tasks || []).forEach((t: any) => {
-            const isAssigner = t.createdBy === currentUser.uid || t.assignedBy === currentUser.uid;
-            const isAssignedToOther = t.assignedTo && t.assignedTo !== currentUser.uid;
-
-            if (isAssigner && isAssignedToOther) {
-              if (!grouped[p.name]) {
-                grouped[p.name] = [];
-              }
-              grouped[p.name].push({
-                id: t._id || t.id,
-                _id: t._id || t.id,
-                title: t.title || t.name,
-                description: t.description,
-                status: t.status || 'Ready',
-                assignedTo: t.assignedTo,
-                assignedToName: t.assignedToName,
-                projectId: p.id || p._id,
-                projectName: p.name,
-                stepId: step._id || step.id,
-                githubBranchName: t.githubBranchName,
-                githubRepoName: p.githubRepoName || t.githubRepoName,
-                githubRepoOwner: p.githubRepoOwner || t.githubRepoOwner,
-              });
-            }
-          });
-        });
-      });
-
+      flattenTasks(projects)
+        .filter((task) => [task.createdBy, task.assignedBy].includes(currentUser.uid))
+        .filter((task) => task.assignedTo && task.assignedTo !== currentUser.uid)
+        .sort(byOrder)
+        .forEach((task) => (grouped[task.projectName] ||= []).push(task));
       setTasksByProject(grouped);
+      setProjectIds(projects.map((project) => project.id || project._id));
     } catch (error) {
       console.error('Failed to load assigned tasks:', error);
       toast.error('Failed to load tasks');
@@ -108,14 +73,10 @@ const AssignedTasksView = ({ currentUser, users }: Props) => {
     loadTasks();
   }, [loadTasks]);
 
+  useTaskUpdates({ userId: currentUser?.uid, projectIds, onTaskChange: loadTasks });
+
   const handleDeleteClick = (task: AssignedTask) => {
-    if (task.status === 'PR Raised') {
-      setDeleteDialog({ open: true, task, step: 'blocked', loading: false });
-    } else if (task.status === 'In Progress' || task.status === 'Done') {
-      setDeleteDialog({ open: true, task, step: 1, loading: false });
-    } else {
-      setDeleteDialog({ open: true, task, step: 1, loading: false });
-    }
+    setDeleteDialog({ open: true, task, step: task.status === 'PR Raised' ? 'blocked' : 1, loading: false });
   };
 
   const confirmDelete = async () => {
@@ -142,7 +103,7 @@ const AssignedTasksView = ({ currentUser, users }: Props) => {
         loadTasks();
       } else {
         const body = await res.json().catch(() => ({}));
-        toast.error(body.error || 'Failed to delete task');
+        toast.error(body.message || 'Failed to delete task');
       }
     } catch (error) {
       console.error('Delete error', error);
@@ -152,9 +113,9 @@ const AssignedTasksView = ({ currentUser, users }: Props) => {
     }
   };
 
-  const getAssigneeInfo = (uid: string, fallbackName?: string) => {
+  const getAssigneeInfo = (uid?: string | null, fallbackName?: string | null) => {
     const user = users.find((u) => u.uid === uid);
-    const name = user?.displayName || user?.email || fallbackName || uid;
+    const name = user?.displayName || user?.email || fallbackName || 'Unknown';
     return { name, photoURL: user?.photoURL };
   };
 
@@ -204,7 +165,9 @@ const AssignedTasksView = ({ currentUser, users }: Props) => {
                             </div>
                           )}
                           <div>
-                            <div className="font-medium">{task.title}</div>
+                            <button type="button" className="text-left font-medium hover:underline" onClick={() => setOpenTask(task)}>
+                              {task.title}
+                            </button>
                             <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1">
                               <span>Assignee: {assignee.name}</span>
                               {task.githubRepoName && task.githubRepoOwner && (
@@ -214,6 +177,7 @@ const AssignedTasksView = ({ currentUser, users }: Props) => {
                                 </span>
                               )}
                             </div>
+  <TaskBadges task={task} className="mt-1.5" />
                           </div>
                         </div>
                         <div className="flex items-center gap-4">
@@ -223,14 +187,17 @@ const AssignedTasksView = ({ currentUser, users }: Props) => {
                           >
                             {task.status}
                           </Badge>
+                          {task.projectOwnerId === currentUser?.uid && (
                           <Button
                             variant="ghost"
                             size="icon"
+                            aria-label={`Delete ${task.title}`}
                             className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                             onClick={() => handleDeleteClick(task)}
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>
+                          )}
                         </div>
                       </div>
                     );
@@ -241,6 +208,8 @@ const AssignedTasksView = ({ currentUser, users }: Props) => {
           </div>
         )}
       </ScrollArea>
+
+      <TaskDialog task={openTask} users={users} onClose={() => setOpenTask(null)} onChanged={loadTasks} />
 
       <AlertDialog open={deleteDialog.open} onOpenChange={(open) => !deleteDialog.loading && setDeleteDialog({ ...deleteDialog, open })}>
         <AlertDialogContent className="bg-background/80 backdrop-blur-2xl border-border/20">
