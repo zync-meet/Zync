@@ -12,6 +12,8 @@ export const useMeetings = (uid: string | undefined, enabled = true) => {
     queryFn: () => fetchMeetings(uid!),
     enabled: enabled && !!uid,
     refetchInterval: 30000,
+    // A saved copy of the list is shown first, but others may have changed it since.
+    refetchOnMount: 'always',
   });
 
   const reload = () => {

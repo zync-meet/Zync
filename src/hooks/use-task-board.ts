@@ -21,7 +21,7 @@ export const useTaskBoard = (currentUser: any, users: any[] = []) => {
   const [loading, setLoading] = useState(true);
   const [projects, setProjects] = useState<Project[]>([]);
   const [teams, setTeams] = useState<BoardTeam[]>([]);
-  const [pivotMode, setPivotMode] = useState<PivotMode>('user');
+  const [pivotMode, setPivotMode] = useState<PivotMode>('repo');
   const [selectedUserId, setSelectedUserId] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [selectedTeamId, setSelectedTeamId] = useState('');

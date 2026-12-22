@@ -1,6 +1,6 @@
 import { KeyboardEvent, useState } from 'react';
 import {
-  closestCorners, DndContext, DragEndEvent, DragOverEvent, DragOverlay, KeyboardSensor, PointerSensor,
+  closestCenter, closestCorners, CollisionDetection, DndContext, DragEndEvent, DragOverEvent, DragOverlay, KeyboardSensor, PointerSensor, pointerWithin,
   useDroppable, useSensor, useSensors,
 } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -166,11 +166,20 @@ const KanbanBoard = ({ tasks, users, onMoveTask, onAddTask, onChanged }: KanbanB
     }
   };
 
+  /** The column under the pointer decides, then the nearest card in it. The keyboard has no pointer. */
+  const findTarget: CollisionDetection = (args) => {
+    if (!args.pointerCoordinates) {return closestCorners(args);}
+    const [column] = pointerWithin({ ...args, droppableContainers: args.droppableContainers.filter(({ id }) => isColumn(id)) });
+    if (!column) {return [];}
+    const cards = args.droppableContainers.filter(({ id }) => columns[column.id as TaskStatus].includes(String(id)));
+    return cards.length > 0 ? closestCenter({ ...args, droppableContainers: cards }) : [column];
+  };
+
   return (
     <div className="h-full w-full overflow-x-auto">
       <DndContext
         sensors={sensors}
-        collisionDetection={closestCorners}
+        collisionDetection={findTarget}
         onDragStart={({ active }) => setDraggedId(String(active.id))}
         onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}

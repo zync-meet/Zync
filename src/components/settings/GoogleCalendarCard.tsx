@@ -34,6 +34,7 @@ export const GoogleCalendarCard = () => {
   const { data: status, isError, refetch } = useQuery({
     queryKey: KEY,
     queryFn: () => apiRequest<GoogleStatus>('/api/google/calendar/status'),
+    refetchOnMount: 'always',
   });
 
   // Google sends the person back to this page with a one-time code.
