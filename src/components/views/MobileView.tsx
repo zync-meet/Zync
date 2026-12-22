@@ -467,11 +467,11 @@ const MobileView = () => {
           />
         );
       case "Calendar":
-        return <MobileCalendar currentUser={currentUser} users={usersList} />;
+        return <MobileCalendar currentUser={currentUser} />;
       case "Notes":
         return <MobileNotes user={currentUser ? { uid: currentUser.uid, displayName: currentUser.displayName || undefined, email: currentUser.email || undefined, photoURL: currentUser.photoURL || undefined } : null} users={usersList} initialNoteId={linkedNoteId} />;
       case "Meet":
-        return <MobileMeet currentUser={currentUser} usersList={usersList} userStatuses={{}} />;
+        return <MobileMeet currentUser={currentUser} usersList={usersList} />;
       case "Settings":
         return <MobileSettings />;
       default:

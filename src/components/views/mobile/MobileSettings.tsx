@@ -8,6 +8,7 @@ import { LogOut, Moon, Sun, Bell, BellOff } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getFullUrl } from '@/lib/utils';
 import { auth } from '@/lib/firebase';
+import { GoogleCalendarCard } from '@/components/settings/GoogleCalendarCard';
 import { useConfirm } from '@/hooks/use-confirm';
 import { toast } from '@/components/ui/use-toast';
 
@@ -57,6 +58,8 @@ const MobileSettings = () => {
           </div>
         </CardContent>
       </Card>
+
+      <GoogleCalendarCard />
 
       {/* Notifications */}
       <Card className="border border-border/10">

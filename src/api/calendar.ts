@@ -75,6 +75,7 @@
  */
 import { API_BASE_URL } from '../lib/utils';
 import { getAuthHeaders } from '../lib/auth-headers';
+import { apiRequest } from '../lib/api-request';
 
 const API_URL = `${API_BASE_URL}/api/calendar`;
 
@@ -121,3 +122,26 @@ export const fetchCountries = async (): Promise<Country[]> => {
     }
     return response.json();
 };
+
+export interface CalendarData {
+    tasks: {
+        id: string;
+        number?: number;
+        title: string;
+        dueDate: string;
+        status: string;
+        priority: string | null;
+        assignedTo: string | null;
+        assignedToName: string | null;
+        projectId: string;
+        projectName: string;
+    }[];
+    meetings: { id: string; title: string; start: string; end: string; meetLink: string; organizerId: string }[];
+    google: { id: string; title: string; allDay: boolean; start: string; end: string; link: string | null }[];
+    /** Google Calendar is connected but could not be read just now. */
+    googleFailed: boolean;
+}
+
+/** Tasks due, meetings and Google events between two days ('YYYY-MM-DD'), both included. */
+export const fetchCalendar = (from: string, to: string) =>
+    apiRequest<CalendarData>(`/api/calendar/events?from=${from}&to=${to}`);
