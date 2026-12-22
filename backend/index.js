@@ -150,6 +150,8 @@ const taskIO = require('./sockets/taskSocketHandler')(io);
 require('./sockets/rootSocketHandler')(io);
 
 app.set('taskIO', taskIO);
+require('./services/notificationService').attach(io);
+require('./services/meetingService').startReminders();
 
 const PORT = process.env.PORT || 5000;
 
@@ -215,6 +217,7 @@ app.use('/api/notes', noteRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/architecture-agent', architectureAgentRoutes);
 app.use('/api/tasks', taskRoutes);
+app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/upload', uploadRoutes);
 app.use('/api/webhooks', webhookRoutes);
 app.use('/api/github-app', githubAppWebhook);

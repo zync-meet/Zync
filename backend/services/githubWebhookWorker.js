@@ -283,7 +283,7 @@ const processGithubWebhookJob = async ({ deliveryId, event, payload, getIo, getT
       const stepIds = steps.map((s) => s._id);
       
       if (stepIds.length > 0) {
-        await ProjectTask.deleteMany({ stepId: { $in: stepIds } });
+        await require('./taskService').deleteTasks({ stepId: { $in: stepIds } });
       }
       await Step.deleteMany({ projectId: linkedProject._id });
       await Project.deleteOne({ _id: linkedProject._id });
@@ -426,6 +426,7 @@ const processGithubWebhookJob = async ({ deliveryId, event, payload, getIo, getT
 
       if (Object.keys(taskUpdate).length > 0) {
         await ProjectTask.updateOne({ _id: task._id }, { $set: taskUpdate });
+        require('./googleCalendar').syncTask(task._id);
 
         // Invalidate assignee's project cache so their My Tasks updates in real-time
         if (task.assignedTo) {

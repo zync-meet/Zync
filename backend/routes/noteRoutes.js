@@ -86,7 +86,36 @@ const { sendZyncEmail } = require('../services/mailer'); // Declares a constant 
 const { getNoteSharedEmailHtml } = require('../utils/emailTemplates'); // Declares a constant variable named 'getNoteSharedEmailHtml' and assigns it the note-sharing email HTML builder.
 const { escapeRegExp } = require('../utils/regexUtils'); // Declares a constant variable named 'escapeRegExp' and assigns it the regex-escaping helper used to build a safe email matcher.
 
-const { getNoteAccessLevel, canEditWithLevel } = require('../utils/noteAccess');
+const mongoose = require('mongoose');
+const { notify } = require('../services/notificationService');
+const { describePeople } = require('../services/peopleService');
+const {
+  canEditWithLevel,
+  combineLevels,
+  getFolderAccessLevel,
+  getNoteAccessLevel,
+  resolveNoteLevel,
+} = require('../utils/noteAccess');
+
+const cleanRole = (role, fallback) =>
+  role === undefined ? fallback : ['viewer', 'editor'].includes(role) ? role : null;
+
+/** Safe to use inside a Mongo field path. */
+const isUid = (uid) => typeof uid === 'string' && /^[^.$\s]{1,128}$/.test(uid);
+
+const peopleWithRoles = async (roles) =>
+  (await describePeople(Object.keys(roles))).map((person) => ({ ...person, role: roles[person.uid] }));
+
+const canWriteInFolder = async (folderId, uid) => {
+  if (!mongoose.isValidObjectId(folderId)) return false;
+  return getFolderAccessLevel(await Folder.findById(folderId).lean(), uid) === 'editor';
+};
+
+const announceShare = async (ownerUid, uids, what, link) => {
+  if (uids.length === 0) return;
+  const [owner] = await describePeople([ownerUid]);
+  await notify({ userIds: uids, type: 'note-shared', title: `${owner.name} shared ${what} with you`, link, actorId: ownerUid });
+};
 
 router.post('/folders', verifyToken, async (req, res) => { // Defines a POST route handler for the '/folders' endpoint, which is used to create new folders, applying the 'verifyToken' middleware first to ensure the user is authenticated before executing the asynchronous callback function.
   try { // Starts a try block to encapsulate code that might throw an error, allowing for graceful error handling.
@@ -143,32 +172,44 @@ router.get('/folders', verifyToken, async (req, res) => { // Defines a GET route
   }
 });
 
-router.post('/folders/:id/share', verifyToken, async (req, res) => { // Defines a POST route handler for the '/folders/:id/share' endpoint, which is used to share a specific folder, applying the 'verifyToken' middleware first to ensure the user is authenticated before executing the asynchronous callback function.
-  try { // Starts a try block to encapsulate code that might throw an error, allowing for graceful error handling.
-    const { collaboratorIds } = req.body; // Uses object destructuring to extract the 'collaboratorIds' array from the request body, which contains the IDs of users to share the folder with.
-    const { id } = req.params; // Uses object destructuring to extract the 'id' parameter from the request URL, which represents the ID of the folder to be shared.
-
-    const folderToCheck = await Folder.findById(id).lean(); // Declares a constant variable 'folderToCheck' and asynchronously queries the 'folders' collection to find a folder by its ID, converting it to a plain JavaScript object for efficiency.
-    if (!folderToCheck) // Checks if no folder was found with the given ID.
-      return res.status(404).json({ error: 'Folder not found' }); // Returns from the function, sets the HTTP response status code to 404 (Not Found), and sends a JSON error message, indicating the specified folder does not exist.
-
-    if (folderToCheck.ownerId !== req.user.uid) { // Checks if the 'ownerId' of the found folder does not match the authenticated user's ID, ensuring only the owner can share the folder.
-      return res // Returns from the function, preventing further execution.
-        .status(403) // Sets the HTTP response status code to 403 (Forbidden), indicating that the client does not have permission to perform this action.
-        .json({ error: 'Unauthorized: Only owner can share folder' }); // Sends a JSON response with an error message, explaining why the sharing action was denied.
+router.post('/folders/:id/share', verifyToken, async (req, res) => {
+  try {
+    const { collaboratorIds } = req.body;
+    const role = cleanRole(req.body.role, 'viewer');
+    if (!role || !Array.isArray(collaboratorIds) || collaboratorIds.some((uid) => typeof uid !== 'string')) {
+      return res.status(400).json({ error: 'Invalid request' });
     }
-
-    const existing = folderToCheck.collaborators || []; // Declares a constant variable 'existing' and assigns it the current 'collaborators' array of the folder, or an empty array if it doesn't exist, to prepare for merging new collaborators.
-    const merged = [...new Set([...existing, ...collaboratorIds])]; // Declares a constant variable 'merged' and creates a new array by combining 'existing' collaborators and 'collaboratorIds', then uses a 'Set' to remove any duplicate IDs, ensuring each collaborator is listed only once.
-
-    const folder = await Folder.findByIdAndUpdate( // Declares a constant variable 'folder' and asynchronously finds a folder by its ID and updates it using Mongoose's 'findByIdAndUpdate' method.
-      id, // Specifies the ID of the folder to update.
-      { $set: { collaborators: merged } }, // Uses the '$set' operator to update the 'collaborators' field with the 'merged' array, adding new collaborators to the folder.
-      { returnDocument: 'after', lean: true } // Specifies options: 'returnDocument: 'after'' ensures the updated document is returned, and 'lean: true' converts it to a plain JavaScript object for efficiency.
+    const folder = await Folder.findById(req.params.id).lean();
+    if (!folder) return res.status(404).json({ error: 'Folder not found' });
+    if (folder.ownerId !== req.user.uid) {
+      return res.status(403).json({ error: 'Unauthorized: Only owner can share folder' });
+    }
+    // Only real accounts, so a uid is safe to use as a key below.
+    const uids = (await User.distinct('uid', { uid: { $in: collaboratorIds } })).filter((uid) => uid !== folder.ownerId);
+    const roles = Object.fromEntries(uids.map((uid) => [`collaboratorRoles.${uid}`, role]));
+    const updated = await Folder.findByIdAndUpdate(
+      folder._id,
+      { $addToSet: { collaborators: { $each: uids } }, ...(uids.length ? { $set: roles } : {}) },
+      { returnDocument: 'after', lean: true }
     );
+    const added = uids.filter((uid) => !(folder.collaborators || []).includes(uid));
+    announceShare(req.user.uid, added, `the folder "${folder.name}"`, '/dashboard/notes');
+    res.json(normalizeDoc(updated));
+  } catch (error) {
+    sendInternalError(res, error);
+  }
+});
 
-    res.json(normalizeDoc(folder)); // Sends a JSON response containing the normalized, updated folder document to the client.
-  } catch (error) { // Catches any errors that occur within the try block.
+router.get('/folders/:id/people', verifyToken, async (req, res) => {
+  try {
+    const folder = await Folder.findById(req.params.id).lean();
+    if (!folder || !getFolderAccessLevel(folder, req.user.uid)) {
+      return res.status(404).json({ error: 'Folder not found' });
+    }
+    const roles = { [folder.ownerId]: 'owner' };
+    for (const uid of folder.collaborators || []) roles[uid] = getFolderAccessLevel(folder, uid);
+    res.json(await peopleWithRoles(roles));
+  } catch (error) {
     sendInternalError(res, error);
   }
 });
@@ -210,7 +251,9 @@ router.delete('/folders/:id', verifyToken, async (req, res) => { // Defines a DE
         .json({ error: 'Unauthorized: Only owner can delete folder' }); // Sends a JSON response with an error message, explaining why the deletion was denied.
     }
 
-    await Note.deleteMany({ folderId: id }); // Asynchronously deletes all notes associated with the folder being deleted by querying the 'notes' collection for documents where 'folderId' matches the folder's ID, ensuring data consistency.
+    await Note.deleteMany({ folderId: id, ownerId: folder.ownerId });
+    // Notes other people wrote in here are theirs: they only leave the folder.
+    await Note.updateMany({ folderId: id }, { $set: { folderId: null } }); // Asynchronously deletes all notes associated with the folder being deleted by querying the 'notes' collection for documents where 'folderId' matches the folder's ID, ensuring data consistency.
     await Folder.findByIdAndDelete(id); // Asynchronously finds and deletes the folder document from the 'folders' collection using its ID, removing the folder itself.
     res.json({ message: 'Folder deleted successfully' }); // Sends a JSON response with a success message, confirming that the folder and its associated notes have been deleted.
   } catch (error) { // Catches any errors that occur within the try block.
@@ -221,6 +264,7 @@ router.delete('/folders/:id', verifyToken, async (req, res) => { // Defines a DE
 router.post('/folders/:id/unshare', verifyToken, async (req, res) => { // Defines a POST route handler for the '/folders/:id/unshare' endpoint, which is used to unshare a specific folder with a user, applying the 'verifyToken' middleware first to ensure the user is authenticated before executing the asynchronous callback function.
   try { // Starts a try block to encapsulate code that might throw an error, allowing for graceful error handling.
     const { userId } = req.body; // Uses object destructuring to extract the 'userId' from the request body, which represents the ID of the collaborator to be removed from the folder.
+    if (!isUid(userId)) return res.status(400).json({ error: 'Invalid user' });
     const { id } = req.params; // Uses object destructuring to extract the 'id' parameter from the request URL, which represents the ID of the folder to be unshared.
     const folder = await Folder.findById(id).lean(); // Declares a constant variable 'folder' and asynchronously queries the 'folders' collection to find a folder by its ID, converting it to a plain JavaScript object for efficiency.
     if (!folder) return res.status(404).json({ error: 'Folder not found' }); // Checks if no folder was found, returns from the function, sets the HTTP response status code to 404 (Not Found), and sends a JSON error message.
@@ -228,16 +272,10 @@ router.post('/folders/:id/unshare', verifyToken, async (req, res) => { // Define
       return res.status(403).json({ error: 'Unauthorized' }); // Returns from the function, sets the HTTP response status code to 403 (Forbidden), and sends a JSON error message, indicating the user is not authorized to unshare this folder.
     }
 
-    const updated = await Folder.findByIdAndUpdate( // Declares a constant variable 'updated' and asynchronously finds a folder by its ID and updates it using Mongoose's 'findByIdAndUpdate' method.
-      id, // Specifies the ID of the folder to update.
-      { // Specifies the update operations.
-        $set: { // Uses the '$set' operator to update specific fields.
-          collaborators: (folder.collaborators || []).filter( // Updates the 'collaborators' array by filtering out the specified 'userId'. It first ensures 'folder.collaborators' is an array (or an empty array if null/undefined).
-            (c) => c !== userId // The filter callback function returns true for collaborators whose ID does not match the 'userId' to be removed, effectively creating a new array without that user.
-          ),
-        },
-      },
-      { returnDocument: 'after', lean: true } // Specifies options: 'returnDocument: 'after'' ensures the updated document is returned, and 'lean: true' converts it to a plain JavaScript object for efficiency.
+    const updated = await Folder.findByIdAndUpdate(
+      folder._id,
+      { $pull: { collaborators: userId }, $unset: { [`collaboratorRoles.${userId}`]: 1 } },
+      { returnDocument: 'after', lean: true }
     );
     res.json(normalizeDoc(updated)); // Sends a JSON response containing the normalized, updated folder document to the client.
   } catch (error) { // Catches any errors that occur within the try block.
@@ -256,6 +294,9 @@ router.post('/', verifyToken, async (req, res) => { // Defines a POST route hand
     }
     const finalOwnerId = ownerId || req.user.uid; // Declares a constant variable 'finalOwnerId' and assigns it the 'ownerId' from the request body if provided, otherwise defaults to the authenticated user's ID, ensuring every note has an owner.
 
+    if (folderId && !(await canWriteInFolder(folderId, req.user.uid))) {
+      return res.status(403).json({ error: 'You can only read this folder' });
+    }
     const note = await Note.create({ // Declares a constant variable 'note' and asynchronously creates a new document in the 'notes' collection using the Mongoose 'Note.create' method, populating it with the provided data.
       title: title || 'Untitled', // Assigns the 'title' property from the request body to the new note document, or defaults to 'Untitled' if not provided.
       content: content || {}, // Assigns the 'content' property from the request body to the new note document, or defaults to an empty object if not provided, to ensure content is always an object.
@@ -310,11 +351,21 @@ router.get('/', verifyToken, async (req, res) => { // Defines a GET route handle
       };
     }
 
-    const notes = await Note.find(filter).select('-yjsState').sort({ updatedAt: -1 }).lean(); // yjsState is a large binary used only by the realtime socket; never needed in the list. // Declares a constant variable 'notes' and asynchronously queries the 'notes' collection using the constructed 'filter', sorts the results by 'updatedAt' in descending order, and converts them to plain JavaScript objects.
-    const { items, pagination } = paginateArray( // Uses object destructuring to extract 'items' (the paginated array of notes) and 'pagination' (pagination metadata) from the result of the 'paginateArray' function.
-      normalizeDocs(notes), // Calls 'normalizeDocs' to transform the retrieved plain JavaScript note objects into a consistent, client-friendly format before pagination.
-      req.query // Passes the query parameters from the request (e.g., page, limit) to the 'paginateArray' function to determine pagination settings.
-    );
+    const notes = await Note.find(filter).select('-yjsState').sort({ updatedAt: -1 }).lean();
+    const folderIds = [...new Set(notes.map((note) => note.folderId).filter((id) => mongoose.isValidObjectId(id)))];
+    const folders = await Folder.find({ _id: { $in: folderIds } })
+      .select('ownerId collaborators collaboratorRoles')
+      .lean();
+    const folderById = new Map(folders.map((folder) => [String(folder._id), folder]));
+    const visible = normalizeDocs(notes).map((note) => ({
+      ...note,
+      myAccess: combineLevels(
+        getNoteAccessLevel(note, userId),
+        getFolderAccessLevel(folderById.get(String(note.folderId)), userId)
+      ),
+    }));
+
+    const { items, pagination } = paginateArray(visible, req.query);
     setPaginationHeaders(res, pagination); // Calls 'setPaginationHeaders' to add pagination-related HTTP headers to the response, providing clients with pagination metadata.
 
     res.json(items); // Sends a JSON response containing the paginated and normalized note items to the client.
@@ -323,33 +374,30 @@ router.get('/', verifyToken, async (req, res) => { // Defines a GET route handle
   }
 });
 
-router.get('/:id', verifyToken, async (req, res) => { // Defines a GET route handler for the '/:id' endpoint (for a specific note), which is used to retrieve a single note, applying the 'verifyToken' middleware first to ensure the user is authenticated before executing the asynchronous callback function.
-  try { // Starts a try block to encapsulate code that might throw an error, allowing for graceful error handling.
-    const note = await Note.findById(req.params.id).lean(); // Declares a constant variable 'note' and asynchronously queries the 'notes' collection to find a note by its ID, extracted from the request parameters, converting it to a plain JavaScript object.
-    if (!note) return res.status(404).json({ error: 'Note not found' }); // Checks if no note was found, returns from the function, sets the HTTP response status code to 404 (Not Found), and sends a JSON error message.
+router.get('/:id', verifyToken, async (req, res) => {
+  try {
+    const note = await Note.findById(req.params.id).select('-yjsState').lean();
+    if (!note) return res.status(404).json({ error: 'Note not found' });
+    const myAccess = await resolveNoteLevel(note, req.user.uid);
+    if (!myAccess) return res.status(403).json({ error: 'Access denied' });
+    res.json({ ...normalizeDoc(note), myAccess });
+  } catch (error) {
+    sendInternalError(res, error);
+  }
+});
 
-    const accessLevel = getNoteAccessLevel(note, req.user.uid); // Determines the caller's access level (owner/editor/viewer/null) via the shared helper.
-
-    if (!accessLevel) { // Checks if the authenticated user has no direct access to the note.
-      if (note.folderId) { // Checks if the note belongs to a folder.
-        const folder = await Folder.findById(note.folderId).lean(); // Declares a constant variable 'folder' and asynchronously queries the 'folders' collection to find the parent folder by its ID, converting it to a plain JavaScript object.
-        if ( // Checks if the folder exists AND if the authenticated user is either the owner of the folder OR a collaborator in that folder.
-          folder &&
-          (folder.ownerId === req.user.uid ||
-            (folder.collaborators &&
-              folder.collaborators.includes(req.user.uid)))
-        ) {
-          // This block is intentionally empty. If the user has access via the folder, the code proceeds to `res.json(normalizeDoc(note))` below.
-        } else { // Executes if the folder does not exist or the user does not have access to the folder.
-          return res.status(403).json({ error: 'Access denied' }); // Returns from the function, sets the HTTP response status code to 403 (Forbidden), and sends a JSON error message, indicating access is denied.
-        }
-      } else { // Executes if the note does not belong to any folder and is not owned or explicitly shared with the user.
-        return res.status(403).json({ error: 'Access denied' }); // Returns from the function, sets the HTTP response status code to 403 (Forbidden), and sends a JSON error message, indicating access is denied.
-      }
+router.get('/:id/people', verifyToken, async (req, res) => {
+  try {
+    const note = await Note.findById(req.params.id).select('ownerId permissions sharedWith folderId').lean();
+    if (!note || !(await resolveNoteLevel(note, req.user.uid))) {
+      return res.status(404).json({ error: 'Note not found' });
     }
-
-    res.json(normalizeDoc(note)); // Sends a JSON response containing the normalized note document to the client, as the user has been authorized to view it.
-  } catch (error) { // Catches any errors that occur within the try block.
+    const roles = { [note.ownerId]: 'owner' };
+    for (const uid of [...(note.sharedWith || []), ...Object.keys(note.permissions || {})]) {
+      roles[uid] = getNoteAccessLevel(note, uid);
+    }
+    res.json(await peopleWithRoles(roles));
+  } catch (error) {
     sendInternalError(res, error);
   }
 });
@@ -361,7 +409,7 @@ router.put('/:id', verifyToken, async (req, res) => { // Defines a PUT route han
     const note = await Note.findById(req.params.id).lean(); // Declares a constant variable 'note' and asynchronously queries the 'notes' collection to find a note by its ID.
     if (!note) return res.status(404).json({ error: 'Note not found' });
 
-    const accessLevel = getNoteAccessLevel(note, req.user.uid); // Determines the caller's access level (owner/editor/viewer/null).
+    const accessLevel = await resolveNoteLevel(note, req.user.uid); // Determines the caller's access level (owner/editor/viewer/null).
     if (!accessLevel) { // No access at all.
       return res.status(403).json({ error: 'Unauthorized' });
     }
@@ -382,7 +430,15 @@ router.put('/:id', verifyToken, async (req, res) => { // Defines a PUT route han
         }
         updateData.content = content;
       }
-      if (folderId !== undefined) updateData.folderId = folderId;
+      const target = folderId || null;
+      if (folderId !== undefined && target !== (note.folderId || null)) {
+        // Moving a note changes who can see it, so that is up to its owner.
+        if (!isOwner) return res.status(403).json({ error: 'Only the note owner can move this note' });
+        if (target && !(await canWriteInFolder(target, req.user.uid))) {
+          return res.status(403).json({ error: 'You can only read this folder' });
+        }
+        updateData.folderId = target;
+      }
     }
 
     // Permission changes are owner-only and validated (uid -> viewer|editor).
@@ -415,6 +471,8 @@ router.put('/:id', verifyToken, async (req, res) => { // Defines a PUT route han
 router.post('/:id/share', verifyToken, async (req, res) => { // Invites a user (by email) to a note as an editor. Owner-only.
   try {
     const { email } = req.body;
+    const role = cleanRole(req.body.role, 'editor');
+    if (!role) return res.status(400).json({ error: 'Invalid role' });
     if (!email || typeof email !== 'string' || !email.includes('@')) {
       return res.status(400).json({ error: 'A valid email address is required' });
     }
@@ -437,13 +495,14 @@ router.post('/:id/share', verifyToken, async (req, res) => { // Invites a user (
       return res.status(400).json({ error: 'The note owner cannot be invited again' });
     }
 
-    const permissions = { ...(note.permissions || {}) };
-    permissions[invitee.uid] = 'editor';
+    const isNew = !getNoteAccessLevel(note, invitee.uid);
     const updated = await Note.findByIdAndUpdate(
       note._id,
-      { $set: { permissions } },
+      { $set: { [`permissions.${invitee.uid}`]: role } },
       { returnDocument: 'after', lean: true }
     );
+    if (!isNew) return res.json(normalizeDoc(updated)); // only the role changed: nothing to announce
+    announceShare(req.user.uid, [invitee.uid], `the note "${note.title || 'Untitled note'}"`, `/dashboard/notes?note=${note._id}`);
 
     // Notify the invitee (best-effort — a mailer misconfig must not fail the share).
     const ownerDoc = await User.findOne({ uid: note.ownerId }).lean();
@@ -468,7 +527,7 @@ router.post('/:id/share', verifyToken, async (req, res) => { // Invites a user (
 router.post('/:id/unshare', verifyToken, async (req, res) => { // Removes a user's note-level access. Owner-only.
   try {
     const { userId } = req.body;
-    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    if (!isUid(userId)) return res.status(400).json({ error: 'userId is required' });
 
     const note = await Note.findById(req.params.id).lean();
     if (!note) return res.status(404).json({ error: 'Note not found' });
@@ -476,11 +535,9 @@ router.post('/:id/unshare', verifyToken, async (req, res) => { // Removes a user
       return res.status(403).json({ error: 'Only the note owner can remove access' });
     }
 
-    const permissions = { ...(note.permissions || {}) };
-    delete permissions[userId];
     const updated = await Note.findByIdAndUpdate(
       note._id,
-      { $set: { permissions } },
+      { $unset: { [`permissions.${userId}`]: 1 }, $pull: { sharedWith: userId } },
       { returnDocument: 'after', lean: true }
     );
 

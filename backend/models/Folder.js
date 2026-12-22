@@ -87,6 +87,8 @@ const folderSchema = new mongoose.Schema(
 
     projectId:     { type: String, default: null },
     collaborators: { type: [String], default: [] },
+    /** { [uid]: 'viewer' | 'editor' } for the collaborators. Without an entry: viewer. */
+    collaboratorRoles: { type: mongoose.Schema.Types.Mixed, default: {} },
   },
   {
     timestamps: true,

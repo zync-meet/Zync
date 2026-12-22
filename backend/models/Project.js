@@ -93,6 +93,8 @@ const projectSchema = new mongoose.Schema(
     githubRepo: { type: String, default: null },
     githubRepoName: { type: String, default: null },
     githubRepoOwner: { type: String, default: null },
+    /** The last task number handed out in this project. */
+    taskCounter: { type: Number, default: 0 },
     // Set when GitHub stops returning the repo (deleted, or access lost).
     githubDisconnectedAt: { type: Date, default: null },
     githubRepoIds: { type: [String], default: [] },

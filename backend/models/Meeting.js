@@ -92,6 +92,9 @@ const meetingSchema = new mongoose.Schema(
     endTime:   { type: Date, default: null },
 
 
+    /** When the "starts soon" reminder went out. Cleared when the meeting moves. */
+    reminderSentAt: { type: Date, default: null },
+
     participants: { type: mongoose.Schema.Types.Mixed, default: [] },
   },
   {
@@ -101,5 +104,7 @@ const meetingSchema = new mongoose.Schema(
 );
 
 meetingSchema.index({ organizerId: 1, startTime: -1 });
+meetingSchema.index({ 'participants.uid': 1, startTime: -1 });
+meetingSchema.index({ startTime: 1 });
 
 module.exports = mongoose.model('Meeting', meetingSchema);

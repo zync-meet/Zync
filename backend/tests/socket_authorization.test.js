@@ -18,6 +18,7 @@ const mockNote = { findById: jest.fn() };
 const mockFolder = { findById: jest.fn() };
 const mockProject = { findById: jest.fn() };
 const mockMessage = {
+  exists: jest.fn(() => Promise.resolve(null)),
   create: jest.fn(),
   deleteMany: jest.fn(async () => ({})),
   updateMany: jest.fn(async () => ({})),
@@ -27,6 +28,8 @@ jest.mock('../models/Note', () => mockNote);
 jest.mock('../models/Folder', () => mockFolder);
 jest.mock('../models/Project', () => mockProject);
 jest.mock('../models/Message', () => mockMessage);
+jest.mock('../models/User', () => ({ findOne: () => ({ select() { return this; }, lean: async () => null }) }));
+jest.mock('../services/notificationService', () => ({ notify: jest.fn(() => Promise.resolve()), markGroupRead: jest.fn(() => Promise.resolve()) }));
 // Simulate a connected DB by overriding the (read-only) readyState getter.
 const mongooseReal = require('mongoose');
 let mockReadyState = 1;
@@ -92,10 +95,18 @@ describe('socketAccess helpers', () => {
   });
 
   test('note: folder collaborator gets read-only (viewer)', async () => {
-    mockNote.findById.mockReturnValue(chain({ ownerId: 'alice', folderId: 'f1', permissions: {}, sharedWith: [] }));
+    mockNote.findById.mockReturnValue(chain({ ownerId: 'alice', folderId: VALID_ID, permissions: {}, sharedWith: [] }));
     mockFolder.findById.mockReturnValue(chain({ ownerId: 'alice', collaborators: ['dave'] }));
     expect(await access.getNoteLevel('dave', VALID_ID)).toBe('viewer');
     expect(await access.getNoteLevel('eve', VALID_ID)).toBeNull();
+  });
+
+  test('note: folder editors and the folder owner can edit what is inside', async () => {
+    mockNote.findById.mockReturnValue(chain({ ownerId: 'zed', folderId: VALID_ID, permissions: { dave: 'viewer' }, sharedWith: [] }));
+    mockFolder.findById.mockReturnValue(chain({ ownerId: 'alice', collaborators: ['dave'], collaboratorRoles: { dave: 'editor', eve: 'editor' } }));
+    expect(await access.getNoteLevel('dave', VALID_ID)).toBe('editor');
+    expect(await access.getNoteLevel('alice', VALID_ID)).toBe('editor');
+    expect(await access.getNoteLevel('eve', VALID_ID)).toBeNull(); // no longer a collaborator
   });
 
   test('project: owner/team allowed, others denied', async () => {

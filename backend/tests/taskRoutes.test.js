@@ -88,23 +88,25 @@ test('B1: POST /assign creates task with correct fields', async () => {
   expect(res.body.tasks).toHaveLength(1);
   const t = res.body.tasks[0];
   expect(t.title).toBe('My Task');
-  expect(t.status).toBe('Pending');
+  expect(t.status).toBe('Ready');
+  expect(t.number).toBe(1);
   expect(t.assignedTo).toBe('assignee-uid');
   expect(t.commitCode).toMatch(/^\d{10}$/);
   const db = await ProjectTask.findById(t.id);
   expect(db.stepId).toBeDefined();
 });
 
-// B2: rejects self-assignment
-test('B2: POST /assign rejects self-assignment', async () => {
+// B2: people can plan their own work too
+test('B2: POST /assign allows giving a task to yourself, without notifying yourself', async () => {
   const proj = await seedProject();
   mockOctokit();
   const res = await request(app)
     .post('/tasks/assign')
     .set('x-test-uid', 'owner-uid')
     .send({ projectId: proj._id, taskName: 'Self', assignedUserId: 'owner-uid' });
-  expect(res.status).toBe(400);
-  expect(res.body.message).toMatch(/cannot assign.*yourself/i);
+  expect(res.status).toBe(200);
+  expect(res.body.tasks[0].assignedTo).toBe('owner-uid');
+  expect(sendZyncEmail).not.toHaveBeenCalled();
 });
 
 // B3: rejects non-owner
@@ -131,16 +133,28 @@ test('B4: POST /assign rejects non-team-member assignee', async () => {
   expect(res.status).toBe(400);
 });
 
-// B5: rejects non-collaborator
-test('B5: POST /assign rejects non-collaborator', async () => {
+// B5: GitHub access is a warning, not a condition
+test('B5: POST /assign warns about a non-collaborator but still creates the task', async () => {
   const proj = await seedProject();
-  mockOctokit(['owner-gh']);
+  getInstallationOctokit.mockResolvedValue({ request: async () => ({ data: [{ login: 'owner-gh' }] }) });
   const res = await request(app)
     .post('/tasks/assign')
     .set('x-test-uid', 'owner-uid')
     .send({ projectId: proj._id, taskName: 'X', assignedUserId: 'assignee-uid' });
-  expect(res.status).toBe(400);
-  expect(res.body.message).toMatch(/collaborator/i);
+  expect(res.status).toBe(200);
+  expect(res.body.warning).toMatch(/collaborator/i);
+});
+
+test('B5b: POST /assign works for a project without GitHub', async () => {
+  const proj = await seedProject();
+  await Project.updateOne({ _id: proj._id }, { githubRepoOwner: null, githubRepoName: null });
+  await User.updateOne({ uid: 'assignee-uid' }, { githubIntegration: null });
+  const res = await request(app)
+    .post('/tasks/assign')
+    .set('x-test-uid', 'owner-uid')
+    .send({ projectId: proj._id, taskName: 'Write the copy', assignedUserId: 'assignee-uid' });
+  expect(res.status).toBe(200);
+  expect(res.body.warning).toBeNull();
 });
 
 // B6: rejects multiple assignees

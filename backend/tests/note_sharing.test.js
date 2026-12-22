@@ -52,6 +52,7 @@ const mockFolderModel = {
 };
 const mockUserModel = {
   findOne: jest.fn(),
+  find: jest.fn(() => ({ select() { return this; }, lean: async () => [] })),
 };
 
 jest.mock('../models/Note', () => mockNoteModel);
@@ -96,16 +97,25 @@ const STRANGER = { Authorization: 'Bearer stranger_uid' };
 // findById → { lean: async () => cloned noteDoc }
 const wireFindById = () => {
   mockNoteModel.findById.mockImplementation(() => ({
+    select() { return this; },
     lean: async () => ({
       ...noteDoc,
       sharedWith: [...noteDoc.sharedWith],
       permissions: { ...noteDoc.permissions },
     }),
   }));
-  // findByIdAndUpdate applies $set to the shared doc (so a subsequent
+  // findByIdAndUpdate applies $set/$unset to the shared doc (so a subsequent
   // re-fetch reflects the update), then returns a clone.
   mockNoteModel.findByIdAndUpdate.mockImplementation(async (_id, update) => {
-    if (update && update.$set) Object.assign(noteDoc, update.$set);
+    for (const [path, value] of Object.entries(update?.$set || {})) {
+      const [field, key] = path.split('.');
+      if (key) noteDoc[field] = { ...noteDoc[field], [key]: value };
+      else noteDoc[field] = value;
+    }
+    for (const path of Object.keys(update?.$unset || {})) {
+      const [field, key] = path.split('.');
+      delete noteDoc[field][key];
+    }
     return {
       ...noteDoc,
       sharedWith: [...noteDoc.sharedWith],
