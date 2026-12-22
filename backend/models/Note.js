@@ -87,6 +87,8 @@ const noteSchema = new mongoose.Schema(
     // Per-user roles for note-level sharing: { [uid]: 'viewer' | 'editor' | 'owner' }.
     // 'owner' is implicit for ownerId and not stored here.
     permissions: { type: mongoose.Schema.Types.Mixed, default: {} },
+    // Who pinned this note for themselves.
+    pinnedBy: { type: [String], default: [] },
 
 
     yjsState: { type: Buffer, default: null, select: false },

@@ -239,7 +239,7 @@ const createTask = async ({ app, project, step, requesterUid, fields, assigneeUi
     assignedBy: requesterUid,
     stepId: step._id,
   });
-  if (withCommitCode) task.commitCode = await uniqueCommitCode();
+  if (withCommitCode || (assignee && project.githubRepoName)) task.commitCode = await uniqueCommitCode();
   if (assignee) {
     Object.assign(task, gitTracking(task), {
       assignedTo: assignee.uid,
@@ -306,6 +306,7 @@ const updateTask = async ({ app, project, step, task, requesterUid, fields, assi
     if (assignee) {
       changes.assignedBy = requesterUid;
       if (!task.githubBranchName) Object.assign(changes, gitTracking({ ...task, ...fields }));
+      if (!task.commitCode && project.githubRepoName) changes.commitCode = await uniqueCommitCode();
       if (!isProjectMember(project, assignee.uid)) {
         await Project.updateOne({ _id: project._id }, { $addToSet: { team: assignee.uid } });
       }

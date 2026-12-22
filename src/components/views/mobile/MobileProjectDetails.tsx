@@ -9,34 +9,13 @@ import { Github as GithubIcon } from '@/components/ui/GithubIcon';
 import { API_BASE_URL, getFullUrl } from '@/lib/utils';
 import { auth } from '@/lib/firebase';
 import { useTaskUpdates } from '@/hooks/use-task-updates';
-import { toast } from 'sonner';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import TaskDetailDialog, { TaskDetailTask } from '@/components/workspace/TaskDetailDialog';
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
-import {
-  Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
-} from '@/components/ui/sheet';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-
-interface Task {
-  _id: string;
-  id: string;
-  title: string;
-  description: string;
-  status: string;
-  assignedTo?: string;
-  assignedToName?: string;
-  githubBranchName?: string;
-  githubPrUrl?: string;
-  githubPrNumber?: number;
-  merged?: boolean;
-  updatedAt?: string;
-  createdAt?: string;
-}
+import { NewTaskDialog } from '@/components/tasks/NewTaskDialog';
+import { TaskBadges } from '@/components/tasks/TaskBadges';
+import { TaskDialog } from '@/components/tasks/TaskDialog';
+import { TaskLinkDialog } from '@/components/tasks/TaskLinkDialog';
+import { byOrder, flattenTasks, TaskItem, taskKey } from '@/lib/tasks';
 
 interface Step {
   _id: string;
@@ -45,7 +24,7 @@ interface Step {
   description: string;
   status: string;
   type: string;
-  tasks: Task[];
+  tasks: any[];
 }
 
 interface Project {
@@ -72,17 +51,11 @@ const MobileProjectDetails = () => {
   const [users, setUsers] = useState<any[]>([]);
   const [readmeContent, setReadmeContent] = useState<string | null>(null);
   const [expandedSteps, setExpandedSteps] = useState<Set<string>>(new Set());
-  const [activeTask, setActiveTask] = useState<TaskDetailTask | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
+  const [activeTask, setActiveTask] = useState<TaskItem | null>(null);
   const [activeTab, setActiveTab] = useState<'overview' | 'steps' | 'readme'>('overview');
 
   // Create task state
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
-  const [newTaskTitle, setNewTaskTitle] = useState('');
-  const [newTaskDesc, setNewTaskDesc] = useState('');
-  const [selectedStepId, setSelectedStepId] = useState('');
-  const [selectedAssigneeId, setSelectedAssigneeId] = useState<string | null>(null);
-  const [isCreatingTask, setIsCreatingTask] = useState(false);
 
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged((user: any) => setCurrentUser(user));
@@ -148,50 +121,6 @@ const MobileProjectDetails = () => {
     });
   };
 
-  const handleOpenTask = (task: Task) => {
-    setActiveTask(task as TaskDetailTask);
-    setDetailOpen(true);
-  };
-
-  const handleCreateTask = async () => {
-    if (!project || !newTaskTitle.trim() || !selectedStepId) {
-      toast.error('Please fill in required fields');
-      return;
-    }
-    setIsCreatingTask(true);
-    try {
-      const assignedUser = users.find(u => u.uid === selectedAssigneeId);
-      const token = await currentUser?.getIdToken();
-      const response = await fetch(`${API_BASE_URL}/api/projects/${project.id}/steps/${selectedStepId}/tasks`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          title: newTaskTitle,
-          description: newTaskDesc,
-          assignedTo: selectedAssigneeId,
-          assignedToName: assignedUser?.displayName || assignedUser?.email,
-          assignedBy: auth.currentUser?.displayName || 'Admin',
-        }),
-      });
-      if (!response.ok) {throw new Error('Failed');}
-      const updated = await response.json();
-      setProject(updated);
-      toast.success('Task created');
-      setCreateSheetOpen(false);
-      setNewTaskTitle('');
-      setNewTaskDesc('');
-      setSelectedAssigneeId(null);
-    } catch {
-      toast.error('Failed to create task');
-    } finally {
-      setIsCreatingTask(false);
-    }
-  };
-
-  const isOwner = project?.ownerUid === currentUser?.uid || project?.ownerId === currentUser?.uid;
 
   if (loading) {
     return (
@@ -210,9 +139,9 @@ const MobileProjectDetails = () => {
     );
   }
 
-  const totalTasks = project.steps.reduce((sum, s) => sum + (s.tasks?.length || 0), 0);
-  const completedTasks = project.steps.reduce((sum, s) =>
-    sum + (s.tasks?.filter(t => t.status === 'Completed' || t.status === 'Done').length || 0), 0);
+  const allTasks = flattenTasks([project]).sort(byOrder);
+  const totalTasks = allTasks.length;
+  const completedTasks = allTasks.filter((task) => task.status === 'Done').length;
 
   return (
     <div className="flex flex-col h-full">
@@ -315,24 +244,20 @@ const MobileProjectDetails = () => {
 
         {activeTab === 'steps' && (
           <div className="p-4 space-y-2">
-            {isOwner && (
-              <Button
+            <Button
                 variant="outline"
                 size="sm"
                 className="w-full gap-2 border-dashed mb-2"
-                onClick={() => {
-                  if (project.steps[0]) {setSelectedStepId(project.steps[0]._id || project.steps[0].id);}
-                  setCreateSheetOpen(true);
-                }}
+                onClick={() => setCreateSheetOpen(true)}
               >
                 <Plus className="w-4 h-4" /> New Task
               </Button>
-            )}
 
             {project.steps.map(step => {
               const stepId = step._id || step.id;
               const isExpanded = expandedSteps.has(stepId);
-              const completedCount = step.tasks?.filter(t => t.status === 'Completed' || t.status === 'Done').length || 0;
+              const stepTasks = allTasks.filter((task) => task.stepId === stepId);
+              const completedCount = stepTasks.filter((task) => task.status === 'Done').length;
               return (
                 <div key={stepId} className="border border-border/10 rounded-xl overflow-hidden">
                   <button
@@ -343,7 +268,7 @@ const MobileProjectDetails = () => {
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium truncate">{step.title}</p>
                         <p className="text-[11px] text-muted-foreground">
-                          {step.tasks?.length || 0} tasks · {completedCount} done
+                          {stepTasks.length} tasks · {completedCount} done
                         </p>
                       </div>
                     </div>
@@ -352,16 +277,16 @@ const MobileProjectDetails = () => {
 
                   {isExpanded && (
                     <div className="px-3 pb-3 space-y-1.5">
-                      {step.tasks?.length === 0 ? (
+                      {stepTasks.length === 0 ? (
                         <p className="text-xs text-muted-foreground py-2 text-center">No tasks in this step</p>
                       ) : (
-                        step.tasks.map(task => {
-                          const isDone = task.status === 'Completed' || task.status === 'Done';
+                        stepTasks.map((task) => {
+                          const isDone = task.status === 'Done';
                           const assignee = users.find(u => u.uid === task.assignedTo);
                           return (
                             <div
                               key={task._id || task.id}
-                              onClick={() => handleOpenTask(task)}
+                              onClick={() => setActiveTask(task)}
                               className="flex items-center gap-2.5 p-2.5 rounded-lg bg-secondary/20 active:scale-[0.98] transition-transform cursor-pointer"
                             >
                               {isDone ? (
@@ -375,8 +300,10 @@ const MobileProjectDetails = () => {
                                 </p>
                                 <div className="flex items-center gap-1.5 mt-0.5">
                                   <Badge variant="secondary" className="text-[9px] h-4 px-1.5">{task.status}</Badge>
+                                  {taskKey(task) && <span className="text-[10px] text-muted-foreground">{taskKey(task)}</span>}
                                   {task.githubPrUrl && <GitCommit className="w-3 h-3 text-muted-foreground" />}
                                 </div>
+                                <TaskBadges task={task} className="mt-1" />
                               </div>
                               {assignee && (
                                 <Avatar className="w-5 h-5 shrink-0">
@@ -414,73 +341,14 @@ const MobileProjectDetails = () => {
         )}
       </div>
 
-      {/* Create Task Sheet */}
-      <Sheet open={createSheetOpen} onOpenChange={setCreateSheetOpen}>
-        <SheetContent side="bottom" className="p-0">
-          <SheetHeader className="sr-only">
-            <SheetTitle>Create Task</SheetTitle>
-            <SheetDescription>Create a new task for this project.</SheetDescription>
-          </SheetHeader>
-          <div className="px-4 py-3 border-b border-border/10">
-            <h2 className="font-semibold text-lg">New Task</h2>
-          </div>
-          <div className="p-4 space-y-4">
-            <div className="space-y-2">
-              <Label className="text-sm">Step</Label>
-              <Select value={selectedStepId} onValueChange={setSelectedStepId}>
-                <SelectTrigger className="w-full h-10"><SelectValue placeholder="Select step" /></SelectTrigger>
-                <SelectContent>
-                  {project.steps.map(s => (
-                    <SelectItem key={s._id || s.id} value={s._id || s.id}>{s.title}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label className="text-sm">Title</Label>
-              <Input
-                placeholder="Task title"
-                value={newTaskTitle}
-                onChange={e => setNewTaskTitle(e.target.value)}
-                className="h-10"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-sm">Description (optional)</Label>
-              <Input
-                placeholder="Brief description…"
-                value={newTaskDesc}
-                onChange={e => setNewTaskDesc(e.target.value)}
-                className="h-10"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-sm">Assignee (optional)</Label>
-              <Select value={selectedAssigneeId || ''} onValueChange={v => setSelectedAssigneeId(v || null)}>
-                <SelectTrigger className="w-full h-10"><SelectValue placeholder="Unassigned" /></SelectTrigger>
-                <SelectContent>
-                  {users.map(u => (
-                    <SelectItem key={u.uid} value={u.uid}>{u.displayName || u.email}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <Button className="w-full" disabled={isCreatingTask || !newTaskTitle.trim()} onClick={handleCreateTask}>
-              {isCreatingTask ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Plus className="w-4 h-4 mr-2" />}
-              Create Task
-            </Button>
-          </div>
-        </SheetContent>
-      </Sheet>
-
-      {/* Task Detail */}
-      <TaskDetailDialog
-        task={activeTask}
-        open={detailOpen}
-        onOpenChange={open => { if (!open) { setActiveTask(null); setDetailOpen(false); } }}
-        isOwner={!!isOwner}
-        onMerged={() => { setActiveTask(null); setDetailOpen(false); fetchProject(); }}
+      <NewTaskDialog
+        open={createSheetOpen}
+        onOpenChange={setCreateSheetOpen}
+        projects={[project]}
+        onCreated={fetchProject}
       />
+      <TaskDialog task={activeTask} users={users} onClose={() => setActiveTask(null)} onChanged={fetchProject} />
+      <TaskLinkDialog currentUser={currentUser} users={users} />
     </div>
   );
 };

@@ -75,17 +75,20 @@
  */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { fetchProjects, Project } from '@/api/projects';
-import { CheckSquare, Terminal, Layout, ExternalLink, Inbox, ArrowUpCircle, MinusCircle, ArrowDownCircle,  } from 'lucide-react';
+import { Terminal, Layout, ExternalLink, Inbox, Plus } from 'lucide-react';
 import { Github } from '@/components/ui/GithubIcon';;
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
-import { API_BASE_URL, getFullUrl } from '@/lib/utils';
+import { API_BASE_URL } from '@/lib/utils';
 import { auth } from '@/lib/firebase';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { GitCommandsDrawer } from './GitCommandsDrawer';
 import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
+import { NewTaskDialog } from '@/components/tasks/NewTaskDialog';
+import { TaskBadges } from '@/components/tasks/TaskBadges';
+import { TaskDialog } from '@/components/tasks/TaskDialog';
+import { byOrder, flattenTasks, TaskItem, taskKey } from '@/lib/tasks';
 import { useTaskUpdates } from '@/hooks/use-task-updates';
 
 interface TasksViewProps {
@@ -93,33 +96,11 @@ interface TasksViewProps {
   users?: any[];
 }
 
-export interface FlattenedTask {
-  id: string;
-  _id: string;
-  title: string;
-  description?: string;
-  status: string;
-  priority?: 'High' | 'Medium' | 'Low';
-  projectName: string;
-  projectId: string;
-  projectOwnerId?: string;
-  stepName: string;
-  stepId: string;
-  assignedTo?: string;
-  assignedToName?: string;
-  createdAt?: string;
-  githubRepoName?: string;
-  githubRepoOwner?: string;
-  assignedBy?: string;
-  createdBy?: string;
-}
+export type FlattenedTask = TaskItem;
 
 interface ProjectGroup {
   projectId: string;
   projectName: string;
-  isOwner: boolean;
-  githubRepoName?: string;
-  githubRepoOwner?: string;
   tasks: FlattenedTask[];
 }
 
@@ -129,6 +110,8 @@ const TasksView = ({ currentUser, users = [] }: TasksViewProps) => {
   const [groupedTasks, setGroupedTasks] = useState<ProjectGroup[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
 
+  const [openTask, setOpenTask] = useState<TaskItem | null>(null);
+  const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [isGitDrawerOpen, setIsGitDrawerOpen] = useState(false);
   const [selectedGitTask, setSelectedGitTask] = useState<FlattenedTask | null>(null);
 
@@ -141,61 +124,13 @@ const TasksView = ({ currentUser, users = [] }: TasksViewProps) => {
     try {
       const fetchedProjects = await fetchProjects();
       const groups: Record<string, ProjectGroup> = {};
-
-      fetchedProjects.forEach((p) => {
-        p.steps.forEach((step: any) => {
-          (step.tasks || []).forEach((t: any, idx: number) => {
-            if (t.assignedTo !== currentUser.uid) {
-              return;
-            }
-
-            const currentProjectId = p.id || p._id;
-            if (!groups[currentProjectId]) {
-              const projectId = currentProjectId;
-              if (!projectId) {
-                return;
-              }
-
-              groups[projectId] = {
-                projectId,
-                projectName: p.name,
-                isOwner: p.ownerId === currentUser.uid,
-                githubRepoName: p.githubRepoName,
-                githubRepoOwner: p.githubRepoOwner,
-                tasks: [],
-              };
-            }
-
-            const projectId = p.id || p._id;
-            const taskId = t.id || t._id;
-            const stepId = step.id || step._id;
-            if (!projectId || !taskId || !stepId) {
-              return;
-            }
-
-            groups[projectId].tasks.push({
-              id: taskId,
-              _id: taskId,
-              title: t.title || t.name || t,
-              description: t.description,
-              status: t.status || 'Ready',
-              priority: t.priority || 'Medium',
-              projectName: p.name,
-              projectId,
-              projectOwnerId: p.ownerId,
-              stepName: step.title || step.name,
-              stepId,
-              assignedTo: t.assignedTo,
-              assignedToName: t.assignedToName,
-              createdAt: t.createdAt,
-              githubRepoName: p.githubRepoName,
-              githubRepoOwner: p.githubRepoOwner,
-              assignedBy: t.assignedBy,
-              createdBy: t.createdBy,
-            });
-          });
+      flattenTasks(fetchedProjects)
+        .filter((task) => task.assignedTo === currentUser.uid)
+        .sort(byOrder)
+        .forEach((task) => {
+          groups[task.projectId] ||= { projectId: task.projectId, projectName: task.projectName, tasks: [] };
+          groups[task.projectId].tasks.push(task);
         });
-      });
 
       const sortedGroups = Object.values(groups).sort((a, b) =>
         a.projectName.localeCompare(b.projectName)
@@ -314,21 +249,6 @@ const TasksView = ({ currentUser, users = [] }: TasksViewProps) => {
     }
   };
 
-  const getPriorityIcon = (priority?: string) => {
-    switch (priority) {
-      case 'High':
-        return <ArrowUpCircle className="w-3.5 h-3.5 text-rose-400" />;
-      case 'Low':
-        return <ArrowDownCircle className="w-3.5 h-3.5 text-sky-400" />;
-      default:
-        return <MinusCircle className="w-3.5 h-3.5 text-zinc-500" />;
-    }
-  };
-
-  const getPriorityLabel = (priority?: string) => {
-    return priority || 'Medium';
-  };
-
   const taskStats = useMemo(() => {
     const allTasks = groupedTasks.flatMap((g) => g.tasks);
     return {
@@ -356,6 +276,9 @@ const TasksView = ({ currentUser, users = [] }: TasksViewProps) => {
             Your assigned work across all projects
           </p>
         </div>
+        <Button size="sm" className="gap-1.5" onClick={() => setNewTaskOpen(true)}>
+          <Plus className="w-4 h-4" /> New task
+        </Button>
       </div>
 
       {groupedTasks.length === 0 ? (
@@ -365,8 +288,8 @@ const TasksView = ({ currentUser, users = [] }: TasksViewProps) => {
           </div>
           <h3 className="text-xl font-semibold text-foreground">All caught up!</h3>
           <p className="text-sm text-muted-foreground mt-2 max-w-sm leading-relaxed">
-            You have no tasks assigned at the moment. When a project owner assigns you work, it will
-            appear here.
+            You have no tasks assigned at the moment. Create one, or wait until someone assigns
+            you work. It will appear here.
           </p>
         </div>
       ) : (
@@ -394,19 +317,17 @@ const TasksView = ({ currentUser, users = [] }: TasksViewProps) => {
                         />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <h4
-                              className={`text-[15px] font-medium leading-snug ${task.status === 'Done' ? 'line-through text-muted-foreground' : ''}`}
+                            <button
+                              type="button"
+                              onClick={() => setOpenTask(task)}
+                              className={`text-left text-[15px] font-medium leading-snug hover:underline ${task.status === 'Done' ? 'line-through text-muted-foreground' : ''}`}
                             >
                               {task.title}
-                            </h4>
-                            <div
-                              className="flex items-center gap-1 text-[11px] text-muted-foreground"
-                              title={`${getPriorityLabel(task.priority)} priority`}
-                            >
-                              {getPriorityIcon(task.priority)}
-                            </div>
+                            </button>
                           </div>
+
                           <div className="flex items-center gap-2 mt-1.5 text-xs text-muted-foreground flex-wrap">
+                            {taskKey(task) && <span className="font-medium">{taskKey(task)}</span>}
                             <span className="px-1.5 py-0.5 rounded bg-card/50 border border-border/10 text-muted-foreground backdrop-blur-sm">
                               {task.stepName}
                             </span>
@@ -435,6 +356,7 @@ const TasksView = ({ currentUser, users = [] }: TasksViewProps) => {
                               </>
                             )}
                           </div>
+                          <TaskBadges task={task} className="mt-2" />
                         </div>
                       </div>
 
@@ -497,6 +419,14 @@ const TasksView = ({ currentUser, users = [] }: TasksViewProps) => {
         </ScrollArea>
       )}
 
+      <TaskDialog task={openTask} users={users} onClose={() => setOpenTask(null)} onChanged={loadTasks} />
+      <NewTaskDialog
+        open={newTaskOpen}
+        onOpenChange={setNewTaskOpen}
+        projects={projects}
+        assignedTo={currentUser?.uid}
+        onCreated={loadTasks}
+      />
       <GitCommandsDrawer
         open={isGitDrawerOpen}
         onOpenChange={setIsGitDrawerOpen}

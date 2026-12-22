@@ -75,7 +75,8 @@
  */
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { API_BASE_URL, getFullUrl } from '@/lib/utils';
+import { API_BASE_URL } from '@/lib/utils';
+import { apiRequest } from '@/lib/api-request';
 import {
   Search,
   Bell,
@@ -107,6 +108,8 @@ import { Github } from '@/components/ui/GithubIcon';
 import { getUserName, getUserInitials, pickUserForDisplay } from '@/lib/utils';
 import { NotesView } from '@/components/notes/NotesView';
 import TasksView from './TasksView';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { TaskLinkDialog } from '@/components/tasks/TaskLinkDialog';
 import AssignedTasksView from './AssignedTasksView';
 import TaskBoardView from './TaskBoardView';
 import ActivityLogView from './ActivityLogView';
@@ -384,6 +387,27 @@ const sectionToPath: Record<string, string> = {
       navigate(`/dashboard/notes${qs ? `?${qs}` : ''}`, { replace: true });
     }
   }, [location.pathname, location.search, navigate]);
+
+  // A chat link (/dashboard/chat?with=<uid>), as notifications have.
+  const chatWith = new URLSearchParams(location.search).get('with');
+  useEffect(() => {
+    if (!chatWith || !currentUser) {
+      return;
+    }
+    let cancelled = false;
+    apiRequest<any[]>('/api/users')
+      .then((people) => {
+        const person = people.find((user) => user.uid === chatWith);
+        if (!cancelled && person) {
+          setSelectedChatUser(person);
+        }
+      })
+      .catch((error) => console.error('Failed to open the chat', error))
+      .finally(() => !cancelled && navigate('/dashboard/chat', { replace: true }));
+    return () => {
+      cancelled = true;
+    };
+  }, [chatWith, currentUser, navigate]);
 
   const userStatuses = usePresence(currentUser?.uid);
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
@@ -1227,6 +1251,7 @@ const sectionToPath: Record<string, string> = {
                       {elapsedTime}
                     </span>
                   </div>
+                  {!isPreview && <NotificationBell uid={currentUser?.uid} />}
                 </div>
               </div>
 
@@ -1329,6 +1354,7 @@ const sectionToPath: Record<string, string> = {
           </div>
         </div>
       </div>
+      {!isPreview && <TaskLinkDialog currentUser={currentUser} users={usersList} />}
     </div>
   );
 };

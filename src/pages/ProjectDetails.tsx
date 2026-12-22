@@ -83,16 +83,17 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, CheckCircle2, Circle, Server, Layout, Database, Share2, Plus, GripVertical, GitCommit, ExternalLink, Kanban, Trash2, Bot, MoreVertical, Settings, MessageSquare, Wrench, FolderKanban } from 'lucide-react';
+import { ArrowLeft, Server, Layout, Database, Share2, FolderKanban } from 'lucide-react';
 import { Github } from '@/components/ui/GithubIcon';;
 import { API_BASE_URL, SOCKET_BASE_URL, getFullUrl } from "@/lib/utils";
 import { auth } from "@/lib/firebase";
 import { sendMessage as socketSendMessage } from "@/services/chatSocketService";
 import { useTaskUpdates } from "@/hooks/use-task-updates";
-import { ActivityGraph } from "@/components/views/ActivityGraph";
 import { createAuthedSocket } from "@/lib/authed-socket";
 import { toast } from "sonner";
+import { NewTaskDialog } from "@/components/tasks/NewTaskDialog";
+import { ProjectTasks } from "@/components/tasks/ProjectTasks";
+import { TaskLinkDialog } from "@/components/tasks/TaskLinkDialog";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
@@ -140,23 +141,6 @@ interface Project {
   tags?: string[];
 }
 
-interface Task {
-  _id: string;
-  id: string;
-  title: string;
-  description: string;
-  status: "Pending" | "In Progress" | "Active" | "Completed";
-  assignedTo?: string;
-  assignedToName?: string;
-  commitInfo?: {
-    message: string;
-    url: string;
-    author: string;
-    timestamp: string;
-  };
-  createdBy?: string;
-}
-
 interface Step {
   _id: string;
   id: string;
@@ -166,16 +150,9 @@ interface Step {
   type: string;
   page: string;
   assignedTo?: string;
-  tasks: Task[];
+  tasks: any[];
 }
 
-
-const MOCK_USERS = [
-  { uid: "admin1", name: "Admin User", email: "admin@zync.com" },
-  { uid: "dev1", name: "Frontend Dev", email: "frontend@zync.com" },
-  { uid: "dev2", name: "Backend Dev", email: "backend@zync.com" },
-  { uid: auth.currentUser?.uid || "current", name: auth.currentUser?.displayName || "You", email: auth.currentUser?.email },
-].filter((v, i, a) => a.findIndex(t => (t.uid === v.uid)) === i);
 
 const ProjectDetails = () => {
   const { id } = useParams();
@@ -184,15 +161,10 @@ const ProjectDetails = () => {
   const backPath = (location.state as { from?: string } | null)?.from || "/dashboard/workspace";
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(true);
   const [users, setUsers] = useState<any[]>([]);
   const [readmeContent, setReadmeContent] = useState<string | null>(null);
 
 
-  const [selectedTaskForAssignment, setSelectedTaskForAssignment] = useState<{ stepId: string, task: Task } | null>(null);
-  const [isAssignmentDialogOpen, setIsAssignmentDialogOpen] = useState(false);
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
-  const [isSubmittingAssignment, setIsSubmittingAssignment] = useState(false);
 
   // Repository Settings State
   const [isRepoSettingsOpen, setIsRepoSettingsOpen] = useState(false);
@@ -252,12 +224,7 @@ const ProjectDetails = () => {
 
 
 
-  const [isCreateTaskDialogOpen, setIsCreateTaskDialogOpen] = useState(false);
-  const [newTaskTitle, setNewTaskTitle] = useState("");
-  const [newTaskDescription, setNewTaskDescription] = useState("");
-  const [selectedStepId, setSelectedStepId] = useState<string>("");
-  const [selectedAssigneeId, setSelectedAssigneeId] = useState<string | null>(null);
-  const [isCreatingTask, setIsCreatingTask] = useState(false);
+  const [newTask, setNewTask] = useState<{ stepId?: string } | null>(null);
 
 
   // What: State to track if an architecture analysis is currently running.
@@ -451,7 +418,7 @@ const ProjectDetails = () => {
               return {
                 ...task,
                 status: data.status
-              } as Task;
+              };
             }
             return task;
           });
@@ -488,138 +455,6 @@ const ProjectDetails = () => {
       fetchProjectRef.current();
     }, []),
   });
-
-  const handleTaskUpdate = async (stepId: string, taskId: string, updates: any) => {
-    console.log("handleTaskUpdate called with:", { stepId, taskId, updates });
-    if (!project) {
-      console.error("Project not loaded in handleTaskUpdate");
-      return;
-    }
-
-
-    const stepIndex = project.steps.findIndex(s => s._id === stepId || s.id === stepId);
-    if (stepIndex === -1) { return; }
-
-    const taskIndex = project.steps[stepIndex].tasks.findIndex(t => t._id === taskId || t.id === taskId);
-    if (taskIndex === -1) { return; }
-
-
-    const newSteps = [...project.steps];
-    const newStep = { ...newSteps[stepIndex] };
-    const newTasks = [...newStep.tasks];
-
-
-    const updatedTask = { ...newTasks[taskIndex], ...updates };
-    newTasks[taskIndex] = updatedTask;
-    newStep.tasks = newTasks;
-    newSteps[stepIndex] = newStep;
-
-    setProject({ ...project, steps: newSteps });
-
-    try {
-      const step = project.steps[stepIndex];
-      const realStepId = step._id || step.id;
-      const realTaskId = step.tasks[taskIndex]._id || step.tasks[taskIndex].id;
-
-      if (!realStepId || !realTaskId) { return; }
-
-      const token = await auth.currentUser?.getIdToken();
-      const response = await fetch(`${API_BASE_URL}/api/projects/${project.id}/steps/${realStepId}/tasks/${realTaskId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          ...updates,
-          assignedBy: auth.currentUser?.displayName || 'Admin'
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to update task");
-      }
-    } catch (error) {
-      console.error("Failed to update task", error);
-      fetchProject();
-      toast.error("Failed to update task");
-    }
-  };
-
-
-  const openAssignmentDialog = (stepId: string, task: Task) => {
-    setSelectedTaskForAssignment({ stepId, task });
-    setSelectedUserId(task.assignedTo || null);
-    setIsAssignmentDialogOpen(true);
-  };
-
-  const handleAssignSubmit = async () => {
-    if (!selectedTaskForAssignment || !project) { return; }
-    setIsSubmittingAssignment(true);
-
-    const { stepId, task } = selectedTaskForAssignment;
-    const assignedUser = users.find(u => u.uid === selectedUserId);
-    const assignedToName = assignedUser ? (assignedUser.displayName || assignedUser.email) : undefined;
-
-    await handleTaskUpdate(stepId, task._id || task.id, {
-      assignedTo: selectedUserId,
-      assignedToName: assignedToName
-    });
-
-    setIsSubmittingAssignment(false);
-    setIsAssignmentDialogOpen(false);
-    toast.success(selectedUserId ? `Assigned to ${assignedToName}` : "Task Unassigned");
-  };
-
-  const handleCreateTask = async () => {
-    if (!project || !newTaskTitle || !selectedStepId) {
-      toast.error("Please fill in all required fields");
-      return;
-    }
-
-    setIsCreatingTask(true);
-    try {
-      const assignedUser = users.find(u => u.uid === selectedAssigneeId);
-      const assignedToName = assignedUser ? (assignedUser.displayName || assignedUser.email) : undefined;
-
-      const token = await auth.currentUser?.getIdToken();
-      const response = await fetch(`${API_BASE_URL}/api/projects/${project.id}/steps/${selectedStepId}/tasks`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          title: newTaskTitle,
-          description: newTaskDescription,
-          assignedTo: selectedAssigneeId,
-          assignedToName: assignedToName,
-          assignedBy: auth.currentUser?.displayName || 'Admin'
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to create task");
-      }
-
-      const updatedProject = await response.json();
-      setProject(updatedProject);
-      toast.success("Task created successfully");
-      setIsCreateTaskDialogOpen(false);
-
-
-      setNewTaskTitle("");
-      setNewTaskDescription("");
-      setSelectedStepId("");
-      setSelectedAssigneeId(null);
-    } catch (error) {
-      console.error("Error creating task:", error);
-      toast.error("Failed to create task");
-    } finally {
-      setIsCreatingTask(false);
-    }
-  };
-
 
   if (loading) {
     return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">Loading project details…</div>;
@@ -687,11 +522,9 @@ const ProjectDetails = () => {
             <TabsTrigger value="architecture" className="rounded-none border-b-2 border-transparent data-[state=active]:border-foreground data-[state=active]:bg-transparent px-6 pb-2">
               Architecture
             </TabsTrigger>
-            {!isGitHubProject && (
-              <TabsTrigger value="steps" className="rounded-none border-b-2 border-transparent data-[state=active]:border-foreground data-[state=active]:bg-transparent px-6 pb-2">
-                Development Steps
+            <TabsTrigger value="steps" className="rounded-none border-b-2 border-transparent data-[state=active]:border-foreground data-[state=active]:bg-transparent px-6 pb-2">
+                Tasks
               </TabsTrigger>
-            )}
           </TabsList>
 
           <TabsContent value="architecture" className="flex-1 space-y-6">
@@ -851,284 +684,27 @@ const ProjectDetails = () => {
             )}
           </TabsContent>
 
-          {!isGitHubProject && (
-            <TabsContent value="steps" className="flex-1">
-              <Card className="h-full">
-                <CardHeader>
-                  <CardTitle>Development Plan</CardTitle>
-                  <CardDescription>Step-by-step implementation guide</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-6">
-                    {project.steps.map((step, index) => (
-                      <div key={step.id || index} className="border border-border/10 rounded-lg p-4 bg-card/50 backdrop-blur-xl">
-                        <div className="flex items-center justify-between mb-4">
-                          <div className="flex items-center gap-2">
-                            <Badge variant="outline" className="bg-background">{index + 1}</Badge>
-                            <h3 className="font-semibold">{step.title}</h3>
-                          </div>
-                          <Badge variant="secondary">{step.type}</Badge>
-                        </div>
-                        <p className="text-sm text-muted-foreground mb-4">{step.description}</p>
-
-                        <div className="space-y-3 pl-4 border-l-2 border-muted ml-2">
-                          {step.tasks && step.tasks.map((task) => (
-                            <div key={task.id || task._id} className="flex items-start gap-3 group">
-                              <Checkbox
-                                id={task.id}
-                                checked={task.status === "Completed"}
-                                onCheckedChange={(checked) => handleTaskUpdate(step._id, task._id, { status: checked ? "Completed" : "Pending" })}
-                                disabled={!isAdmin && task.assignedTo !== auth.currentUser?.uid}
-                              />
-                              <div className="flex-1 space-y-1">
-                                <div className="flex items-center justify-between">
-                                  <label
-                                    htmlFor={task.id}
-                                    className={`text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 ${task.status === "Completed" ? "line-through text-muted-foreground" : ""}`}
-                                  >
-                                    {task.title}
-                                  </label>
-                                </div>
-                                <p className="text-xs text-muted-foreground">{task.description}</p>
-
-                                {task.commitInfo && (
-                                  <div className="mt-2 text-xs bg-muted/50 p-2 rounded border border-border/50 flex items-center gap-2">
-                                    <GitCommit className="w-3 h-3 text-foreground" />
-                                    <span className="font-mono text-foreground truncate max-w-[200px]">{task.commitInfo.message}</span>
-                                    <span className="text-muted-foreground">- {task.commitInfo.author}</span>
-                                    {task.commitInfo.url && (
-                                      <a href={task.commitInfo.url} target="_blank" rel="noopener noreferrer" className="ml-auto hover:text-foreground">
-                                        <ExternalLink className="w-3 h-3" />
-                                      </a>
-                                    )}
-                                  </div>
-                                )}
-
-                                <div className="flex items-center gap-4 mt-2">
-                                  { }
-                                  {isOwner ? (
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      className="h-7 text-xs border border-dashed gap-2"
-                                      onClick={() => openAssignmentDialog(step._id, task)}
-                                    >
-                                      {task.assignedTo ? (
-                                        <>
-                                          <div className="w-4 h-4 rounded-full overflow-hidden bg-secondary">
-                                            {(() => {
-                                              const assignedUser = users.find(u => u.uid === task.assignedTo);
-                                              return assignedUser ? (
-                                                <img src={getFullUrl(assignedUser.photoURL)} className="w-full h-full object-cover" />
-                                              ) : (
-                                                <div className="w-full h-full bg-foreground/20" />
-                                              )
-                                            })()}
-                                          </div>
-                                          <span>{task.assignedToName || users.find(u => u.uid === task.assignedTo)?.displayName || 'Unknown'}</span>
-                                        </>
-                                      ) : (
-                                        <><span>Assign</span></>
-                                      )}
-                                    </Button>
-                                  ) : (
-                                    <div className="flex items-center gap-2 px-2 h-7 text-xs border border-transparent">
-                                      {task.assignedTo ? (
-                                        <>
-                                          <div className="w-4 h-4 rounded-full overflow-hidden bg-secondary">
-                                            {(() => {
-                                              const assignedUser = users.find(u => u.uid === task.assignedTo);
-                                              return assignedUser ? (
-                                                <img src={getFullUrl(assignedUser.photoURL)} className="w-full h-full object-cover" />
-                                              ) : (
-                                                <div className="w-full h-full bg-foreground/20" />
-                                              )
-                                            })()}
-                                          </div>
-                                          <span className="text-muted-foreground">{task.assignedToName || users.find(u => u.uid === task.assignedTo)?.displayName || 'Unknown'}</span>
-                                        </>
-                                      ) : (
-                                        <span className="text-muted-foreground italic">Unassigned</span>
-                                      )}
-                                    </div>
-                                  )}
-
-                                  { }
-                                  <Select
-                                    value={task.status}
-                                    onValueChange={(val) => handleTaskUpdate(step._id, task._id, { status: val })}
-                                  >
-                                    <SelectTrigger className={`w-[110px] h-7 text-xs border-0 ${task.status === 'Completed' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
-                                      task.status === 'In Progress' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' : 'bg-muted text-muted-foreground'
-                                      }`}>
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      <SelectItem value="Pending">Pending</SelectItem>
-                                      <SelectItem value="In Progress">In Progress</SelectItem>
-                                      <SelectItem value="Completed">Completed</SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                          {(!step.tasks || step.tasks.length === 0) && (
-                            <div className="text-sm text-muted-foreground italic">No specific tasks generated for this step.</div>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+          <TabsContent value="steps" className="flex-1">
+              <ProjectTasks
+                project={project}
+                users={users}
+                onAddTask={(stepId) => setNewTask({ stepId })}
+                onChanged={fetchProject}
+              />
             </TabsContent>
-          )}
 
         </Tabs>
       </main>
 
-      {/* Assignment Dialog */}
-      <Dialog open={isAssignmentDialogOpen} onOpenChange={setIsAssignmentDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Assign Task</DialogTitle>
-            <DialogDescription>
-              Select a team member to assign "<strong>{selectedTaskForAssignment?.task.title}</strong>" to.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4 max-h-[300px] overflow-y-auto">
-            <div className="space-y-2">
-              <div
-                className={`flex items-center space-x-3 p-3 rounded-lg border cursor-pointer transition-colors ${selectedUserId === null ? "bg-primary/10 border-primary" : "hover:bg-muted"}`}
-                onClick={() => setSelectedUserId(null)}
-              >
-                <Checkbox
-                  checked={selectedUserId === null}
-                  onCheckedChange={() => setSelectedUserId(null)}
-                  id="unassign"
-                />
-                <div className="flex-1">
-                  <label htmlFor="unassign" className="text-sm font-medium leading-none cursor-pointer">
-                    Unassigned
-                  </label>
-                </div>
-              </div>
-
-              {users.map((user) => (
-                <div
-                  key={user.uid}
-                  className={`flex items-center space-x-3 p-3 rounded-lg border cursor-pointer transition-colors ${selectedUserId === user.uid ? "bg-primary/10 border-primary" : "hover:bg-muted"}`}
-                  onClick={() => setSelectedUserId(user.uid)}
-                >
-                  <Checkbox
-                    checked={selectedUserId === user.uid}
-                    onCheckedChange={() => setSelectedUserId(user.uid)}
-                    id={user.uid}
-                  />
-                  <Avatar className="h-8 w-8">
-                    <AvatarImage src={getFullUrl(user.photoURL)} />
-                    <AvatarFallback>{user.displayName?.substring(0, 2)}</AvatarFallback>
-                  </Avatar>
-                  <div className="flex-1 space-y-1">
-                    <label htmlFor={user.uid} className="text-sm font-medium leading-none cursor-pointer">
-                      {user.displayName || user.email}
-                    </label>
-                    <p className="text-xs text-muted-foreground">{user.email}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAssignmentDialogOpen(false)} disabled={isSubmittingAssignment}>
-              Cancel
-            </Button>
-            <Button onClick={handleAssignSubmit} disabled={isSubmittingAssignment}>
-              {isSubmittingAssignment ? "Assigning..." : "Confirm Assignment"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Create Task Dialog */}
-      <Dialog open={isCreateTaskDialogOpen} onOpenChange={setIsCreateTaskDialogOpen}>
-        <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader>
-            <DialogTitle>Create New Task</DialogTitle>
-            <DialogDescription>
-              Add a new task to your project plan and assign it to a team member.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <label htmlFor="title" className="text-sm font-medium">Task Title *</label>
-              <input
-                id="title"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                placeholder="e.g., Implement Authentication"
-                value={newTaskTitle}
-                onChange={(e) => setNewTaskTitle(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-2">
-              <label htmlFor="description" className="text-sm font-medium">Description</label>
-              <textarea
-                id="description"
-                className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                placeholder="Details about the task..."
-                value={newTaskDescription}
-                onChange={(e) => setNewTaskDescription(e.target.value)}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <label className="text-sm font-medium">Project Step *</label>
-                <Select value={selectedStepId} onValueChange={setSelectedStepId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select Step" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {project.steps.map((step) => (
-                      <SelectItem key={step._id || step.id} value={step._id || step.id}>
-                        {step.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <label className="text-sm font-medium">Assign To</label>
-                <Select value={selectedAssigneeId || "unassigned"} onValueChange={(val) => setSelectedAssigneeId(val === "unassigned" ? null : val)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select User" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="unassigned">Unassigned</SelectItem>
-                    {users.map((user) => (
-                      <SelectItem key={user.uid} value={user.uid}>
-                        <div className="flex items-center gap-2">
-                          <Avatar className="h-6 w-6">
-                            <AvatarImage src={getFullUrl(user.photoURL)} />
-                            <AvatarFallback>{user.displayName?.substring(0, 2).toUpperCase()}</AvatarFallback>
-                          </Avatar>
-                          <span>{user.displayName || user.email}</span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsCreateTaskDialogOpen(false)} disabled={isCreatingTask}>Cancel</Button>
-            <Button onClick={handleCreateTask} disabled={isCreatingTask || !newTaskTitle || !selectedStepId}>
-              {isCreatingTask ? "Creating..." : "Create Task"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <NewTaskDialog
+        open={newTask !== null}
+        onOpenChange={(open) => !open && setNewTask(null)}
+        projects={[project]}
+        stepId={newTask?.stepId}
+        onCreated={fetchProject}
+      />
+      {/* Inside the dashboard, the dashboard itself opens task links. */}
+      {location.pathname.startsWith('/projects/') && <TaskLinkDialog currentUser={currentUser} users={users} />}
 
       {/* Share Dialog */}
       <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>

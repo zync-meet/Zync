@@ -101,6 +101,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { useProjects, useProjectMutations } from "@/hooks/useProjects";
 import { usePinnedNotes } from "@/hooks/useNotes";
+import type { TaskChanges } from "@/api/tasks";
 import TaskAssignmentDrawer from "@/components/workspace/TaskAssignmentDrawer";
 import { useConfirm } from '@/hooks/use-confirm';
 
@@ -170,8 +171,7 @@ const Workspace = ({ onSelectProject, onOpenNote, onNavigate, currentUser, users
   const [selectedProjectForTask, setSelectedProjectForTask] = useState<Project | null>(null);
   const [taskName, setTaskName] = useState("");
   const [taskDescription, setTaskDescription] = useState("");
-  const [selectedAssigneeId, setSelectedAssigneeId] = useState<string | null>(null);
-  const [activeCollaborators, setActiveCollaborators] = useState<any[]>([]);
+  const [taskFields, setTaskFields] = useState<TaskChanges>({});
   const [availableTeamMembers, setAvailableTeamMembers] = useState<any[]>([]);
   const [githubAppNotInstalled, setGithubAppNotInstalled] = useState(false);
   const [loadingAssignableUsers, setLoadingAssignableUsers] = useState(false);
@@ -459,7 +459,6 @@ const Workspace = ({ onSelectProject, onOpenNote, onNavigate, currentUser, users
       }
 
       const data = await response.json();
-      setActiveCollaborators(Array.isArray(data?.activeCollaborators) ? data.activeCollaborators : []);
       setAvailableTeamMembers(Array.isArray(data?.availableTeamMembers) ? data.availableTeamMembers : []);
       setGithubAppNotInstalled(!!data?.githubAppNotInstalled);
     } catch (error) {
@@ -475,14 +474,14 @@ const Workspace = ({ onSelectProject, onOpenNote, onNavigate, currentUser, users
     setSelectedProjectForTask(project);
     setTaskName("");
     setTaskDescription("");
-    setSelectedAssigneeId(null);
-    setActiveCollaborators([]);
+    setTaskFields({});
     setAvailableTeamMembers([]);
     setGithubAppNotInstalled(false);
     setTaskDrawerOpen(true);
 
     const projectId = getProjectId(project);
-    if (projectId) {
+    // Only a linked repository has collaborators to invite; assigning works without one.
+    if (projectId && project.githubRepoName) {
       await fetchCollaboratorData(projectId);
     }
   };
@@ -527,10 +526,6 @@ const Workspace = ({ onSelectProject, onOpenNote, onNavigate, currentUser, users
     }
   };
 
-  const handleSelectAssignee = (userId: string) => {
-    setSelectedAssigneeId((prev) => (prev === userId ? null : userId));
-  };
-
   const handleSubmitTaskAssignment = async () => {
     if (!selectedProjectForTask) { return; }
 
@@ -540,8 +535,8 @@ const Workspace = ({ onSelectProject, onOpenNote, onNavigate, currentUser, users
       return;
     }
 
-    if (!selectedAssigneeId) {
-      toast({ title: "Validation Error", description: "Select one assignee.", variant: "destructive" });
+    if (!taskFields.assignedTo) {
+      toast({ title: "Validation Error", description: "Choose who will do this task.", variant: "destructive" });
       return;
     }
 
@@ -561,7 +556,10 @@ const Workspace = ({ onSelectProject, onOpenNote, onNavigate, currentUser, users
           projectId,
           taskName: trimmedName,
           description: taskDescription,
-          assignedUserId: selectedAssigneeId,
+          assignedUserId: taskFields.assignedTo,
+          priority: taskFields.priority,
+          dueDate: taskFields.dueDate,
+          labels: taskFields.labels,
         }),
       });
 
@@ -572,14 +570,14 @@ const Workspace = ({ onSelectProject, onOpenNote, onNavigate, currentUser, users
 
       toast({
         title: "Task assigned",
-        description: `Task has been assigned successfully.`,
+        description: (await response.json())?.warning || "They will be notified.",
       });
 
       setTaskDrawerOpen(false);
       setSelectedProjectForTask(null);
       setTaskName("");
       setTaskDescription("");
-      setSelectedAssigneeId(null);
+      setTaskFields({});
     } catch (error: any) {
       console.error("Task assignment error:", error);
       toast({
@@ -1106,10 +1104,10 @@ const Workspace = ({ onSelectProject, onOpenNote, onNavigate, currentUser, users
         onTaskNameChange={setTaskName}
         taskDescription={taskDescription}
         onTaskDescriptionChange={setTaskDescription}
-        activeCollaborators={activeCollaborators}
+        fields={taskFields}
+        onFieldsChange={(changes) => setTaskFields((current) => ({ ...current, ...changes }))}
+        hasRepository={Boolean(selectedProjectForTask?.githubRepoName)}
         availableTeamMembers={availableTeamMembers}
-        selectedUserId={selectedAssigneeId}
-        onSelectUser={handleSelectAssignee}
         onInviteCollaborator={handleInviteCollaborator}
         onSubmit={handleSubmitTaskAssignment}
         isSubmitting={assigningTask}

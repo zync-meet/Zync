@@ -150,6 +150,21 @@ describe('shared folders', () => {
     await share('editor');
     expect((await as('ben', 'put', `/notes/${note._id}`, { folderId: null })).status).toBe(403);
   });
+  test('pinning is personal, and viewers can pin too', async () => {
+    await share('viewer');
+    expect((await as('ben', 'put', `/notes/${note._id}`, { isPinned: true })).body.isPinned).toBe(true);
+    expect((await as('ben', 'get', '/notes')).body[0].isPinned).toBe(true);
+    const mine = (await as('ana', 'get', '/notes')).body[0];
+    expect([mine.isPinned, mine.pinnedBy]).toEqual([false, undefined]);
+    await as('ben', 'put', `/notes/${note._id}`, { isPinned: false });
+    expect((await as('ben', 'get', '/notes')).body[0].isPinned).toBe(false);
+  });
+  test('a team mate can be picked instead of typing an email', async () => {
+    const single = await Note.create({ title: 'One', ownerId: 'ana', content: {} });
+    expect((await as('ana', 'post', `/notes/${single._id}/share`, { userId: 'ben', role: 'viewer' })).status).toBe(200);
+    expect((await as('ben', 'get', `/notes/${single._id}`)).body.myAccess).toBe('viewer');
+    expect((await as('ana', 'post', `/notes/${single._id}/share`, { userId: { $ne: null } })).status).toBe(400);
+  });
   test('a note can be shared for reading only, and the role changed later', async () => {
     const single = await Note.create({ title: 'One', ownerId: 'ana', content: {} });
     await as('ana', 'post', `/notes/${single._id}/share`, { email: 'BEN@t.com', role: 'viewer' });
