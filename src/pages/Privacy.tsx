@@ -143,9 +143,8 @@ const Privacy = () => {
                     When you connect your Google Account to Zync, we request
                     access to your <strong>Google Calendar</strong> data via
                     OAuth 2.0. The specific information we collect includes:
-                    calendar event summaries, start/end times, descriptions of
-                    team meetings, and names/identifiers of calendars you choose
-                    to synchronize.
+                    the titles, times and links of events in your main calendar,
+                    and the email address of the connected Google account.
                   </p>
                 </div>
                 <div>
@@ -179,16 +178,16 @@ const Privacy = () => {
                 Zync uses Google OAuth to authenticate users and integrate with
                 Google Calendar. We request the{" "}
                 <code className="rounded bg-muted px-1.5 py-0.5 text-sm">
-                  https://www.googleapis.com/auth/calendar
+                  https://www.googleapis.com/auth/calendar.events
                 </code>{" "}
-                scope solely to display your team meetings, synchronize
-                schedules, and provide desktop notifications for upcoming
-                meetings. Zync does not request, and does not have the ability
+                scope solely to show your Google events in the Zync calendar, and
+                to add your Zync meetings and the tasks given to you to your
+                Google Calendar. Zync does not request, and does not have the ability
                 to read, store, delete, or share your personal inbox data or
-                existing emails. All calendar data is processed and cached
-                locally on your device. We do not store your calendar data on
-                centralized external servers, nor do we share or sell this
-                information to third parties.
+                existing emails. Your Google events are read when you open the
+                calendar and are not saved in our database. Your browser may keep
+                a copy until you sign out. We do not share or
+                sell this information to third parties.
               </p>
             </section>
 
@@ -216,11 +215,9 @@ const Privacy = () => {
                 How We Use Your Information
               </h2>
               <p>
-                We use Google Calendar data exclusively to: (1) display team
-                meetings in the Zync dashboard, (2) synchronize schedules so
-                meeting changes in Google Calendar are reflected in Zync in
-                real-time, and (3) provide desktop notifications for upcoming
-                meetings. We do not use your Google Calendar data for marketing,
+                We use Google Calendar data exclusively to: (1) show your
+                Google events in the Zync calendar, and (2) add and update your
+                Zync meetings and tasks in Google Calendar. We do not use your Google Calendar data for marketing,
                 profiling, or selling to third parties.
               </p>
             </section>
@@ -230,9 +227,9 @@ const Privacy = () => {
                 Data Retention and Deletion
               </h2>
               <p>
-                Google Calendar data is cached locally and cleared when you log
-                out or disconnect the integration. OAuth tokens are stored
-                securely in your system&apos;s credentials manager. You can
+                The access key Google gives us is stored encrypted on our server
+                and deleted when you disconnect Google Calendar. Events already
+                added to your Google Calendar stay there. You can
                 revoke Zync&apos;s access at any time via your{" "}
                 <a
                   href="https://myaccount.google.com/permissions"

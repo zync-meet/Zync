@@ -431,16 +431,9 @@ const ChatView = ({ selectedUser, onBack, currentUserData, isQuickChat, onOpenFu
                   @{selectedUser.username || selectedUser.displayName?.toLowerCase().replace(/\s+/g, '') || 'username'}
                 </p>
               </div>
-              <p className="text-xs text-muted-foreground/80 text-center max-w-[240px] leading-relaxed">
-                {selectedUser.bio || 'Visual Design, Product Design, Research. Typography & colors lover.'}
-              </p>
-              <div className="flex items-center gap-1.5 justify-center">
-                {(selectedUser.tags || ['UX/UI designer', 'Dribbbler']).map((tag: string) => (
-                  <span key={tag} className="text-[10px] font-medium px-3 py-1 rounded-full border border-white/[0.06] text-muted-foreground/90 bg-white/[0.02]">
-                    {tag}
-                  </span>
-                ))}
-              </div>
+              {selectedUser.bio && (
+                <p className="text-xs text-muted-foreground/80 text-center max-w-[240px] leading-relaxed">{selectedUser.bio}</p>
+              )}
               
               <div className="w-full flex items-center justify-center pt-3 relative">
                 <div className="absolute inset-x-0 h-px bg-white/[0.06] top-1/2 -translate-y-1/2" />

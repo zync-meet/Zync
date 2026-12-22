@@ -73,6 +73,7 @@
  * @license AGPL-3.0-only
  * ============================================================================
  */
+import { isOverdue as isPastDue } from '@/lib/tasks';
 import { useMemo, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { Activity, Clock3, Trash2 } from "lucide-react";
@@ -112,12 +113,7 @@ const isInProgress = (task: any) => {
   return status.includes("progress") || status === "active" || status === "in review";
 };
 
-const isOverdue = (task: any) => {
-  if (isCompleted(task)) {return false;}
-  const due = task?.dueDate || task?.deadline;
-  if (!due) {return false;}
-  return new Date(due).getTime() < Date.now();
-};
+const isOverdue = (task: any) => !isCompleted(task) && isPastDue(task);
 
 const MobileActivityLogView = ({
   activityLogs,
@@ -251,10 +247,9 @@ const MobileActivityLogView = ({
         current.total += 1;
         if (isCompleted(task)) {
           current.completed += 1;
-        } else if (isInProgress(task)) {
-          current.inProgress += 1;
-        } else if (isOverdue(task)) {
-          current.overdue += 1;
+        } else {
+          if (isInProgress(task)) {current.inProgress += 1;}
+          if (isOverdue(task)) {current.overdue += 1;}
         }
         statsMap.set(uid, current);
       });

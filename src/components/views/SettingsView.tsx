@@ -81,7 +81,6 @@ import { getAuthHeaders } from '@/lib/auth-headers';
 import {
   updateProfile,
   GithubAuthProvider,
-  GoogleAuthProvider,
   linkWithPopup,
   getAdditionalUserInfo,
   onAuthStateChanged,
@@ -130,6 +129,7 @@ import {
 } from '@/components/ui/dialog';
 import { useTheme } from 'next-themes';
 import { useConfirm } from '@/hooks/use-confirm';
+import { GoogleCalendarCard } from '@/components/settings/GoogleCalendarCard';
 
 const countries = [
   { name: 'United States', code: 'US', dial_code: '+1', flag: '🇺🇸' },
@@ -159,7 +159,6 @@ export default function SettingsView({ isPreview, mockMe, mockTeams }: SettingsV
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [isConnectingGithub, setIsConnectingGithub] = useState(false);
-  const [isConnectingGoogle, setIsConnectingGoogle] = useState(false);
 
   const [teamsData, setTeamsData] = useState<any[]>([]);
   const [teamLoading, setTeamLoading] = useState(false);
@@ -187,10 +186,9 @@ export default function SettingsView({ isPreview, mockMe, mockTeams }: SettingsV
     message: '',
   });
 
-  const googleProvider = currentUser?.providerData?.find((p: any) => p.providerId === 'google.com');
-  const isGoogleLinked = !!googleProvider;
-  const isCalendarSynced = userData?.integrations?.google?.connected;
 
+  // Google sends the person back here with ?state=…, to be handled by its card.
+  const [returnedFromGoogle] = useState(() => new URLSearchParams(window.location.search).has('state'));
   const queryClient = useQueryClient();
   const isGitHubLinked = !!userData?.githubIntegration?.connected;
 
@@ -487,98 +485,6 @@ export default function SettingsView({ isPreview, mockMe, mockTeams }: SettingsV
     }
   };
 
-  const handleGoogleConnect = async () => {
-    setIsConnectingGoogle(true);
-    try {
-      const provider = new GoogleAuthProvider();
-      provider.addScope('https://www.googleapis.com/auth/calendar');
-      provider.addScope('https://www.googleapis.com/auth/calendar.events');
-
-      if (!auth.currentUser) {
-        throw new Error('User must be signed in');
-      }
-
-      let accessToken: string | undefined;
-      let googleEmail: string | undefined;
-
-      try {
-        const result = await linkWithPopup(auth.currentUser, provider);
-        const credential = GoogleAuthProvider.credentialFromResult(result);
-        accessToken = credential?.accessToken;
-
-        const details = getAdditionalUserInfo(result);
-        googleEmail = (details?.profile as any)?.email;
-      } catch (linkError: any) {
-        if (linkError.code === 'auth/credential-already-in-use') {
-          const credential = GoogleAuthProvider.credentialFromError(linkError);
-          accessToken = credential?.accessToken;
-        } else if (linkError.code === 'auth/provider-already-linked') {
-          const reauthResult = await reauthenticateWithPopup(auth.currentUser, provider);
-          const credential = GoogleAuthProvider.credentialFromResult(reauthResult);
-          accessToken = credential?.accessToken;
-        } else {
-          throw linkError;
-        }
-      }
-
-      if (!accessToken) {
-        throw new Error('No Access Token retrieved.');
-      }
-
-      const idToken = await auth.currentUser.getIdToken();
-      const response = await fetch(`${API_BASE_URL}/api/google/connect`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
-        body: JSON.stringify({
-          accessToken,
-          email: googleEmail || auth.currentUser.email,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Backend connection failed');
-      }
-
-      const data = await response.json();
-      toast({ title: 'Connected!', description: `Linked Google Calendar: ${data.email}` });
-      queryClient.invalidateQueries({ queryKey: ['me', currentUser?.uid] });
-    } catch (error: any) {
-      console.error(error);
-      toast({ variant: 'destructive', title: 'Connection Failed', description: error.message });
-    } finally {
-      setIsConnectingGoogle(false);
-    }
-  };
-
-  const handleGoogleDisconnect = async () => {
-    const isConfirmed = await confirm({
-      title: 'Disconnect Google Calendar',
-      description: 'Disconnect Google Calendar?',
-      checkboxLabel: 'I confirm I want to disconnect Google Calendar'
-    });
-    if (!isConfirmed) {
-      return;
-    }
-    setIsConnectingGoogle(true);
-    try {
-      const idToken = await auth.currentUser?.getIdToken();
-      await fetch(`${API_BASE_URL}/api/google/disconnect`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${idToken}` },
-      });
-
-      toast({ title: 'Disconnected', description: 'Google account unlinked.' });
-      queryClient.invalidateQueries({ queryKey: ['me', currentUser?.uid] });
-    } catch (err: any) {
-      toast({ title: 'Error', variant: 'destructive', description: err.message });
-    } finally {
-      setIsConnectingGoogle(false);
-    }
-  };
-
   if (isMeLoading) {
     return (
       <div className="min-h-screen bg-background p-6 flex justify-center items-center">
@@ -702,7 +608,7 @@ export default function SettingsView({ isPreview, mockMe, mockTeams }: SettingsV
   return (
     <div className="flex-1 h-full overflow-y-auto bg-transparent p-6 md:p-8">
       <div className="max-w-7xl mx-auto w-full space-y-8">
-        <Tabs defaultValue="profile" className="space-y-6">
+        <Tabs defaultValue={returnedFromGoogle ? 'integrations' : 'profile'} className="space-y-6">
           <div className="w-full overflow-x-auto pb-1 scrollbar-thin">
             <TabsList className="bg-card/50 backdrop-blur-xl border border-border/10 inline-flex w-max min-w-full sm:min-w-0 whitespace-nowrap">
               <TabsTrigger value="profile" className="shrink-0">
@@ -968,37 +874,7 @@ export default function SettingsView({ isPreview, mockMe, mockTeams }: SettingsV
                 </div>
 
                 {}
-                <div className="flex items-center justify-between p-4 border rounded-lg">
-                  <div className="flex items-center gap-4">
-                    <div
-                      className={cn(
-                        'w-8 h-8 flex items-center justify-center font-bold text-xl rounded-full',
-                        isGoogleLinked || isCalendarSynced
-                          ? 'text-blue-600 dark:text-blue-400 bg-blue-500/10'
-                          : 'text-muted-foreground bg-muted'
-                      )}
-                    >
-                      G
-                    </div>
-                    <div>
-                      <p className="font-medium">Google Calendar</p>
-                      <p className="text-sm text-muted-foreground">
-                        {isCalendarSynced
-                          ? `Connected as ${userData.integrations.google.email}`
-                          : isGoogleLinked
-                            ? `Linked as ${googleProvider?.email}. Enable Calendar?`
-                            : 'Sync meetings and events.'}
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    variant={isCalendarSynced ? 'destructive' : 'secondary'}
-                    onClick={isCalendarSynced ? handleGoogleDisconnect : handleGoogleConnect}
-                    disabled={isConnectingGoogle}
-                  >
-                    {isCalendarSynced ? 'Disconnect' : isGoogleLinked ? 'Enable Sync' : 'Connect'}
-                  </Button>
-                </div>
+                <GoogleCalendarCard />
               </CardContent>
             </Card>
           </TabsContent>

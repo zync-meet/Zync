@@ -2,6 +2,7 @@
  *  Owns all derived state (useMemo) and the two persistence side effects, so
  *  the presentational components stay pure. */
 
+import { formatDueDate, parseDay } from '@/lib/tasks';
 import { useEffect, useMemo, useState } from 'react';
 import {
   format,
@@ -766,15 +767,14 @@ export function useActivityLogData(props: ActivityLogViewProps) {
           iconBg: 'hsl(var(--card) / 0.8)',
         });
       }
-      const due = (t as any).dueDate || (t as any).deadline;
-      if (due && !isCompletedTask(t)) {
-        const d = new Date(due);
+      const d = parseDay((t as any).dueDate);
+      if (d && !isCompletedTask(t)) {
         out.push({
           id: `due-${t._id || t.id}`,
           sortTime: d.getTime(),
           actor: 'Deadline',
           entity: t.title || 'Task',
-          timeLabel: formatDistanceToNow(d, { addSuffix: true }),
+          timeLabel: `Due ${formatDueDate((t as any).dueDate)}`,
           source: t.projectName || 'Tasks',
           tag: 'Deadline',
           iconBg: 'hsl(var(--card) / 0.8)',

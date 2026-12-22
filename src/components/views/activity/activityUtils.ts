@@ -1,5 +1,6 @@
 /** Pure helper utilities for the Activity Log page. */
 
+import { isOverdue } from '@/lib/tasks';
 import { ActivityLog } from './activityTypes';
 
 export function normStatus(s: unknown): string {
@@ -44,32 +45,11 @@ export function isInProgressTask(t: any): boolean {
     return false;
   }
   const s = normStatus(t?.status);
-  const hasCommitEvidence = Boolean(
-    t?.commitUrl || t?.commitMessage || t?.commitTimestamp || t?.commitInfo?.message
-  );
-
-  if (!hasCommitEvidence) {
-    return false;
-  }
-
   return s.includes('progress') || s === 'active' || s === 'in review';
 }
 
 export function isOverdueTask(t: any): boolean {
-  if (isCompletedTask(t)) {
-    return false;
-  }
-  const d = t?.dueDate || t?.deadline;
-  const hasCommits = !!(t?.commitUrl || t?.commitMessage);
-
-  if (hasCommits && (!d || new Date(d).getTime() < Date.now())) {
-    return true;
-  }
-
-  if (!d) {
-    return false;
-  }
-  return new Date(d).getTime() < Date.now();
+  return !isCompletedTask(t) && isOverdue(t);
 }
 
 export function secondsForLogsInRange(

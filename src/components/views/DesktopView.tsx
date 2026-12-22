@@ -906,7 +906,7 @@ const sectionToPath: Record<string, string> = {
         return <MyProjectsView currentUser={currentUser} />;
 
       case 'Calendar':
-        return <CalendarView />;
+        return <CalendarView currentUser={currentUser} />;
 
       case 'Chat':
         /*
@@ -990,14 +990,6 @@ const sectionToPath: Record<string, string> = {
         );
 
       case 'Meet':
-        if (userData && !userData.teamId) {
-          return (
-            <TeamGateway
-              title="Video Meetings Restricted"
-              description="You need to be part of a team to start video meetings."
-            />
-          );
-        }
         return (
           <MeetView currentUser={currentUser} usersList={usersList} userStatuses={userStatuses} />
         );

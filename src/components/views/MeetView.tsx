@@ -73,7 +73,7 @@
  * @license AGPL-3.0-only
  * ============================================================================
  */
-import { useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { User } from 'firebase/auth';
 import {
@@ -93,7 +93,6 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
@@ -109,7 +108,10 @@ import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
 import { TeamLogoDisplay } from '@/components/ui/TeamLogoDisplay';
 import { useMe } from '@/hooks/useMe';
-import { useConfirm } from '@/hooks/use-confirm';
+import { Meeting } from '@/api/meetings';
+import { MeetingDialog } from '@/components/meetings/MeetingDialog';
+import { MeetingList } from '@/components/meetings/MeetingList';
+import { useMeetings } from '@/hooks/use-meetings';
 
 interface MeetViewProps {
   currentUser: User | null;
@@ -120,17 +122,6 @@ interface MeetViewProps {
   mockMe?: any;
 }
 
-interface Meeting {
-  id: string;
-  title: string;
-  status: 'scheduled' | 'live' | 'ended' | 'cancelled';
-  startTime: string;
-  endTime?: string;
-  meetLink: string;
-  participants: any[];
-  organizerName: string;
-  organizerId: string;
-}
 
 interface Team {
   id: string;
@@ -150,7 +141,6 @@ export default function MeetView({
 }: MeetViewProps) {
   const currentUser = isPreview && mockMe ? mockMe : realCurrentUser;
   const { data: realUserData } = useMe();
-  const { confirm } = useConfirm();
   const userData = isPreview && mockMe ? mockMe : realUserData;
   const closeFriendsIds = userData?.closeFriends || [];
 
@@ -160,14 +150,15 @@ export default function MeetView({
   const [searchQuery, setSearchQuery] = useState('');
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
 
-  const [meetings, setMeetings] = useState<Meeting[]>([]);
-  const [isScheduling, setIsScheduling] = useState(false);
-  const [scheduleData, setScheduleData] = useState({
-    title: '',
-    date: '',
-    time: '',
-  });
-
+  const {
+    meetings: myMeetings,
+    isLoading: isLoadingMeetings,
+    isError: meetingsFailed,
+    reload: fetchMeetings,
+    remove: removeMeeting,
+  } = useMeetings(currentUser?.uid, !isPreview);
+  const [meetingDialogOpen, setMeetingDialogOpen] = useState(false);
+  const [editingMeeting, setEditingMeeting] = useState<Meeting | null>(null);
   const [isTeamSelectDialogOpen, setIsTeamSelectDialogOpen] = useState(false);
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
 
@@ -192,9 +183,8 @@ export default function MeetView({
 
   const teams = isPreview && mockTeams ? mockTeams : fetchedTeams;
 
-  useEffect(() => {
-    if (isPreview) {
-      setMeetings([
+  const previewMeetings = useMemo<Meeting[]>(
+    () => [
         {
           id: '1',
           title: 'Daily Standup',
@@ -226,61 +216,14 @@ export default function MeetView({
           organizerName: 'John Doe',
           organizerId: '3',
         },
-      ]);
-      return;
-    }
-    if (currentUser?.uid) {
-      fetchMeetings();
-      const interval = setInterval(fetchMeetings, 30000);
-      return () => clearInterval(interval);
-    }
-  }, [currentUser?.uid, isPreview]);
+      ],
+    [mockMe?.displayName]
+  );
+  const meetings = isPreview ? previewMeetings : myMeetings;
 
-  const fetchMeetings = async () => {
-    if (!currentUser?.uid) {
-      return;
-    }
-    try {
-      const token = await currentUser.getIdToken();
-      const res = await fetch(`${API_BASE_URL}/api/meet/user/${currentUser.uid}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setMeetings(data);
-      }
-    } catch (err) {
-      console.error('Failed to fetch meetings', err);
-    }
-  };
-
-  const handleDeleteMeeting = async (meetingId: string) => {
-    if (!currentUser?.uid) {
-      return;
-    }
-
-    try {
-      const token = await currentUser.getIdToken();
-      const res = await fetch(`${API_BASE_URL}/api/meet/${meetingId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (res.ok) {
-        toast({ title: 'Deleted', description: 'Meeting removed successfully.' });
-        setMeetings((prev) => prev.filter((m) => m.id !== meetingId));
-      } else {
-        const data = await res.json();
-        throw new Error(data.message || 'Failed to delete meeting');
-      }
-    } catch (err: any) {
-      console.error('Failed to delete meeting', err);
-      toast({
-        title: 'Error',
-        description: err.message || 'Could not delete meeting.',
-        variant: 'destructive',
-      });
-    }
+  const openMeetingDialog = (meeting: Meeting | null) => {
+    setEditingMeeting(meeting);
+    setMeetingDialogOpen(true);
   };
 
   const filteredUsers = usersList
@@ -384,199 +327,32 @@ export default function MeetView({
     }
   };
 
-  const handleScheduleMeeting = async () => {
-    if (!scheduleData.title || !scheduleData.date || !scheduleData.time) {
-      toast({
-        title: 'Validation Error',
-        description: 'Please fill in all fields.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    setIsGenerating(true);
-    try {
-      const idToken = await currentUser?.getIdToken();
-
-      const startTime = new Date(`${scheduleData.date}T${scheduleData.time}`);
-
-      const res = await fetch(`${API_BASE_URL}/api/meet/schedule`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
-        body: JSON.stringify({
-          title: scheduleData.title,
-          description: 'Scheduled via Dashboard',
-          startTime: startTime.toISOString(),
-          organizerId: currentUser?.uid,
-          participantIds: invitedUserIds,
-        }),
-      });
-
-      if (res.ok) {
-        toast({ title: 'Scheduled', description: 'Meeting scheduled successfully.' });
-        setIsScheduling(false);
-        setScheduleData({ title: '', date: '', time: '' });
-        setInvitedUserIds([]);
-        fetchMeetings();
-      } else {
-        throw new Error('Failed to schedule');
-      }
-    } catch (error) {
-      console.error(error);
-      toast({ title: 'Error', description: 'Could not schedule meeting.', variant: 'destructive' });
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
-  const StatusBadge = ({ status }: { status: string }) => {
-    switch (status) {
-      case 'live':
-        return (
-          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-red-500/10 rounded-full border border-red-500/20">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
-            </span>
-            <span className="text-[10px] uppercase font-bold text-red-500 tracking-wider">
-              Live
-            </span>
-          </div>
-        );
-      case 'scheduled':
-        return (
-          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-blue-500/10 rounded-full border border-blue-500/20">
-            <span className="h-1.5 w-1.5 rounded-full bg-blue-500"></span>
-            <span className="text-[10px] uppercase font-bold text-blue-500 tracking-wider">
-              Scheduled
-            </span>
-          </div>
-        );
-      case 'ended':
-        return (
-          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-card rounded-full border border-border/20">
-            <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
-              Ended
-            </span>
-          </div>
-        );
-      default:
-        return null;
-    }
-  };
-
-  const formatMeetingTime = (dateStr: string) => {
-    const date = new Date(dateStr);
-    const today = new Date();
-    const isToday = date.toDateString() === today.toDateString();
-
-    const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const day = date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-
-    if (date.getTime() - today.getTime() > 7 * 24 * 60 * 60 * 1000) {
-      return `${day}, ${time}`;
-    }
-
-    return isToday ? `Today, ${time}` : `${day}, ${time}`;
-  };
-
   return (
     <div className="max-w-7xl mx-auto w-full p-6 md:p-8 space-y-8 h-full flex flex-col">
       {}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
           <p className="text-muted-foreground max-w-lg">
-            Start or schedule high-quality video meetings with your team. Secure, encrypted, and
-            integrated with your workflow.
+            Start a video call now, or schedule one. People you invite see it here and in their calendar.
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Dialog open={isScheduling} onOpenChange={setIsScheduling}>
-            <DialogContent className="sm:max-w-[425px] bg-card/50 backdrop-blur-xl border-border/10 text-foreground rounded-2xl">
-              <DialogHeader>
-                <DialogTitle>Schedule Meeting</DialogTitle>
-                <DialogDescription>Set a date and time for your team sync.</DialogDescription>
-              </DialogHeader>
-              <div className="grid gap-4 py-4">
-                <div className="grid gap-2">
-                  <Label>Meeting Title</Label>
-                  <Input
-                    placeholder="e.g. Weekly Sync"
-                    className="bg-card/50 backdrop-blur-md border-border/10 text-foreground"
-                    value={scheduleData.title}
-                    onChange={(e) => setScheduleData({ ...scheduleData, title: e.target.value })}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="grid gap-2">
-                    <Label>Date</Label>
-                    <Input
-                      type="date"
-                      className="bg-card/50 backdrop-blur-md border-border/10 text-foreground block"
-                      value={scheduleData.date}
-                      min={new Date().toISOString().split('T')[0]}
-                      onChange={(e) => setScheduleData({ ...scheduleData, date: e.target.value })}
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label>Time</Label>
-                    <Input
-                      type="time"
-                      className="bg-card/50 backdrop-blur-md border-border/10 text-foreground block"
-                      value={scheduleData.time}
-                      onChange={(e) => setScheduleData({ ...scheduleData, time: e.target.value })}
-                    />
-                  </div>
-                </div>
-                <div className="grid gap-2">
-                  <Label>Invite Participants</Label>
-                  <div className="max-h-[150px] overflow-y-auto border border-border/10 rounded-xl p-2 space-y-2">
-                    {usersList
-                      .filter((u) => u.uid !== currentUser?.uid)
-                      .map((user) => (
-                        <div key={user.uid} className="flex items-center gap-2">
-                          <Checkbox
-                            checked={invitedUserIds.includes(user.uid)}
-                            onCheckedChange={() => toggleInviteUser(user.uid)}
-                            className="border-border/50 data-[state=checked]:bg-foreground data-[state=checked]:text-background"
-                          />
-                          <span className="text-sm">{getUserName(user)}</span>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              </div>
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  onClick={() => setIsScheduling(false)}
-                  className="border-border/10 text-foreground hover:bg-foreground/5"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleScheduleMeeting}
-                  disabled={isGenerating}
-                  className="bg-foreground text-background hover:bg-foreground/90"
-                >
-                  {!isGenerating && <Calendar className="w-4 h-4 mr-2" />}
-                  {isGenerating ? 'Scheduling...' : 'Schedule'}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-
-            <Button
-              variant="outline"
-              className="h-12 px-6 border-border/10 hover:bg-foreground/5 text-foreground hover:text-foreground"
-              onClick={() => setIsScheduling(true)}
-            >
-              <Calendar className="w-4 h-4 mr-2" />
-              Schedule
-            </Button>
-          </Dialog>
+          <Button
+            variant="outline"
+            className="h-12 px-6 border-border/10 hover:bg-foreground/5 text-foreground hover:text-foreground"
+            onClick={() => openMeetingDialog(null)}
+          >
+            <Calendar className="w-4 h-4 mr-2" />
+            Schedule
+          </Button>
+          <MeetingDialog
+            open={meetingDialogOpen}
+            onOpenChange={setMeetingDialogOpen}
+            meeting={editingMeeting}
+            currentUid={currentUser?.uid}
+            users={usersList}
+            onSaved={fetchMeetings}
+          />
 
           {}
           <Dialog
@@ -750,137 +526,18 @@ export default function MeetView({
         </div>
       </div>
 
-      {/* Recent Meetings Grid */}
-      <section className="space-y-4 flex-1">
-        <h2 className="text-lg font-semibold text-foreground">Recent Meetings</h2>
-        {meetings.length === 0 ? (
-          <div className="w-full h-48 border border-dashed border-border/10 rounded-2xl flex flex-col items-center justify-center text-muted-foreground">
-            <Video className="w-8 h-8 mb-2 opacity-50" />
-            <p>No recent meetings found.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {meetings.map((meeting) => (
-              <div
-                key={meeting.id}
-                className="group relative flex flex-col justify-between p-5 bg-card/50 backdrop-blur-md hover:bg-card/80 border border-border/10 hover:border-border/30 rounded-2xl transition-all duration-300 min-h-[180px]"
-              >
-                {/* Top Row: Badge & Meta */}
-                <div className="flex items-start justify-between mb-4">
-                  <StatusBadge status={meeting.status} />
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {formatMeetingTime(meeting.startTime)}
-                  </span>
-                </div>
-
-                {/* Content */}
-                <div className="mb-6">
-                  <h3 className="text-lg font-semibold text-foreground mb-1 group-hover:text-foreground/80 transition-colors line-clamp-1">
-                    {meeting.title}
-                  </h3>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Users className="w-3.5 h-3.5" />
-                    <span>Organized by {meeting.organizerName || 'Unknown'}</span>
-                  </div>
-                </div>
-
-                {/* Bottom Row: Avatars & Actions */}
-                <div className="flex items-center justify-between mt-auto">
-                  <div className="flex -space-x-2">
-                    {meeting.participants?.map((p: any, i: number) => (
-                      <Avatar
-                        key={i}
-                        className="w-7 h-7 border-2 border-background ring-1 ring-border/10"
-                      >
-                        <AvatarImage
-                          src={getFullUrl(usersList.find((u) => u.uid === p.uid)?.photoURL)}
-                        />
-                        <AvatarFallback className="text-[9px] bg-muted">
-                          {p.name ? p.name.substring(0, 2).toUpperCase() : 'U'}
-                        </AvatarFallback>
-                      </Avatar>
-                    ))}
-                    {meeting.participants && meeting.participants.length > 3 && (
-                      <div className="w-7 h-7 flex items-center justify-center rounded-full bg-muted border-2 border-background text-[9px] text-muted-foreground">
-                        +{meeting.participants.length - 3}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    {/* Delete button - only show for organizer and ended meetings */}
-                    {meeting.organizerId === currentUser?.uid && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                        onClick={async (e) => {
-                          e.stopPropagation();
-                          const isConfirmed = await confirm({
-                            title: 'Delete Meeting',
-                            description: 'Are you sure you want to delete this meeting?',
-                            checkboxLabel: 'I confirm I want to delete this meeting'
-                          });
-                          if (isConfirmed) {
-                            handleDeleteMeeting(meeting.id);
-                          }
-                        }}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-8 text-xs text-muted-foreground hover:text-foreground"
-                      onClick={() => {
-                        navigator.clipboard.writeText(meeting.meetLink);
-                        toast({
-                          title: 'Link Copied',
-                          description: 'Meeting link copied to clipboard.',
-                        });
-                      }}
-                    >
-                      Copy Link
-                    </Button>
-                    <Button
-                      size="sm"
-                      className="h-8 px-4 bg-primary hover:bg-primary/90 text-primary-foreground border border-border/10"
-                      onClick={() => {
-                        if (meeting.meetLink) {
-                          const newWindow = window.open(meeting.meetLink, '_blank');
-                          if (
-                            !newWindow ||
-                            newWindow.closed ||
-                            typeof newWindow.closed === 'undefined'
-                          ) {
-
-                            navigator.clipboard.writeText(meeting.meetLink);
-                            toast({
-                              title: 'Popup Blocked',
-                              description:
-                                'Meeting link copied to clipboard. Please allow popups or paste the link manually.',
-                              variant: 'destructive',
-                            });
-                          }
-                        } else {
-                          toast({
-                            title: 'Error',
-                            description: 'Meeting link not available.',
-                            variant: 'destructive',
-                          });
-                        }
-                      }}
-                    >
-                      Join
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      <div className="flex-1">
+        <MeetingList
+          meetings={meetings}
+          isLoading={isLoadingMeetings}
+          isError={meetingsFailed}
+          onRetry={fetchMeetings}
+          users={usersList}
+          currentUid={currentUser?.uid}
+          onEdit={openMeetingDialog}
+          onDelete={removeMeeting}
+        />
+      </div>
 
       {/* Quick Invite Section */}
       <section className="space-y-4 mt-auto">

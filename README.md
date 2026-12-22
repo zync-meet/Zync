@@ -32,18 +32,18 @@
 
 ## 📖 What is Zync?
 
-Modern teams are forced to fragment their workflows across five different apps: one for whiteboarding, one for docs, one for tasks, and another for AI generation. 
+Modern teams are forced to fragment their workflows across many different apps: one for docs, one for tasks, one for meetings, one for chat, and another for AI generation. 
 
-**Zync is an open-source, all-in-one workspace.** We merge real-time document editing, visual canvasing, and project management into a single, local-first platform. Unlike other tools, Zync is supercharged by multi-modal AI from the ground up to automate the busywork of project management. 
+**Zync is an open-source, all-in-one workspace.** It brings live notes, tasks, meetings, a calendar and chat into a single platform. Unlike other tools, Zync is supercharged by multi-modal AI from the ground up to automate the busywork of project management. 
 
-Your data, your servers, your workflow. Zync is built to be a better, open-source alternative to tools like Notion, Miro, and Linear.
+Your data, your servers, your workflow. Zync is built to be a better, open-source alternative to tools like Notion and Linear.
 
 ---
 
 ## ✨ Core Features
 
-### 📝 The Hyper-Fused Editor
-Many productivity apps claim to be a canvas, but Zync actually merges the doc and the whiteboard. Our flexible block-based architecture allows you to drop rich text, sticky notes, embedded web pages, multi-view databases, and shapes onto a limitless, edgeless canvas.
+### 📝 Shared Notes
+Write together in a block-based editor and see each other's changes as you type. Share a note or a whole folder, and choose who can edit and who can only read.
 
 <br/>
 <div align="center">
@@ -60,8 +60,8 @@ Zync integrates with **Kilo Code Gateway** (primary architecture agent) and **Gr
 ### ⚡️ Real-Time Sync
 Zync utilizes **Yjs** (a high-performance CRDT implementation) and **WebSockets** to keep documents and boards in sync across collaborators in real time without merge conflicts.
 
-### 🔄 Kanban & GitHub Sync
-Don't duplicate your work. Zync features a built-in Kanban board that bidirectionally syncs with GitHub Issues and Projects. Move a card in Zync, and watch the issue update on GitHub.
+### ✅ Tasks, Meetings & Calendar
+Plan work on a drag-and-drop board with owners, due dates, priorities, labels, subtasks and comments. Schedule meetings, get reminders, and see everything in one calendar that can sync with Google Calendar. GitHub commits can update the tasks they belong to.
 
 <br/>
 <div align="center">
@@ -70,7 +70,7 @@ Don't duplicate your work. Zync features a built-in Kanban board that bidirectio
 <br/>
 
 ### 💬 Embedded Instant Chat
-Stop context-switching to Slack or Discord. Zync features low-latency WebSockets communication embedded directly into your workspace, allowing teams to chat contextually right next to the canvas they are editing.
+Stop context-switching to Slack or Discord. Zync features low-latency WebSockets communication embedded directly into your workspace, allowing teams to chat without leaving their work.
 
 ---
 
@@ -80,10 +80,7 @@ Stop context-switching to Slack or Discord. Zync features low-latency WebSockets
 |:---|:---:|:---:|:---:|
 | **Open Source** | 🟢 Yes | 🔴 No | 🔴 No |
 | **Self-Hostable** | 🟢 Yes | 🔴 No | 🔴 No |
-| **Local-First & Offline** | 🟢 Yes | 🔴 No | 🟡 Limited |
 | **Native AI Workflows** | 🟢 Deeply Integrated | 🟡 Paid Add-on | 🟡 Paid Add-on |
-| **Edgeless Canvas + Docs** | 🟢 Fully Merged | 🔴 Docs Only | 🔴 Canvas Only |
-| **GitHub Bidirectional Sync** | 🟢 Yes | 🟡 Third-party | 🔴 No |
 
 ---
 
@@ -169,10 +166,14 @@ Dive deeper into Zync's internals by exploring our comprehensive documentation i
 
 ## 🗺️ Roadmap
 
-- [x] Hyper-fused Markdown + Canvas Editor
+- [x] Block Notes Editor
 - [x] Real-time CRDT Sync
 - [x] Kilo Gateway Architecture Agent
-- [x] GitHub Kanban Bidirectional Sync
+- [x] Task Board with Comments, Subtasks & Due Dates
+- [x] Meetings, Calendar & Google Calendar Sync
+- [ ] GitHub Issues & Pull Request Sync
+- [ ] Canvas inside Notes
+- [ ] Offline Mode
 - [ ] Desktop App (Electron/Tauri)
 - [ ] End-to-End Encryption (E2EE) for Workspaces
 - [ ] Plugin System for Custom AI Agents
