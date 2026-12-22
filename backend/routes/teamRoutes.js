@@ -76,6 +76,7 @@
 // Imports the Express.js framework, which is used to build web applications and APIs.
 const express = require('express');
 const crypto = require('crypto');
+const { notify } = require('../services/notificationService');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 // Imports the 'verifyToken' middleware, which is responsible for authenticating requests by validating a JWT.
@@ -344,6 +345,13 @@ router.post('/join', verifyToken, async (req, res) => {
     );
 
     // Sends a 200 OK status and a JSON response containing the normalized updated team object.
+    notify({
+      userIds: [team.ownerId],
+      type: 'team-request',
+      title: `${user.displayName || user.email} wants to join ${team.name}`,
+      link: '/dashboard/people',
+      actorId: uid,
+    });
     res.status(200).json(normalizeDoc(updatedTeam));
   } catch (error) {
     // Catches any errors.
@@ -875,6 +883,13 @@ router.post('/:teamId/accept-member', verifyToken, async (req, res) => {
     await runSync('join-team-add-member', () => addMemberToTeam(teamId, userId));
     await runSync('join-team-upsert', () => upsertTeamSnapshot(updatedTeam));
 
+    notify({
+      userIds: [userId],
+      type: 'team-joined',
+      title: `You are now in ${team.name}`,
+      link: '/dashboard/people',
+      actorId: uid,
+    });
     res.status(200).json(normalizeDoc(updatedTeam));
   } catch (error) {
     console.error('Error accepting member:', error);

@@ -80,7 +80,6 @@ const bcrypt = require('bcryptjs');
 const verifyToken = require('../middleware/authMiddleware');
 const User = require('../models/User');
 const Team = require('../models/Team');
-const Project = require('../models/Project');
 const { encrypt } = require('../utils/encryption');
 const { sendZyncEmail } = require('../services/mailer');
 const {
@@ -94,12 +93,12 @@ const { normalizeDoc, normalizeDocs } = require('../utils/normalize');
 const { paginateArray, setPaginationHeaders } = require('../utils/pagination');
 const {
   getNewUserRegistrationTemplate,
-  getPhoneVerificationEmailHtml,
   getChatRequestEmailHtml,
   getAccountDeletionCodeEmailHtml,
 } = require('../utils/emailTemplates');
 const { deleteCloudinaryAsset } = require('../services/cloudinaryService');
 const { resolveIp } = require('../services/geoService');
+const { relatedUids } = require('../services/peopleService');
 const cache = require('../utils/cache');
 const { escapeRegExp } = require('../utils/regexUtils');
 
@@ -155,17 +154,6 @@ const dispatchNewUserNotifications = ({ displayName, email, uid }) => {
     (err) => console.error('Failed to log user to Google Sheets:', err)
   );
 };
-
-const sendVerificationEmail = async (email, code) => {
-  return sendZyncEmail(
-    email,
-    'Phone Verification Code',
-    getPhoneVerificationEmailHtml({ code }),
-    `Your verification code is: ${code}`
-  );
-};
-
-
 
 router.get('/me', verifyToken, async (req, res) => {
   try {
@@ -614,29 +602,10 @@ router.get('/', verifyToken, async (req, res) => {
       return res.status(200).json(items);
     }
 
-    const relatedUids = new Set(currentUser.connections || []);
+    const related = await relatedUids(req.user.uid);
+    related.add(req.user.uid);
 
-    const [allMyTeams, ownedTeams, myProjects, ownedProjects] = await Promise.all([
-      Team.find({ members: req.user.uid }).lean(),
-      Team.find({ ownerId: req.user.uid }).lean(),
-      Project.find({ team: req.user.uid }).lean(),
-      Project.find({ ownerUid: req.user.uid }).lean(),
-    ]);
-
-    const uniqueTeams = [...allMyTeams, ...ownedTeams];
-    uniqueTeams.forEach((t) => {
-      if (t.members) t.members.forEach((m) => relatedUids.add(m));
-    });
-
-    const uniqueProjects = [...myProjects, ...ownedProjects];
-    uniqueProjects.forEach((p) => {
-      if (p.team) p.team.forEach((m) => relatedUids.add(m));
-      if (p.ownerUid) relatedUids.add(p.ownerUid);
-    });
-
-    relatedUids.add(req.user.uid);
-
-    const users = await User.find({ uid: { $in: Array.from(relatedUids) } })
+    const users = await User.find({ uid: { $in: Array.from(related) } })
       .select(
         PUBLIC_USER_FIELDS
       )
@@ -845,81 +814,6 @@ router.post('/delete/confirm', verifyToken, async (req, res) => {
   }
 });
 
-// NOTE: Previously unauthenticated — anyone could set an arbitrary phone
-// number on any user record. Now requires a valid token and operates only on
-// the authenticated user.
-router.post('/verify-phone/request', verifyToken, async (req, res) => {
-  const uid = req.user.uid;
-  const { phoneNumber } = req.body;
-  try {
-    const user = await User.findOne({ uid }).lean();
-    if (!user) return res.status(404).json({ message: 'User not found' });
-
-    // Cryptographically secure 6-digit code (Math.random() is predictable).
-    const code = String(crypto.randomInt(100000, 1000000));
-
-    await User.updateOne(
-      { uid },
-      {
-        $set: {
-          phoneVerificationCode: code,
-          phoneVerificationCodeExpires: new Date(Date.now() + 10 * 60 * 1000),
-          phoneNumber: phoneNumber,
-          isPhoneVerified: false,
-        },
-      }
-    );
-
-    cache.invalidate(`user:me:${uid}`);
-    await sendVerificationEmail(user.email, code);
-
-    res.status(200).json({ message: 'Verification code sent to email' });
-  } catch (error) {
-    console.error('Error requesting verification:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// NOTE: Now requires a valid token and operates only on the authenticated
-// user (previously any uid could be passed in the body unauthenticated).
-router.post('/verify-phone/confirm', verifyToken, async (req, res) => {
-  const uid = req.user.uid;
-  const { code } = req.body;
-  try {
-    const user = await User.findOne({ uid }).lean();
-    if (!user) return res.status(404).json({ message: 'User not found' });
-
-    if (user.phoneVerificationCode !== code) {
-      return res.status(400).json({ message: 'Invalid code' });
-    }
-
-    if (user.phoneVerificationCodeExpires < new Date()) {
-      return res.status(400).json({ message: 'Code expired' });
-    }
-
-    await User.updateOne(
-      { uid },
-      {
-        $set: {
-          isPhoneVerified: true,
-          phoneVerificationCode: null,
-          phoneVerificationCodeExpires: null,
-        },
-      }
-    );
-
-    cache.invalidate(`user:me:${uid}`);
-    res.status(200).json({ message: 'Phone number verified successfully' });
-  } catch (error) {
-    console.error('Error verifying phone:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// --- Security PIN -----------------------------------------------------------
-// PIN must be 4-6 digits. After PIN_MAX_ATTEMPTS wrong guesses the PIN is
-// locked for PIN_LOCK_MS so it cannot be brute-forced (a 4-digit PIN only has
-// 10,000 combinations, far more than the global IP rate limit stops).
 const PIN_REGEX = /^\d{4,6}$/;
 const PIN_MAX_ATTEMPTS = 5;
 const PIN_LOCK_MS = 15 * 60 * 1000;

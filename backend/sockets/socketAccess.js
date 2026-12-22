@@ -10,9 +10,8 @@
  */
 const mongoose = require('mongoose');
 const Note = require('../models/Note');
-const Folder = require('../models/Folder');
 const Project = require('../models/Project');
-const { getNoteAccessLevel } = require('../utils/noteAccess');
+const { resolveNoteLevel } = require('../utils/noteAccess');
 
 const isDbReady = () => mongoose.connection.readyState === 1;
 const isValidId = (id) =>
@@ -20,8 +19,7 @@ const isValidId = (id) =>
 
 /**
  * Access level for a note: 'owner' | 'editor' | 'viewer' | null.
- * Folder collaborators can read (matching GET /api/notes/:id) but not edit
- * (matching PUT /api/notes/:id), so they get 'viewer'.
+ * Sharing the folder counts too. Same rule as the REST routes.
  */
 async function getNoteLevel(uid, noteId) {
   if (!uid || !isValidId(noteId) || !isDbReady()) return null;
@@ -30,21 +28,7 @@ async function getNoteLevel(uid, noteId) {
       .select('ownerId permissions sharedWith folderId')
       .lean();
     if (!note) return null;
-    const level = getNoteAccessLevel(note, uid);
-    if (level) return level;
-    if (note.folderId) {
-      const folder = await Folder.findById(note.folderId)
-        .select('ownerId collaborators')
-        .lean();
-      if (
-        folder &&
-        (folder.ownerId === uid ||
-          (Array.isArray(folder.collaborators) && folder.collaborators.includes(uid)))
-      ) {
-        return 'viewer';
-      }
-    }
-    return null;
+    return await resolveNoteLevel(note, uid);
   } catch (err) {
     console.error('[SocketAccess] note lookup failed:', err.message);
     return null;

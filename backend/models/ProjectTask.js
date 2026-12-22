@@ -82,6 +82,20 @@ const projectTaskSchema = new mongoose.Schema(
     description: { type: String, default: null },
     status: { type: String, default: 'Ready' },
 
+    /** Shown as TASK-<number>. Counts up per project, see services/taskService.js. */
+    number: { type: Number },
+    priority: { type: String, default: null },
+    /** 'YYYY-MM-DD': a calendar day, so it does not shift between time zones. */
+    dueDate: { type: String, default: null },
+    labels: { type: [String], default: [] },
+    /** Position within its board column. Tasks without one sort by creation time. */
+    order: { type: Number },
+    subtasks: {
+      type: [{ title: { type: String, required: true }, done: { type: Boolean, default: false } }],
+      default: [],
+    },
+    commentCount: { type: Number, default: 0 },
+
     assignedTo: { type: String, default: null },
     assignedUserIds: { type: [String], default: [] },
     assignedToName: { type: String, default: null },
@@ -121,6 +135,7 @@ projectTaskSchema.index({ title: 'text' });
 projectTaskSchema.index({ assignedTo: 1 });
 projectTaskSchema.index({ assignedUserIds: 1 });
 projectTaskSchema.index({ status: 1 });
+projectTaskSchema.index({ stepId: 1, dueDate: 1 });
 projectTaskSchema.index({ githubBranchName: 1 }, { sparse: true }); // webhook branch lookups
 projectTaskSchema.index({ displayId: 1 }, { unique: true, sparse: true });
 projectTaskSchema.index({ commitCode: 1 }, { unique: true, sparse: true });

@@ -77,6 +77,7 @@ const Project = require('../models/Project'); // WHAT: Import Project model. WHY
 const Step = require('../models/Step'); // WHAT: Import Step model. WHY: To query project steps.
 const ProjectTask = require('../models/ProjectTask'); // WHAT: Import ProjectTask model. WHY: To fetch tasks within steps.
 const User = require('../models/User'); // WHAT: Import User model. WHY: To retrieve owner details.
+const { ensureTaskNumbers } = require('./taskNumbers');
 const { normalizeDoc, normalizeDocs } = require('./normalize'); // WHAT: Import normalization utilities. WHY: To format documents before sending.
 
 const attachOwnerData = async (projects) => { // WHAT: Function to populate owner info. WHY: Enriches project objects with user data.
@@ -120,6 +121,8 @@ async function getProjectWithSteps(projectId) { // WHAT: Function to get complet
     ? await ProjectTask.find({ stepId: { $in: stepIds } }).lean() // WHAT: Find tasks in fetched steps. WHY: Batch query for efficiency.
     : []; // WHAT: Fallback to empty array. WHY: No steps means no tasks.
 
+  await ensureTaskNumbers(project._id, tasks);
+
   const tasksByStep = {}; // WHAT: Initialize grouping object. WHY: Organize tasks by their parent step.
   tasks.forEach(t => { // WHAT: Iterate over fetched tasks. WHY: Populate grouping object.
     const key = t.stepId.toString(); // WHAT: Get step ID as string. WHY: Object keys must be strings/symbols.
@@ -156,6 +159,9 @@ async function getProjectsWithSteps(filter, sort = { createdAt: -1 }) { // WHAT:
     ? await ProjectTask.find({ stepId: { $in: stepIds } }).lean() // WHAT: Find all tasks in these steps. WHY: Batch query for tasks.
     : []; // WHAT: Empty fallback. WHY: Safe default.
 
+
+  const projectIdByStep = new Map(steps.map((s) => [String(s._id), String(s.projectId)]));
+  await Promise.all(projectIds.map((id) => ensureTaskNumbers(id, tasks.filter((t) => projectIdByStep.get(String(t.stepId)) === String(id)))));
 
   const tasksByStep = {}; // WHAT: Object to group tasks. WHY: Map tasks to parent step.
   tasks.forEach(t => { // WHAT: Loop through tasks. WHY: Populate the grouping.

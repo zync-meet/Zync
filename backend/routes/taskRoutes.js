@@ -74,304 +74,86 @@
  * ============================================================================
  */
 const express = require('express');
-const crypto = require('crypto');
 const router = express.Router();
 const { sendInternalError } = require('../utils/errorResponses');
 const verifyToken = require('../middleware/authMiddleware');
 const User = require('../models/User');
-const Team = require('../models/Team');
-const Project = require('../models/Project');
-const Step = require('../models/Step');
-const ProjectTask = require('../models/ProjectTask');
-const Session = require('../models/Session');
-const { normalizeDocs } = require('../utils/normalize');
-const cache = require('../utils/cache');
-const { sendZyncEmail } = require('../services/mailer');
-const { getTaskAssignmentEmailHtml } = require('../utils/emailTemplates');
-const { sendPushNotification } = require('../services/pushNotificationService');
-
-const buildOctokitForInstallation = async (installationId) => {
-  const appId = process.env.GITHUB_APP_ID;
-  let privateKey = process.env.GITHUB_PRIVATE_KEY;
-
-  if (!appId || !privateKey) {
-    throw new Error('Server configuration error: Missing GitHub credentials');
-  }
-
-  privateKey = privateKey.replace(/\\n/g, '\n');
-
-  const { App } = await import('octokit');
-  const app = new App({ appId, privateKey });
-  return app.getInstallationOctokit(Number.parseInt(installationId, 10));
-};
+const { normalizeDoc } = require('../utils/normalize');
+const { getInstallationOctokit } = require('../utils/githubInstallation');
+const { createTask, defaultStep, loadProject } = require('../services/taskService');
+const { RequestError } = require('../utils/requestError');
+const { cleanTaskFields } = require('../utils/taskFields');
 
 const getRepoCollaboratorLogins = async (octokit, owner, repo) => {
-  const response = await octokit.request('GET /repos/{owner}/{repo}/collaborators', {
-    owner,
-    repo,
-    per_page: 100,
-    affiliation: 'all',
-  });
-
-  const logins = new Set((response.data || []).map((collab) => String(collab.login || '').toLowerCase()));
-
-  try {
-    const invitesResponse = await octokit.request('GET /repos/{owner}/{repo}/invitations', {
-      owner,
-      repo,
-      per_page: 100,
-    });
-    
-    (invitesResponse.data || []).forEach(invite => {
-      if (invite.invitee && invite.invitee.login) {
-        logins.add(String(invite.invitee.login).toLowerCase());
-      }
-    });
-  } catch (err) {
-    console.warn('[GitHub] Could not fetch pending invitations:', err.message);
-  }
-
-  return logins;
+  const [collaborators, invitations] = await Promise.all([
+    octokit.request('GET /repos/{owner}/{repo}/collaborators', { owner, repo, per_page: 100, affiliation: 'all' }),
+    octokit.request('GET /repos/{owner}/{repo}/invitations', { owner, repo, per_page: 100 }).catch(() => ({ data: [] })),
+  ]);
+  return new Set(
+    [
+      ...(collaborators.data || []).map((person) => person.login),
+      ...(invitations.data || []).map((invite) => invite.invitee?.login),
+    ]
+      .filter(Boolean)
+      .map((login) => String(login).toLowerCase())
+  );
 };
 
-const generateUniqueCommitCode = async () => {
-  let code;
-  let exists = true;
-
-  while (exists) {
-    // Cryptographically secure 10-digit code (Math.random() is predictable).
-    code = String(crypto.randomInt(1000000000, 10000000000));
-    const found = await ProjectTask.findOne({ commitCode: code }).select('_id').lean();
-    exists = !!found;
+/**
+ * A note for the owner when the assignee cannot push to the linked repository.
+ * It never blocks the task: plenty of work needs no code.
+ */
+const repoAccessWarning = async (project, assigneeUid) => {
+  const { githubRepoOwner: owner, githubRepoName: repo } = project;
+  if (!owner || !repo || assigneeUid === project.ownerUid) return null;
+  const assignee = await User.findOne({ uid: assigneeUid }).select('displayName githubIntegration').lean();
+  const username = assignee?.githubIntegration?.username;
+  const name = assignee?.displayName || 'This person';
+  if (!username) return `${name} has not connected GitHub, so their commits will not update this task.`;
+  try {
+    const logins = await getRepoCollaboratorLogins(await getInstallationOctokit(project.ownerUid), owner, repo);
+    return logins.has(username.toLowerCase()) ? null : `${name} is not a collaborator on ${owner}/${repo} yet.`;
+  } catch (error) {
+    console.warn('[GitHub] Could not check collaborators:', error.message);
+    return null;
   }
-
-  return code;
 };
 
 router.post('/assign', verifyToken, async (req, res) => {
   try {
-    const { projectId, taskName, description, assignedUserId, assignedUserIds } = req.body || {};
-    const requesterUid = req.user?.uid;
-
-    if (!projectId || !taskName?.trim()) {
+    const { projectId, taskName, assignedUserId, assignedUserIds } = req.body || {};
+    const requesterUid = req.user.uid;
+    if (!projectId || typeof taskName !== 'string' || !taskName.trim()) {
       return res.status(400).json({ message: 'projectId and taskName are required' });
     }
+    const candidates = Array.isArray(assignedUserIds) ? [...new Set(assignedUserIds.filter(Boolean))] : [];
+    if (candidates.length > 1) return res.status(400).json({ message: 'Only one assignee is allowed' });
+    const assigneeUid = assignedUserId || candidates[0];
+    if (!assigneeUid) return res.status(400).json({ message: 'assignedUserId is required' });
 
-    const normalizedArray = Array.isArray(assignedUserIds)
-      ? [...new Set(assignedUserIds.filter(Boolean))]
-      : [];
-
-    const resolvedAssigneeId = assignedUserId || normalizedArray[0] || null;
-
-    if (!resolvedAssigneeId) {
-      return res.status(400).json({ message: 'assignedUserId is required' });
-    }
-
-    if (normalizedArray.length > 1) {
-      return res.status(400).json({ message: 'Only one assignee is allowed' });
-    }
-
-    if (resolvedAssigneeId === requesterUid) {
-      return res.status(400).json({ message: 'You cannot assign a task to yourself' });
-    }
-
-    const project = await Project.findById(projectId).lean();
-    if (!project) {
-      return res.status(404).json({ message: 'Project not found' });
-    }
-
+    const fields = cleanTaskFields({ ...req.body, title: taskName });
+    const project = await loadProject(projectId);
     if (project.ownerUid !== requesterUid) {
-      return res.status(403).json({ message: 'Only the repository owner can assign tasks' });
+      return res.status(403).json({ message: 'Only the project owner can assign tasks here' });
     }
 
-    if (!project.githubRepoOwner || !project.githubRepoName) {
-      return res.status(400).json({ message: 'Project is not linked to a GitHub repository' });
-    }
-
-    const requester = await User.findOne({ uid: requesterUid }).lean();
-    if (!requester?.githubIntegration?.installationId) {
-      return res.status(400).json({ message: 'GitHub App installation is missing for this account' });
-    }
-
-    const normalizedAssigneeIds = [resolvedAssigneeId];
-
-    const teams = await Team.find({ members: requesterUid }).select('members').lean();
-    const sameTeamUids = new Set(teams.flatMap((team) => team.members || []));
-
-    const assignees = await User.find({ uid: { $in: normalizedAssigneeIds } })
-      .select('uid displayName email githubIntegration')
-      .lean();
-
-    const assigneeMap = new Map(assignees.map((assignee) => [assignee.uid, assignee]));
-
-    const hasInvalidAssignee = normalizedAssigneeIds.some((uid) => {
-      const assignee = assigneeMap.get(uid);
-      return !assignee || !sameTeamUids.has(uid) || !assignee?.githubIntegration?.username;
+    const task = await createTask({
+      app: req.app,
+      project,
+      step: await defaultStep(project),
+      requesterUid,
+      fields,
+      assigneeUid,
+      withCommitCode: true,
     });
-
-    if (hasInvalidAssignee) {
-      return res.status(400).json({
-        message: 'This user is not connected to ZYNC GitHub or is not in your team.'
-      });
-    }
-
-    let step = await Step.findOne({ projectId: project._id })
-      .sort({ order: 1 })
-      .lean();
-
-    if (!step) {
-      const createdStep = await Step.create({
-        title: 'Backlog',
-        description: 'Auto-generated backlog step',
-        type: 'Other',
-        order: 0,
-        projectId: project._id,
-      });
-      step = createdStep.toObject();
-    }
-
-    const octokit = await buildOctokitForInstallation(requester.githubIntegration.installationId);
-    const collaboratorLogins = await getRepoCollaboratorLogins(octokit, project.githubRepoOwner, project.githubRepoName);
-
-    const assigneesNotCollaborators = normalizedAssigneeIds.filter((uid) => {
-      const assignee = assigneeMap.get(uid);
-      const githubUsername = String(assignee?.githubIntegration?.username || '').toLowerCase();
-      return !collaboratorLogins.has(githubUsername);
-    });
-
-    if (assigneesNotCollaborators.length > 0) {
-      return res.status(400).json({ message: 'Selected assignee is not a collaborator on this repository.' });
-    }
-
-    if (!project.team?.includes(resolvedAssigneeId) && resolvedAssigneeId !== project.ownerUid) {
-      await Project.updateOne(
-        { _id: project._id },
-        { $addToSet: { team: resolvedAssigneeId } }
-      );
-    }
-
-    const createdTasksPayload = [];
-    for (const uid of normalizedAssigneeIds) {
-      const assignee = assigneeMap.get(uid);
-      const commitCode = await generateUniqueCommitCode();
-
-      createdTasksPayload.push({
-        title: taskName.trim(),
-        description: description?.trim() || null,
-        status: 'Pending',
-        assignedTo: uid,
-        assignedUserIds: normalizedAssigneeIds,
-        assignedToName: assignee?.displayName || assignee?.email || uid,
-        assignedBy: requesterUid,
-        createdBy: requesterUid,
-        commitCode,
-        stepId: step._id,
-      });
-    }
-
-    const createdTasks = await ProjectTask.insertMany(createdTasksPayload);
-
-
-    await Promise.all(
-      normalizedAssigneeIds.map(async (uid) => {
-        const assignee = assigneeMap.get(uid);
-        if (!assignee?.email) {
-          return;
-        }
-
-        const subject = `New Task Assigned: ${taskName.trim()}`;
-        const text = `You have been assigned a new task in project "${project.name}".\n\nStep: ${step.title}\nTask: ${taskName.trim()}\nDescription: ${description?.trim() || 'No description'}\nAssigned By: ${requester?.displayName || requester?.email || requesterUid}`;
-        const html = getTaskAssignmentEmailHtml({
-          projectName: project.name || 'Project',
-          lines: [
-            { label: 'Step', value: step.title || 'Backlog' },
-            { label: 'Task', value: taskName.trim() },
-            { label: 'Description', value: description?.trim() || 'No description' },
-            { label: 'Assigned By', value: requester?.displayName || requester?.email || requesterUid },
-          ],
-        });
-
-        try {
-          Promise.resolve(sendZyncEmail(assignee.email, subject, html, text)).catch((e) => console.error('[mail] background send failed:', e && e.message));
-        } catch (emailError) {
-          console.error(`Failed to send task assignment email to ${assignee.email}:`, emailError);
-        }
-      })
-    );
-
-    const now = new Date();
-    const today = now.toISOString().split('T')[0];
-    await Session.insertMany(
-      normalizedAssigneeIds.map((uid) => {
-        const assignee = assigneeMap.get(uid);
-        return {
-          userId: uid,
-          startTime: now,
-          endTime: now,
-          duration: 0,
-          activeDuration: 0,
-          date: today,
-          eventType: 'task-assigned',
-          title: `New task assigned: ${taskName.trim()}`,
-          source: project.name || 'Workspace',
-          actorName: requester?.displayName || requester?.email || requesterUid,
-          metadata: {
-            projectId: String(project._id),
-            projectName: project.name || null,
-            taskIds: createdTasks.map((task) => String(task._id)),
-            assignedToName: assignee?.displayName || assignee?.email || uid,
-          },
-        };
-      })
-    );
-
-    await cache.invalidate(`projects:${requesterUid}`, `projects:${resolvedAssigneeId}`);
-
-
-    const taskIO = req.app.get('taskIO');
-    if (taskIO) {
-      const normalizedTasks = normalizeDocs(createdTasks.map(t => t.toObject()));
-      taskIO.emitToProject(projectId, 'task-created', {
-        projectId,
-        stepId: String(step._id),
-        tasks: normalizedTasks,
-        actor: requesterUid,
-      });
-      for (const uid of normalizedAssigneeIds) {
-        taskIO.emitToUser(uid, 'task-assigned', {
-          projectId,
-          tasks: normalizedTasks,
-          projectName: project.name || null,
-        });
-      }
-    }
-
-    (async () => {
-      try {
-        const taskTitle = createdTasks.map((t) => t.title).join(', ');
-        for (const uid of normalizedAssigneeIds) {
-          await sendPushNotification(uid, {
-            title: 'New Task Assigned',
-            body: taskTitle,
-            data: {
-              type: 'task-assigned',
-              projectId: String(projectId),
-              projectName: project.name || '',
-            },
-          });
-        }
-      } catch (e) {
-        console.warn('[TaskRoutes] Push notification error:', e.message);
-      }
-    })();
-
     return res.status(200).json({
       message: 'Task created successfully.',
-      commitCodes: createdTasks.map((task) => task.commitCode),
-      tasks: normalizeDocs(createdTasks.map((task) => task.toObject())),
+      warning: await repoAccessWarning(project, assigneeUid),
+      commitCodes: [task.commitCode],
+      tasks: [normalizeDoc(task)],
     });
   } catch (error) {
-    console.error('Error assigning task:', error);
+    if (error instanceof RequestError) return res.status(error.status).json({ message: error.message });
     return sendInternalError(res, error, 'Failed to assign task');
   }
 });

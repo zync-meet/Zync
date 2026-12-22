@@ -74,7 +74,7 @@ async function verifySocketHandshake(socket) {
   }
 }
 
-const NAMESPACES = ['/', '/notes', '/chat', '/presence', '/tasks'];
+const NAMESPACES = ['/', '/notes', '/chat', '/presence', '/tasks', '/notifications'];
 
 /**
  * Verify the token before the connection is accepted. The connection handlers

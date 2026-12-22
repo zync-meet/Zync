@@ -90,6 +90,25 @@ const isDbReady = () => mongoose.connection.readyState === 1; // WHAT: Function 
  *   Events IN  → send-message, mark-seen, clear-chat, typing
  *   Events OUT → new-message, message-delivered, message-seen, messages-cleared, user-typing
  */
+const { notify, markGroupRead } = require('../services/notificationService');
+const User = require('../models/User');
+
+const chatGroup = (senderId) => `chat:${senderId}`;
+
+const notifyReceiver = async (msg, isOnline) => {
+  const sender = await User.findOne({ uid: msg.senderId }).select('displayName email').lean();
+  await notify({
+    userIds: [msg.receiverId],
+    type: 'chat',
+    title: sender?.displayName || sender?.email || 'New message',
+    body: msg.text || msg.fileName || 'Sent a file',
+    link: `/dashboard/chat?with=${encodeURIComponent(msg.senderId)}`,
+    actorId: msg.senderId,
+    groupKey: chatGroup(msg.senderId),
+    push: !isOnline,
+  });
+};
+
 module.exports = (io) => { // WHAT: Export a function accepting the Socket.IO instance. WHY: Allows the main server file to initialize chat sockets.
   const chatNamespace = io.of('/chat'); // WHAT: Create a namespace for chat. WHY: Isolates chat events from other socket namespaces.
   const DELIVERY_CATCHUP_BATCH_SIZE = Number.parseInt( // WHAT: Parse batch size from env. WHY: Controls how many undelivered messages are processed at once to avoid memory bloat.
@@ -245,6 +264,9 @@ module.exports = (io) => { // WHAT: Export a function accepting the Socket.IO in
         emitToUser(userId, 'new-message', msgObj); // WHAT: Echo message back to sender. WHY: Updates sender's other devices.
 
 
+        notifyReceiver(msgObj, userSockets.has(receiverId)).catch((err) =>
+          logger.error('[ChatSocket] Could not notify:', err.message)
+        );
         emitToUser(receiverId, 'new-message', msgObj); // WHAT: Send message to receiver. WHY: Real-time delivery.
 
         if (userSockets.has(receiverId)) { // WHAT: Check if receiver got it. WHY: To notify sender immediately.
@@ -276,7 +298,9 @@ module.exports = (io) => { // WHAT: Export a function accepting the Socket.IO in
 
         for (const sid of senders) {
           emitToUser(sid, 'message-seen', { messageIds: ids });
-        } // WHAT: Notify original sender. WHY: Updates their UI with double-blue-ticks.
+          const stillUnread = await Message.exists({ senderId: sid, receiverId: userId, seen: false });
+          if (!stillUnread) await markGroupRead(userId, chatGroup(sid));
+        }
       } catch (err) { // WHAT: Catch DB errors. WHY: Prevent crash.
         logger.error('[ChatSocket] mark-seen error:', err); // WHAT: Log error. WHY: Debugging.
       }

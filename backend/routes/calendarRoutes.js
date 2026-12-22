@@ -82,6 +82,14 @@ const router = express.Router();
 // Declares a constant variable 'verifyToken' and assigns it the module exported from '../middleware/authMiddleware.js'.
 // This imports a custom middleware function responsible for authenticating requests, ensuring that only authorized users can access the protected API endpoints.
 const verifyToken = require('../middleware/authMiddleware');
+const Meeting = require('../models/Meeting');
+const Project = require('../models/Project');
+const ProjectTask = require('../models/ProjectTask');
+const Step = require('../models/Step');
+const googleCalendar = require('../services/googleCalendar');
+const { mine } = require('../services/meetingService');
+const { sendInternalError } = require('../utils/errorResponses');
+const { isCalendarDay } = require('../utils/taskFields');
 
 // Declares a constant variable 'holidayCache' and initializes it as a new Map object. A Map is a collection of key-value pairs.
 // This Map will be used to store fetched holiday data in memory, acting as a cache to reduce redundant API calls to the external holiday service and improve response times.
@@ -237,4 +245,78 @@ router.get('/countries', verifyToken, async (_req, res) => {
 
 // Assigns the 'router' object to 'module.exports'. 'module.exports' is a special object in Node.js that defines what is exported from a file.
 // This makes the configured Express router available for other files in the application (e.g., the main 'app.js' file) to import and use, allowing these API routes to be integrated into the main Express application.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_RANGE_DAYS = 100;
+
+/**
+ * Everything dated for this person between two days: due tasks of their projects,
+ * their meetings, and their Google events when connected.
+ */
+router.get('/events', verifyToken, async (req, res) => {
+    const { from, to } = req.query;
+    if (!isCalendarDay(from) || !isCalendarDay(to) || from > to) {
+        return res.status(400).json({ message: 'from and to must be days like 2026-01-31' });
+    }
+    const start = new Date(`${from}T00:00:00Z`);
+    const end = new Date(`${to}T00:00:00Z`);
+    if (end - start > MAX_RANGE_DAYS * DAY_MS) {
+        return res.status(400).json({ message: `At most ${MAX_RANGE_DAYS} days at a time` });
+    }
+    // The person's own day can start or end up to a day away from the UTC one.
+    const windowStart = new Date(+start - DAY_MS);
+    const windowEnd = new Date(+end + 2 * DAY_MS);
+    const { uid } = req.user;
+
+    try {
+        const [tasks, meetings, google] = await Promise.all([
+            dueTasks(uid, from, to),
+            Meeting.find({
+                $and: [mine(uid), { startTime: { $gte: windowStart, $lt: windowEnd }, status: { $ne: 'cancelled' } }],
+            }).sort({ startTime: 1 }).limit(500).lean(),
+            googleCalendar.listEvents(uid, windowStart, windowEnd),
+        ]);
+        res.json({
+            tasks,
+            meetings: meetings.map((meeting) => ({
+                id: String(meeting._id),
+                title: meeting.title,
+                start: meeting.startTime,
+                end: meeting.endTime || new Date(+new Date(meeting.startTime) + 60 * 60 * 1000),
+                meetLink: meeting.meetLink,
+                organizerId: meeting.organizerId,
+            })),
+            google: google.events,
+            googleFailed: google.failed,
+        });
+    } catch (error) {
+        sendInternalError(res, error, 'Could not load the calendar');
+    }
+});
+
+async function dueTasks(uid, from, to) {
+    const projects = await Project.find({ $or: [{ ownerUid: uid }, { team: uid }] }).select('name').lean();
+    const steps = await Step.find({ projectId: { $in: projects.map((project) => project._id) } }).select('projectId').lean();
+    const nameById = new Map(projects.map((project) => [String(project._id), project.name]));
+    const projectByStep = new Map(steps.map((step) => [String(step._id), String(step.projectId)]));
+    const tasks = await ProjectTask.find({
+        stepId: { $in: steps.map((step) => step._id) },
+        dueDate: { $gte: from, $lte: to },
+    }).sort({ dueDate: 1 }).limit(1000).lean();
+    return tasks.map((task) => {
+        const projectId = projectByStep.get(String(task.stepId));
+        return {
+            id: String(task._id),
+            number: task.number,
+            title: task.title,
+            dueDate: task.dueDate,
+            status: task.status,
+            priority: task.priority || null,
+            assignedTo: task.assignedTo || null,
+            assignedToName: task.assignedToName || null,
+            projectId,
+            projectName: nameById.get(projectId),
+        };
+    });
+}
+
 module.exports = router;

@@ -85,4 +85,6 @@ module.exports = {
   Session:     require('./Session'),
   Team:        require('./Team'),
   Message:     require('./Message'),
+  TaskComment: require('./TaskComment'),
+  Notification: require('./Notification'),
 };

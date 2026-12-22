@@ -240,6 +240,7 @@ async function processPushCommits({ commits, repository, sender, io }) {
     if (nextStatus) updateData.status = nextStatus;
 
     await ProjectTask.updateOne({ _id: task._id }, { $set: updateData });
+    require('../services/googleCalendar').syncTask(task._id);
     anyUpdated = true;
 
     if (updateData.status && updateData.status !== fromStatus) {

@@ -87,7 +87,7 @@ const KEY =
     ? (() => {
         throw new Error('MASTER_ENCRYPTION_KEY is required in production');
       })()
-    : 'dev-only-master-encryption-key-1234');
+    : 'dev-only-master-encryption-key-1'); // AES-256 needs exactly 32 characters
 
 const encrypt = (text) => { // WHAT: Defines an encryption function. WHY: To provide a reusable utility for encrypting sensitive strings.
   if (!text) return null; // WHAT: Checks if the input text is falsy. WHY: Avoids errors when attempting to encrypt empty or null values.
