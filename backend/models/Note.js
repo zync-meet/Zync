@@ -89,7 +89,9 @@ const noteSchema = new mongoose.Schema(
     permissions: { type: mongoose.Schema.Types.Mixed, default: {} },
 
 
-    yjsState: { type: Buffer, default: null },
+    yjsState: { type: Buffer, default: null, select: false },
+    // Set once the note has a live document; `content` is then only a copy of it.
+    yjsVersion: { type: Number },
   },
   {
     timestamps: true,

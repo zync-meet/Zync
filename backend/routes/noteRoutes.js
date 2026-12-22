@@ -182,9 +182,15 @@ router.put('/folders/:id', verifyToken, async (req, res) => { // Defines a PUT r
       return res.status(403).json({ error: 'Unauthorized' }); // Returns from the function, sets the HTTP response status code to 403 (Forbidden), and sends a JSON error message, indicating the user is not authorized to update this folder.
     }
 
+    // Allowlist: ownerId and collaborators must not be settable from the body.
+    const updates = {};
+    for (const field of ['name', 'color', 'parentId', 'type']) {
+      if (req.body?.[field] !== undefined) updates[field] = req.body[field];
+    }
+
     const updated = await Folder.findByIdAndUpdate( // Declares a constant variable 'updated' and asynchronously finds a folder by its ID and updates it using Mongoose's 'findByIdAndUpdate' method.
       id, // Specifies the ID of the folder to update.
-      { $set: req.body }, // Uses the '$set' operator to update the folder document with the data provided in the request body, allowing for partial updates.
+      { $set: updates },
       { returnDocument: 'after', lean: true } // Specifies options: 'returnDocument: 'after'' ensures the updated document is returned, and 'lean: true' converts it to a plain JavaScript object for efficiency.
     );
     res.json(normalizeDoc(updated)); // Sends a JSON response containing the normalized, updated folder document to the client.
@@ -367,7 +373,15 @@ router.put('/:id', verifyToken, async (req, res) => { // Defines a PUT route han
     // Content edits (title/content/folder) require owner or editor access.
     if (canEditWithLevel(accessLevel)) {
       if (title !== undefined) updateData.title = title;
-      if (content !== undefined) updateData.content = content;
+      if (content !== undefined) {
+        // A note with a live document is edited through the socket; `content` is
+        // only a copy written by the live editor. A page loaded before live
+        // documents existed must not overwrite it with an old version.
+        if (note.yjsVersion && req.body.fromLiveDoc !== true) {
+          return res.status(409).json({ error: 'This page is out of date. Please refresh to edit this note.' });
+        }
+        updateData.content = content;
+      }
       if (folderId !== undefined) updateData.folderId = folderId;
     }
 

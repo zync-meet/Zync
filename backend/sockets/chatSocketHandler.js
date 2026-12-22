@@ -141,6 +141,8 @@ module.exports = (io) => { // WHAT: Export a function accepting the Socket.IO in
     logger.log(`[ChatSocket] ✅ ${userId} connected (${socket.id})`); // WHAT: Log connection. WHY: For debugging and monitoring.
 
 
+    // Not awaited: the listeners below must exist before the client's first message.
+    const catchUpDeliveries = async () => {
     if (isDbReady()) { // WHAT: Check DB readiness. WHY: Can't fetch undelivered messages if DB is down.
       try { // WHAT: Try-catch block. WHY: Prevents crash if DB query fails.
         for ( // WHAT: Loop for catch-up batches. WHY: Processes undelivered messages incrementally.
@@ -180,6 +182,8 @@ module.exports = (io) => { // WHAT: Export a function accepting the Socket.IO in
         logger.error('[ChatSocket] delivery-catchup error:', err.message); // WHAT: Log error. WHY: For debugging issues with catch-up logic.
       }
     }
+    };
+    catchUpDeliveries();
 
 
     socket.on('send-message', async (payload) => {

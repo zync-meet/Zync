@@ -100,6 +100,9 @@ const {
 } = require('../services/teamFirebaseSync');
 
 const { sendEmail } = require('../utils/emailService');
+const { sendZyncEmail } = require('../services/mailer');
+const { escapeHtml } = require('../utils/emailTemplates');
+const { isTeamMember } = require('../utils/teamAccess');
 // Defines an asynchronous utility function 'runSync' to execute a given function and handle potential errors during synchronization operations.
 const runSync = async (label, fn) => {
   // Starts a try block to attempt the execution of the provided function.
@@ -110,6 +113,33 @@ const runSync = async (label, fn) => {
     // Catches any errors that occur during the execution of 'fn'.
     // Logs an error message to the console, indicating which sync operation failed and providing the error message.
     console.error(`[TeamSync] ${label} failed:`, error?.message || error);
+  }
+};
+
+/**
+ * Email a team invite. Resolves to false (never throws) when it was not sent;
+ * the mailer signals bad credentials by returning null.
+ */
+const sendTeamInvite = async ({ email, teamName, inviteCode, inviterName }) => {
+  // Also keeps line breaks (extra mail headers) out of the "To" field.
+  if (typeof email !== 'string' || !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email.trim())) return false;
+  const inviter = inviterName || 'A colleague';
+  try {
+    const result = await sendZyncEmail(
+      email.trim(),
+      `You're invited to join ${teamName} on ZYNC!`,
+      `
+        <h2>Team Invitation</h2>
+        <p>${escapeHtml(inviter)} has invited you to join the <strong>${escapeHtml(teamName)}</strong> team.</p>
+        <p><strong>Invite Code: ${inviteCode}</strong></p>
+        <p>Login to ZYNC and enter this code to join the team.</p>
+      `,
+      `${inviter} has invited you to join ${teamName}. Invite Code: ${inviteCode}`
+    );
+    return !!result;
+  } catch (err) {
+    console.error('Failed to send team invite:', err.message);
+    return false;
   }
 };
 
@@ -241,46 +271,19 @@ router.post('/create', verifyToken, async (req, res) => {
     // Runs an asynchronous synchronization task to upsert (update or insert) the new team's snapshot in Firebase.
     await runSync('create-team', () => upsertTeamSnapshot(teamObj));
 
-    // Checks if 'initialInvites' exists, is an array, and contains at least one email.
-    if (
-      initialInvites &&
-      Array.isArray(initialInvites) &&
-      initialInvites.length > 0
-    ) {
-      // Dynamically imports the 'sendZYNCEmail' function from the mailer service. This is done here to avoid circular dependencies or unnecessary loading if not needed.
-      const { sendZYNCEmail } = require('../services/mailer');
-      // Iterates over each email in the 'initialInvites' array.
-      initialInvites.forEach(async (email) => {
-        // Skips the current iteration if the email is empty or null.
-        if (!email) return;
-        // Starts a try block for sending each email, to handle individual email sending errors without stopping the whole process.
-        try {
-          // Calls the 'sendZYNCEmail' function to send an invitation email.
-          await sendZYNCEmail(
-            // The recipient's email address.
-            email,
-            // The subject line of the email.
-            `Join ${name} on ZYNC!`,
-            // The HTML content of the email body, including team name, inviter's name, and invite code.
-            `
-                          <h2>You've been invited to join a team!</h2>
-                          <p>${user.displayName || 'A colleague'} has invited you to join the <strong>${name}</strong> team on ZYNC.</p>
-                          <p><strong>Invite Code: ${inviteCode}</strong></p>
-                          <p>Login to ZYNC and enter this code to join.</p>
-                        `,
-            // The plain text content for the email, used as a fallback or for clients that don't render HTML.
-            `You've been invited to join ${name}. Invite Code: ${inviteCode}`
-          );
-        } catch (err) {
-          // Catches any errors that occur during the sending of a specific email.
-          // Logs an error message to the console, indicating which email failed to send.
-          console.error(`Failed to send invite to ${email}:`, err);
-        }
-      });
-    }
+    // The team exists either way, so report addresses that failed instead of hiding them.
+    const invitees = Array.isArray(initialInvites)
+      ? [...new Set(initialInvites.filter((email) => typeof email === 'string' && email.trim()))]
+      : [];
+    const sent = await Promise.all(
+      invitees.map((email) =>
+        sendTeamInvite({ email, teamName: name, inviteCode, inviterName: user.displayName })
+      )
+    );
+    const failedInvites = invitees.filter((_, i) => !sent[i]);
 
     // Sends a 201 Created status and a JSON response containing the normalized team object.
-    res.status(201).json(teamObj);
+    res.status(201).json({ ...teamObj, failedInvites });
   } catch (error) {
     // Catches any errors that occur during the try block.
     // Logs the error to the console.
@@ -546,24 +549,17 @@ router.post('/invite', verifyToken, async (req, res) => {
       // If not found, sends a 404 Not Found status and a JSON error message.
       return res.status(404).json({ message: 'Team not found' });
 
-    // Dynamically imports the 'sendZYNCEmail' function from the mailer service.
-    const { sendZYNCEmail } = require('../services/mailer');
-    // Calls the 'sendZYNCEmail' function to send the invitation.
-    await sendZYNCEmail(
-      // The recipient's email address.
+    const sent = await sendTeamInvite({
       email,
-      // The subject line of the email.
-      `You're invited to join ${team.name} on ZYNC!`,
-      // The HTML content of the email body, including team name, inviter's name, and invite code.
-      `
-              <h2>Team Invitation</h2>
-              <p>${user.displayName || 'A colleague'} has invited you to join the <strong>${team.name}</strong> team.</p>
-              <p><strong>Invite Code: ${team.inviteCode}</strong></p>
-              <p>Login to ZYNC and enter this code to join the team.</p>
-            `,
-      // The plain text content for the email.
-      `You've been invited to join ${team.name}. Invite Code: ${team.inviteCode}`
-    );
+      teamName: team.name,
+      inviteCode: team.inviteCode,
+      inviterName: user.displayName,
+    });
+    if (!sent) {
+      return res.status(502).json({
+        message: 'Could not send the email. Share the invite code with them instead.',
+      });
+    }
 
     // Sends a 200 OK status and a JSON success message.
     res.status(200).json({ message: 'Invitation sent successfully' });
@@ -667,6 +663,9 @@ router.get('/:teamId/details', verifyToken, async (req, res) => {
     if (!team)
       // If not found, sends a 404 Not Found status and a JSON error message.
       return res.status(404).json({ message: 'Team not found' });
+    if (!isTeamMember(team, req.user.uid)) {
+      return res.status(403).json({ message: 'You are not a member of this team' });
+    }
 
     // Finds all user documents whose 'uid' is present in the team's 'members' or 'pendingMembers' arrays. '.lean()' optimizes the query.
     const users = await User.find({ uid: { $in: [...team.members, ...(team.pendingMembers || [])] } }).lean();
