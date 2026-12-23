@@ -194,6 +194,9 @@
     "cross-spawn": "^7.0.6",
     "@tootallnate/once": "^3.0.1",
     "@grpc/grpc-js": "^1.14.7",
-    "ws": "^8.23.1"
+    "ws": "^8.23.1",
+    "lodash-es": "^4.18.1",
+    "nanoid@3": "^3.3.18",
+    "nanoid@4": "^5.1.16"
   }
 }
