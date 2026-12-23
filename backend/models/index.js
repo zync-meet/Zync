@@ -84,7 +84,10 @@ module.exports = {
   Meeting:     require('./Meeting'),
   Session:     require('./Session'),
   Team:        require('./Team'),
+  Activity:    require('./Activity'),
   Message:     require('./Message'),
+  Chat:        require('./Chat'),
+  ChatState:   require('./ChatState'),
   TaskComment: require('./TaskComment'),
   Notification: require('./Notification'),
 };

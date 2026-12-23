@@ -93,12 +93,14 @@ jest.mock("../middleware/authMiddleware", () => (req, _res, next) => {
 jest.mock("../models/User", () => ({
   findOne: jest.fn(),
   updateOne: jest.fn(),
+  updateMany: jest.fn(),
 }));
 
 jest.mock("../models/Team", () => ({
   findById: jest.fn(),
-  findByIdAndDelete: jest.fn(),
+  deleteOne: jest.fn(),
 }));
+jest.mock("../models/Activity", () => ({ deleteMany: jest.fn(async () => ({})) }));
 
 jest.mock("../services/teamFirebaseSync", () => ({
   upsertTeamSnapshot: jest.fn(),
@@ -129,7 +131,7 @@ describe("Team delete route", () => {
   });
 
   it("deletes team, removes memberships, syncs firebase delete, and invalidates me-cache", async () => {
-    const teamId = "team_123";
+    const teamId = "507f1f77bcf86cd799439011";
     const ownerUid = "owner_uid";
     const memberUid = "member_uid";
 
@@ -140,7 +142,7 @@ describe("Team delete route", () => {
         members: [ownerUid, memberUid],
       })
     );
-    Team.findByIdAndDelete.mockResolvedValue({ _id: teamId });
+    Team.deleteOne.mockResolvedValue({ deletedCount: 1 });
 
 
     User.findOne.mockImplementation(({ uid }) => {
@@ -159,7 +161,7 @@ describe("Team delete route", () => {
       }
       return createLeanChain(null);
     });
-    User.updateOne.mockResolvedValue({ acknowledged: true });
+    User.updateMany.mockResolvedValue({ acknowledged: true });
     cache.invalidate.mockResolvedValue();
     deleteTeamSnapshot.mockResolvedValue();
 
@@ -171,19 +173,8 @@ describe("Team delete route", () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ message: "Team deleted successfully" });
 
-    expect(User.updateOne).toHaveBeenCalledTimes(2);
-    expect(User.updateOne).toHaveBeenNthCalledWith(
-      1,
-      { uid: ownerUid },
-      { $set: { teamMemberships: ["other_team"] } }
-    );
-    expect(User.updateOne).toHaveBeenNthCalledWith(
-      2,
-      { uid: memberUid },
-      { $set: { teamMemberships: ["other_team"] } }
-    );
-
-    expect(Team.findByIdAndDelete).toHaveBeenCalledWith(teamId);
+    expect(User.updateMany).toHaveBeenCalledWith({ teamMemberships: teamId }, { $pull: { teamMemberships: teamId } });
+    expect(Team.deleteOne).toHaveBeenCalledWith({ _id: teamId, ownerId: ownerUid });
     expect(deleteTeamSnapshot).toHaveBeenCalledWith(teamId, [ownerUid, memberUid], ownerUid);
     expect(cache.invalidate).toHaveBeenCalledWith(
       "user:me:owner_uid",

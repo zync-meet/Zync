@@ -160,10 +160,14 @@ const append = (noteId, update) => {
   schedule(noteId, entry, FLUSH_DELAY_MS);
 };
 
+/** Writes what is still waiting for one note. */
+const flush = (noteId) =>
+  entries.has(noteId) ? enqueue(noteId, (entry) => flushEntry(noteId, entry)) : Promise.resolve();
+
 /** Write everything still pending (used on shutdown). */
 const flushAll = () =>
   Promise.allSettled(
     [...entries.keys()].map((noteId) => enqueue(noteId, (entry) => flushEntry(noteId, entry)))
   );
 
-module.exports = { load, init, append, flushAll };
+module.exports = { load, init, append, flush, flushAll };

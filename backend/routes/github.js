@@ -989,10 +989,7 @@ router.patch('/repos/:owner/:repo/settings', verifyToken, async (req, res) => {
       
       if (Object.keys(updateData).length > 0) {
         await Project.updateOne({ _id: linkedProject._id }, { $set: updateData });
-        const { invalidateProjectCache } = require('../controllers/projectController');
-        if (typeof invalidateProjectCache === 'function') {
-          await invalidateProjectCache(linkedProject).catch(() => {});
-        }
+        await require('../utils/projectCache').invalidateProjectCache(linkedProject);
       }
     }
 

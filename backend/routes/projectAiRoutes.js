@@ -11,12 +11,13 @@ const { checkAndReserveGen, refundGen, reserveSuggestion } = require('../service
 const { emitToProjectMembers } = require('../utils/projectBroadcast');
 const { getProjectWithSteps } = require('../utils/projectHelper');
 const { handleErrors: handle, RequestError } = require('../utils/requestError');
+const { invalidateProjectCache } = require('../utils/projectCache');
 
 const router = express.Router();
 
 const saveArchitecture = async (req, project, changes) => {
   await Project.updateOne({ _id: project._id }, { $set: changes });
-  await tasks.invalidateProject(project);
+  await invalidateProjectCache(project);
   const updated = await getProjectWithSteps(project._id);
   emitToProjectMembers(req.app.get('io'), updated, 'projectUpdate', { projectId: String(project._id), project: updated });
   return updated;

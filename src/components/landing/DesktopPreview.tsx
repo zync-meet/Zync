@@ -717,12 +717,6 @@ const DesktopPreview = () => {
     <div className="h-full w-full overflow-hidden bg-background">
       <SettingsView
         isPreview={true}
-        mockTeams={[
-          { id: 'demo', name: 'Zync Studio', ownerId: '1', members: ['1', '2', '3'] } as any,
-          { id: 'design', name: 'Design System', ownerId: '1', members: ['1', '4', '5'] } as any,
-          { id: 'marketing', name: 'Marketing & SEO', ownerId: '2', members: ['1', '6'] } as any,
-          { id: 'devops', name: 'DevOps Guild', ownerId: '7', members: ['1', '7', '3'] } as any,
-        ]}
         mockMe={
           {
             uid: '1',

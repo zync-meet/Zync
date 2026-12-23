@@ -11,7 +11,7 @@ const Step = require('../models/Step');
 const TaskComment = require('../models/TaskComment');
 const Team = require('../models/Team');
 const User = require('../models/User');
-const cache = require('../utils/cache');
+const { invalidateProjectCache } = require('../utils/projectCache');
 const { getTaskAssignmentEmailHtml } = require('../utils/emailTemplates');
 const { getInstallationOctokit } = require('../utils/githubInstallation');
 const { normalizeDoc } = require('../utils/normalize');
@@ -162,11 +162,6 @@ const uniqueCommitCode = async () => {
   }
 };
 
-const invalidateProject = (project, uids = []) =>
-  cache.invalidate(
-    ...[...new Set([project.ownerUid, ...uids, ...(project.team || [])].filter(Boolean))].map((uid) => `projects:${uid}`)
-  );
-
 /** Email, inbox notification and activity entry for someone who was given a task. */
 const announceAssignment = async ({ project, step, task, assignee, requester }) => {
   if (assignee.uid === requester.uid) return;
@@ -253,7 +248,7 @@ const createTask = async ({ app, project, step, requesterUid, fields, assigneeUi
   await task.save();
 
   const saved = task.toObject();
-  await invalidateProject(project, assignee ? [assignee.uid] : []);
+  await invalidateProjectCache(project, assignee ? [assignee.uid] : []);
 
   const projectId = String(project._id);
   const event = { projectId, stepId: String(step._id), taskId: String(task._id), task: normalizeDoc(saved), actor: requesterUid };
@@ -312,7 +307,7 @@ const saveTaskChanges = async ({ app, project, task, changes, actorUid, fromIssu
     { _id: task._id },
     { $set: changes, ...(forIssue.length > 0 ? { $addToSet: { githubIssuePending: { $each: forIssue } } } : {}) }
   );
-  await invalidateProject(project, [task.assignedTo, changes.assignedTo].filter(Boolean));
+  await invalidateProjectCache(project, [task.assignedTo, changes.assignedTo].filter(Boolean));
   const updatedProject = await broadcastTask({ app, project, taskId: task._id, changes, actorUid });
   if (['title', 'description', 'dueDate', 'status', 'assignedTo'].some((field) => field in changes)) {
     googleCalendar.syncTask(task._id, task.assignedTo);
@@ -404,7 +399,7 @@ const removeTask = async ({ app, project, task, requesterUid }) => {
     await Project.updateOne({ _id: project._id }, { $addToSet: { githubIssuesIgnored: task.githubIssueNumber } });
   }
   await deleteTasks({ _id: task._id });
-  await invalidateProject(project, [task.assignedTo].filter(Boolean));
+  await invalidateProjectCache(project, [task.assignedTo].filter(Boolean));
 
   const projectId = String(project._id);
   const updatedProject = await getProjectWithSteps(project._id);
@@ -422,7 +417,6 @@ module.exports = {
   createTask,
   defaultStep,
   deleteTasks,
-  invalidateProject,
   isProjectMember,
   listAssignees,
   loadProject,

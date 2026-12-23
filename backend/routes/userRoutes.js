@@ -76,7 +76,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const router = express.Router();
-const bcrypt = require('bcryptjs');
+const { checkPin, setPin } = require('../services/securityPin');
 const verifyToken = require('../middleware/authMiddleware');
 const User = require('../models/User');
 const Team = require('../models/Team');
@@ -95,7 +95,8 @@ const {
   getChatRequestEmailHtml,
   getAccountDeletionCodeEmailHtml,
 } = require('../utils/emailTemplates');
-const { deleteCloudinaryAsset } = require('../services/cloudinaryService');
+const { deleteAccount, previewDeletion } = require('../services/accountDeletion');
+const { handleErrors, RequestError } = require('../utils/requestError');
 const { resolveIp } = require('../services/geoService');
 const { relatedUids } = require('../services/peopleService');
 const cache = require('../utils/cache');
@@ -656,214 +657,64 @@ router.put('/:uid', verifyToken, async (req, res) => {
   }
 });
 
-router.post('/delete/request', verifyToken, async (req, res) => {
-  const { uid } = req.body;
+router.get('/delete/preview', verifyToken, handleErrors(async (req, res) => {
+  res.json(await previewDeletion(req.user.uid));
+}));
 
-  if (req.user.uid !== uid) {
-    return res.status(403).json({ message: 'Unauthorized' });
-  }
+router.post('/delete/request', verifyToken, handleErrors(async (req, res) => {
+  const { uid } = req.user;
+  const user = await User.findOne({ uid }).lean();
+  if (!user) throw new RequestError(404, 'User not found');
 
-  try {
-    const user = await User.findOne({ uid }).lean();
-    if (!user) return res.status(404).json({ message: 'User not found' });
-
-    // Cryptographically secure 6-digit code (Math.random() is predictable).
-    const code = String(crypto.randomInt(100000, 1000000));
-
-    await User.updateOne(
-      { uid },
-      {
-        $set: {
-          deleteConfirmationCode: code,
-          deleteConfirmationExpires: new Date(Date.now() + 10 * 60 * 1000),
-        },
-      }
-    );
-
-    await sendZyncEmail(
+  // Cryptographically secure 6-digit code (Math.random() is predictable).
+  const code = String(crypto.randomInt(100000, 1000000));
+  await User.updateOne(
+    { uid },
+    { $set: { deleteConfirmationCode: code, deleteConfirmationExpires: new Date(Date.now() + 10 * 60 * 1000) } }
+  );
+  const sent = await Promise.resolve(
+    sendZyncEmail(
       user.email,
       'Account Deletion Verification Code',
       getAccountDeletionCodeEmailHtml({ code }),
       `Verification Code: ${code}`
-    );
+    )
+  ).catch(() => null);
+  if (!sent) throw new RequestError(502, 'Could not send the email with the code. Please try again later.');
+  res.json({ message: 'Verification code sent to email' });
+}));
 
-    res.status(200).json({ message: 'Verification code sent to email' });
-  } catch (error) {
-    console.error('Error requesting deletion:', error);
-    res.status(500).json({ message: 'Server error' });
+router.post('/delete/confirm', verifyToken, handleErrors(async (req, res) => {
+  const { uid } = req.user;
+  const { code } = req.body || {};
+  if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new RequestError(400, 'Invalid code');
+
+  // Each code gives one try, so it cannot be guessed.
+  const user = await User.findOneAndUpdate(
+    { uid },
+    { $set: { deleteConfirmationCode: null, deleteConfirmationExpires: null } },
+    { returnDocument: 'before', lean: true }
+  );
+  if (!user) throw new RequestError(404, 'User not found');
+  if (user.deleteConfirmationCode !== code) {
+    throw new RequestError(400, 'Wrong code. Ask for a new one and try again.');
   }
-});
+  if (!(user.deleteConfirmationExpires > new Date())) throw new RequestError(400, 'This code is too old. Ask for a new one.');
 
-router.post('/delete/confirm', verifyToken, async (req, res) => {
-  const { uid, code } = req.body;
-  console.log(`[DELETE] Request to delete user: ${uid} with code: ${code}`);
+  const { loginRemoved } = await deleteAccount(uid, { io: req.app.get('io') });
+  res.json({ message: 'Account deleted', loginRemoved });
+}));
 
-  if (req.user.uid !== uid) {
-    console.warn(
-      `[DELETE] Unauthorized attempt by ${req.user.uid} to delete ${uid}`
-    );
-    return res.status(403).json({ message: 'Unauthorized' });
-  }
-
-  try {
-    const user = await User.findOne({ uid }).lean();
-    if (!user) {
-      console.warn(`[DELETE] User not found: ${uid}`);
-      return res.status(404).json({ message: 'User not found' });
-    }
-
-    if (user.deleteConfirmationCode !== code) {
-      console.warn(`[DELETE] Invalid code for user ${uid}`);
-      return res.status(400).json({ message: 'Invalid code' });
-    }
-
-    if (user.deleteConfirmationExpires < new Date()) {
-      console.warn(`[DELETE] Code expired for user ${uid}`);
-      return res.status(400).json({ message: 'Code expired' });
-    }
-
-    await Team.updateMany({ members: uid }, { $pull: { members: uid } });
-    console.log(`[DELETE] Removed user ${uid} from teams`);
-
-
-    if (user.photoURL) {
-      try {
-        await deleteCloudinaryAsset(user.photoURL);
-        console.log(`[DELETE] Deleted profile photo for user: ${uid}`);
-      } catch (deleteError) {
-        console.warn(
-          `[DELETE] Failed to delete profile photo for user ${uid}:`,
-          deleteError.message
-        );
-      }
-    }
-
-    await User.deleteOne({ uid });
-    cache.invalidate(`user:me:${uid}`);
-    console.log(`[DELETE] User ${uid} deleted from database`);
-
-    try {
-      const { getAuth } = require('firebase-admin/auth');
-      await getAuth().deleteUser(uid);
-      console.log(
-        `[DELETE] User ${uid} deleted from Firebase Auth (server-side)`
-      );
-    } catch (fbError) {
-      console.error(
-        `[DELETE] Failed to delete user from Firebase Auth:`,
-        fbError.message
-      );
-    }
-
-    res.status(200).json({ message: 'User deleted successfully' });
-  } catch (error) {
-    console.error('Error confirming deletion:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-const PIN_REGEX = /^\d{4,6}$/;
-const PIN_MAX_ATTEMPTS = 5;
-const PIN_LOCK_MS = 15 * 60 * 1000;
-
-// Returns minutes remaining if the PIN is currently locked, otherwise 0.
-const pinLockMinutes = (user) => {
-  if (user.pinLockedUntil && user.pinLockedUntil.getTime() > Date.now()) {
-    return Math.ceil((user.pinLockedUntil.getTime() - Date.now()) / 60000);
-  }
-  return 0;
-};
-
-// Checks a PIN guess and updates the failure counter atomically.
-// Returns true on match; false on mismatch (after recording the failure).
-const checkPinAttempt = async (user, candidate) => {
-  const isMatch = await bcrypt.compare(String(candidate), user.securityPin);
-  if (isMatch) {
-    if (user.pinFailedAttempts || user.pinLockedUntil) {
-      await User.updateOne(
-        { uid: user.uid },
-        { $set: { pinFailedAttempts: 0, pinLockedUntil: null } }
-      );
-    }
-    return true;
-  }
-  const expired =
-    user.pinLockedUntil && user.pinLockedUntil.getTime() <= Date.now();
-  const attempts = (expired ? 0 : user.pinFailedAttempts || 0) + 1;
-  const update =
-    attempts >= PIN_MAX_ATTEMPTS
-      ? { pinFailedAttempts: 0, pinLockedUntil: new Date(Date.now() + PIN_LOCK_MS) }
-      : { pinFailedAttempts: attempts };
-  await User.updateOne({ uid: user.uid }, { $set: update });
-  return false;
-};
-
-router.post('/set-pin', verifyToken, async (req, res) => {
+router.post('/set-pin', verifyToken, handleErrors(async (req, res) => {
   const { newPin, currentPin } = req.body || {};
-  try {
-    if (typeof newPin !== 'string' || !PIN_REGEX.test(newPin)) {
-      return res.status(400).json({ message: 'PIN must be 4-6 digits' });
-    }
-    const user = await User.findOne({ uid: req.user.uid }).select(
-      '+securityPin +pinFailedAttempts +pinLockedUntil'
-    );
-    if (!user) return res.status(404).json({ message: 'User not found' });
+  await setPin(req.user.uid, newPin, currentPin);
+  res.json({ message: 'Security PIN updated successfully' });
+}));
 
-    if (user.securityPin) {
-      if (!currentPin) return res.status(400).json({ message: 'Current PIN required' });
-      const locked = pinLockMinutes(user);
-      if (locked) {
-        return res
-          .status(429)
-          .json({ message: `Too many incorrect attempts. Try again in ${locked} minute(s).` });
-      }
-      if (!(await checkPinAttempt(user, currentPin))) {
-        return res.status(401).json({ message: 'Invalid current PIN' });
-      }
-    }
-
-    user.securityPin = await bcrypt.hash(newPin, 10);
-    user.pinFailedAttempts = 0;
-    user.pinLockedUntil = null;
-    await user.save();
-
-    res.json({ message: 'Security PIN updated successfully' });
-  } catch (error) {
-    console.error('Error setting PIN:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-router.post('/verify-pin', verifyToken, async (req, res) => {
-  const { pin } = req.body || {};
-  try {
-    if (typeof pin !== 'string' || !pin) {
-      return res.status(400).json({ message: 'PIN required' });
-    }
-    const user = await User.findOne({ uid: req.user.uid })
-      .select('+securityPin +pinFailedAttempts +pinLockedUntil')
-      .lean();
-    if (!user) return res.status(404).json({ message: 'User not found' });
-
-    if (!user.securityPin) return res.status(400).json({ message: 'Security PIN not set' });
-
-    const locked = pinLockMinutes(user);
-    if (locked) {
-      return res
-        .status(429)
-        .json({ message: `Too many incorrect attempts. Try again in ${locked} minute(s).` });
-    }
-
-    if (!(await checkPinAttempt(user, pin))) {
-      return res.status(401).json({ message: 'Invalid Security PIN' });
-    }
-
-    res.json({ message: 'Security PIN verified successfully', valid: true });
-  } catch (error) {
-    console.error('Error verifying PIN:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
+router.post('/verify-pin', verifyToken, handleErrors(async (req, res) => {
+  await checkPin(req.user.uid, req.body?.pin);
+  res.json({ message: 'Security PIN verified successfully', valid: true });
+}));
 
 router.post('/fcm-token', verifyToken, async (req, res) => {
   const { token, platform } = req.body;

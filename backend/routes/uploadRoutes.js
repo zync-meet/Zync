@@ -88,10 +88,15 @@ const {
 const authMiddleware = require('../middleware/authMiddleware'); // Imports the 'authMiddleware' function, which is a custom middleware used to authenticate user requests before processing.
 const User = require('../models/User'); // Imports the 'User' Mongoose model, representing the user schema in the database, to interact with user data.
 const Team = require('../models/Team'); // Imports the 'Team' Mongoose model.
+const { recordActivity } = require('../services/teamActivity');
+const { canManageTeam } = require('../utils/teamAccess');
 const { normalizeDoc } = require('../utils/normalize'); // Destructures and imports the 'normalizeDoc' function from the 'normalize' utility file, though it appears unused in this specific file.
 const mime = require('mime-types'); // Imports the 'mime-types' module, which provides a mapping between file extensions and MIME types, used for file type validation and extension determination.
 const { optimizeImage } = require('../utils/imageOptimizer');
 const cache = require('../utils/cache');
+const chatFiles = require('../services/chatFiles');
+const { openChat } = require('../services/chatService');
+const { handleErrors, RequestError } = require('../utils/requestError');
 
 const uploadDir = path.join(__dirname, '../uploads'); // Defines the directory path where uploaded files will be temporarily stored, joining the current directory with '../uploads' for a relative path.
 if (!fs.existsSync(uploadDir)) { // Checks if the 'uploadDir' directory does not exist in the file system.
@@ -137,6 +142,16 @@ const storage = multer.diskStorage({ // Configures Multer to use disk storage, d
   },
 });
 
+const OFFICE_TYPES = new Set([
+  'application/msword',
+  'application/vnd.ms-excel',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'text/markdown',
+]);
+
 const upload = multer({ // Initializes Multer with the specified configuration for file uploads.
   storage, // Sets the storage engine for Multer to the 'storage' configuration defined above, which handles where and how files are saved.
   limits: { fileSize: 10 * 1024 * 1024 }, // Sets a file size limit of 10 megabytes (10 * 1024 * 1024 bytes) for uploaded files to prevent excessively large uploads.
@@ -169,30 +184,26 @@ async function checkUploadQuota(uid) {
   }
 }
 
-router.post('/', authMiddleware, upload.single('file'), async (req, res) => { // Authenticated POST route that uses Multer's 'upload.single' middleware to handle a single file upload named 'file'.
-  try { // Starts a try block to catch any synchronous or asynchronous errors that occur during file processing.
-    if (!req.file) { // Checks if no file was uploaded (i.e., Multer did not process a file successfully).
-      return res.status(400).json({ message: 'No file uploaded' }); // If no file is present, sends a 400 Bad Request response with an error message.
-    }
-
-    const quota = await checkUploadQuota(req.user.uid);
-    if (!quota.ok) {
-      return res.status(429).json({ message: `Daily upload limit of ${DAILY_UPLOAD_LIMIT} reached` });
-    }
-
-    // Served through the authenticated GET /files/:filename route below.
-    // Filenames are 128-bit random hex (un-guessable capability URLs).
-    const fileUrl = `/api/upload/files/${req.file.filename}`;
-    res.json({ // Sends a JSON response back to the client.
-      fileUrl, // Includes the public URL of the uploaded file in the response.
-      originalname: req.file.originalname, // Includes the original name of the uploaded file in the response.
-      size: req.file.size, // Includes the size of the uploaded file in bytes in the response.
-    });
-  } catch (error) { // Catches any errors that occurred within the try block.
-    console.error('Error uploading file:', error); // Logs the error to the console for debugging purposes.
-    sendInternalError(res, error, 'Upload failed');
-  }
+// Chat files are kept in the database, so they do not touch this server's disk.
+const chatUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) =>
+    SAFE_EXTENSIONS[file.mimetype] || OFFICE_TYPES.has(file.mimetype)
+      ? cb(null, true)
+      : cb(new Error('File type not allowed'), false),
 });
+
+router.post('/', authMiddleware, chatUpload.single('file'), handleErrors(async (req, res) => {
+  if (!req.file) throw new RequestError(400, 'No file uploaded');
+  const quota = await checkUploadQuota(req.user.uid);
+  if (!quota.ok) throw new RequestError(429, `Daily upload limit of ${DAILY_UPLOAD_LIMIT} reached`);
+
+  // Multer reads file names as latin1; browsers send UTF-8.
+  const name = Buffer.from(req.file.originalname, 'latin1').toString('utf8').slice(0, 200);
+  const file = await chatFiles.save({ buffer: req.file.buffer, name, contentType: req.file.mimetype, uid: req.user.uid });
+  res.json({ fileUrl: file.url, originalname: name, size: file.size });
+}));
 
 
 router.post( // Defines another POST route.
@@ -267,8 +278,8 @@ router.post(
       if (!team) {
         return res.status(404).json({ message: 'Team not found' });
       }
-      if (team.ownerId !== uid) {
-        return res.status(403).json({ message: 'Only the team owner can upload a team photo' });
+      if (!canManageTeam(team, uid)) {
+        return res.status(403).json({ message: 'Only the team owner or an admin can change the photo' });
       }
 
       if (team.logoId) {
@@ -288,6 +299,7 @@ router.post(
       const logoId = result.secure_url;
 
       await Team.updateOne({ _id: team._id }, { $set: { logoId } });
+      await recordActivity(teamId, uid, 'photo-changed');
       await cache.invalidate(`team:${teamId}`);
       // Also invalidate cache for all members so their team lists update instantly
       if (team.members && team.members.length > 0) {
@@ -322,19 +334,26 @@ router.post(
  */
 const UPLOAD_FILENAME_RE = /^[a-f0-9]{32}\.(png|jpe?g|gif|webp|pdf|zip|json|csv|txt)$/i;
 
-router.get('/files/:filename', authMiddleware, (req, res) => {
-  const filename = req.params.filename;
-  if (!UPLOAD_FILENAME_RE.test(filename)) {
-    return res.status(400).json({ message: 'Invalid filename' });
+router.get('/files/:id', authMiddleware, handleErrors(async (req, res) => {
+  if (!/^[a-f0-9]{24}$/.test(req.params.id)) throw new RequestError(400, 'Invalid file');
+  const file = await chatFiles.find(req.params.id);
+  if (!file) throw new RequestError(404, 'File not found');
+  const { uid, chatId, contentType } = file.metadata;
+  if (uid !== req.user.uid) {
+    if (!chatId) throw new RequestError(404, 'File not found');
+    await openChat(req.user.uid, chatId);
   }
-  const filePath = path.join(uploadDir, filename);
-  if (!fs.existsSync(filePath)) {
-    return res.status(404).json({ message: 'File not found or expired' });
-  }
-  res.setHeader('Content-Type', mime.lookup(filename) || 'application/octet-stream');
-  res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
-  res.sendFile(filePath);
-});
+  const shownInBrowser = contentType.startsWith('image/') || contentType === 'application/pdf';
+  res.set({
+    'Content-Type': contentType,
+    'Content-Length': String(file.length),
+    'Content-Disposition': `${shownInBrowser ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.filename)}`,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, max-age=86400',
+  });
+  chatFiles.read(req.params.id).on('error', () => res.destroy()).pipe(res);
+}));
+
 
 /**
  * Periodic cleanup: uploaded files are temporary (24h TTL) — without this

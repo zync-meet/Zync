@@ -91,26 +91,14 @@ const {
 } = require('../utils/projectHelper');
 const cache = require('../utils/cache');
 const { forgetIssues } = require('../services/issueSyncService');
-const { deleteTasks } = require('../services/taskService');
+const { deleteProject } = require('../services/projectService');
+const { invalidateProjectCache } = require('../utils/projectCache');
 const { decryptToken } = require('../utils/githubToken');
 const {
   getInstallationOctokit,
   invalidateInstallationCaches,
 } = require('../utils/githubInstallation');
 
-async function invalidateProjectCache(project, additionalUids = []) {
-  if (!project) return;
-  const uids = [...new Set([project.ownerUid, ...(project.team || []), ...additionalUids].filter(Boolean))];
-  const keys = uids.map((uid) => `projects:${uid}`);
-  await cache.invalidate(...keys);
-}
-
-// WHAT: Builds an installation-scoped Octokit for a project owner.
-// WHY: Delegates to the self-healing resolver so a stale/missing installationId
-// is re-discovered from GitHub instead of hard-failing. This is what keeps
-// branch creation, PR merging and collaborator lookups working after a repo is
-// created in Zync or deleted on GitHub (both of which invalidate cached
-// installation tokens).
 const buildInstallationOctokitFromOwner = async (ownerUid) => {
   return getInstallationOctokit(ownerUid);
 };
@@ -530,18 +518,7 @@ router.delete('/:id', authMiddleware, async (req, res) => {
       return res.status(403).json({ message: 'Unauthorized' });
     }
 
-
-    const steps = await Step.find({ projectId: project._id })
-      .select('_id')
-      .lean();
-    const stepIds = steps.map((s) => s._id);
-    if (stepIds.length > 0) {
-      await deleteTasks({ stepId: { $in: stepIds } });
-    }
-    await Step.deleteMany({ projectId: project._id });
-    await Project.findByIdAndDelete(req.params.id);
-
-    invalidateProjectCache(project);
+    await deleteProject(project);
     res.json({ message: 'Project deleted successfully' });
   } catch (error) {
     sendInternalError(res, error, 'Server error');

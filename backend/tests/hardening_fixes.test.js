@@ -136,8 +136,10 @@ describe('security PIN', () => {
         lean: () => Promise.resolve({ uid: 'alice', securityPin: hash, pinFailedAttempts: 4, pinLockedUntil: null }),
       }),
     });
+    User.findOneAndUpdate = jest.fn(() => ({ select: () => Promise.resolve({ uid: 'alice', pinFailedAttempts: 5 }) }));
     const res = await request(app).post('/api/users/verify-pin').set(AUTH).send({ pin: '0000' });
     expect(res.status).toBe(401);
+    expect(User.findOneAndUpdate.mock.calls[0][1]).toEqual({ $inc: { pinFailedAttempts: 1 } });
     const [, update] = User.updateOne.mock.calls[0];
     expect(update.$set.pinLockedUntil).toBeInstanceOf(Date);
   });

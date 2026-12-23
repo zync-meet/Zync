@@ -4,4 +4,8 @@ const isTeamMember = (team, uid) =>
   !!uid &&
   (team.ownerId === uid || (Array.isArray(team.members) && team.members.includes(uid)));
 
-module.exports = { isTeamMember };
+/** True for the owner and for admins who are still in the team. */
+const canManageTeam = (team, uid) =>
+  isTeamMember(team, uid) && (team.ownerId === uid || Boolean(team.admins?.includes(uid)));
+
+module.exports = { canManageTeam, isTeamMember };

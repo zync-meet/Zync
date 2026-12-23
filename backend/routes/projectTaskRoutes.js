@@ -15,6 +15,7 @@ const { getProjectWithSteps } = require('../utils/projectHelper');
 const { escapeRegExp } = require('../utils/regexUtils');
 const { handleErrors: handle, RequestError } = require('../utils/requestError');
 const { cleanTaskFields } = require('../utils/taskFields');
+const { invalidateProjectCache } = require('../utils/projectCache');
 
 const router = express.Router();
 const MAX_COMMENT = 5000;
@@ -159,7 +160,7 @@ const withAuthors = async (comments) => {
 const refreshCommentCount = async (req, project, taskId) => {
   const commentCount = await TaskComment.countDocuments({ taskId });
   await ProjectTask.updateOne({ _id: taskId }, { $set: { commentCount } }, { timestamps: false });
-  await tasks.invalidateProject(project);
+  await invalidateProjectCache(project);
   await tasks.broadcastTask({ app: req.app, project, taskId, changes: { commentCount }, actorUid: req.user.uid });
 };
 
@@ -215,7 +216,7 @@ const changeSubtasks = async (req, res, { project, task }, filter, update) => {
     timestamps: false,
   }).lean();
   if (!updated) throw new RequestError(404, 'Subtask not found');
-  await tasks.invalidateProject(project);
+  await invalidateProjectCache(project);
   await tasks.broadcastTask({
     app: req.app,
     project,

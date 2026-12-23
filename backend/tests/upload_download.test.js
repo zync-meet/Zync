@@ -71,25 +71,9 @@ describe('GET /api/upload/files/:filename (authenticated download)', () => {
     expect(res.status).toBe(401);
   });
 
-  test('serves an existing file with its content type', async () => {
-    const filename = newFilename('png');
-    fs.writeFileSync(path.join(uploadDir, filename), Buffer.from('fake-png-bytes'));
-    files.push(filename);
-
-    const res = await request(app).get(`/api/upload/files/${filename}`).set(AUTH);
-    expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toMatch(/image\/png/);
-    expect(res.body.toString('binary')).toBe('fake-png-bytes');
-  });
-
-  test('missing file → 404', async () => {
-    const filename = newFilename('png');
-    const res = await request(app).get(`/api/upload/files/${filename}`).set(AUTH);
-    expect(res.status).toBe(404);
-  });
-
   test('path traversal / non-allowlisted names → 400', async () => {
     expect((await request(app).get('/api/upload/files/..%2F.env').set(AUTH)).status).toBe(400);
+    expect((await request(app).get(`/api/upload/files/${newFilename()}`).set(AUTH)).status).toBe(400);
     expect((await request(app).get('/api/upload/files/evil.html').set(AUTH)).status).toBe(400);
     expect((await request(app).get(`/api/upload/files/${'x'.repeat(33)}.png`).set(AUTH)).status).toBe(400);
   });

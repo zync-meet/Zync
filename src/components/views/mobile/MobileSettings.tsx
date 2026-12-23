@@ -8,6 +8,7 @@ import { LogOut, Moon, Sun, Bell, BellOff } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getFullUrl } from '@/lib/utils';
 import { auth } from '@/lib/firebase';
+import { DeleteAccountCard } from '@/components/settings/DeleteAccountCard';
 import { GoogleCalendarCard } from '@/components/settings/GoogleCalendarCard';
 import { useConfirm } from '@/hooks/use-confirm';
 import { toast } from '@/components/ui/use-toast';
@@ -101,6 +102,8 @@ const MobileSettings = () => {
       <Button variant="outline" className="w-full gap-2 text-destructive hover:text-destructive" onClick={handleSignOut}>
         <LogOut className="w-4 h-4" /> Sign Out
       </Button>
+
+      <div className="shrink-0"><DeleteAccountCard /></div>
     </div>
   );
 };

@@ -75,6 +75,8 @@ const makeFakeIo = () => {
           },
           // distinct room object per call so emitted events can be inspected
           to: jest.fn(() => ({ emit: jest.fn() })),
+          in: jest.fn(() => ({ fetchSockets: async () => namespaces[name]._sockets })),
+          _sockets: [],
           emit: jest.fn(),
         };
       }
@@ -160,6 +162,7 @@ describe('notes namespace identity comes from the token, not the payload', () =>
     handler(io);
 
     const socket = makeFakeSocket('valid_token');
+    io.of('/notes')._sockets.push(socket);
     await connectionHandler(io.of('/notes'))(socket);
     expect(socket.disconnect).not.toHaveBeenCalled();
 

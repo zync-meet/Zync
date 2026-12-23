@@ -107,6 +107,7 @@ import { formatDistanceToNow } from 'date-fns';
 import MessagesPage from './MessagesPage';
 import ChatView from './ChatView';
 import { getLogoById, getDeterministicLogoId } from '@/lib/team-logos';
+import { TeamManagement } from '@/components/team/TeamManagement';
 import { TeamSettingsSidebar } from './team/TeamSettingsSidebar';
 import { MemberListItem } from './team/MemberListItem';
 import { TeamLogoDisplay } from '@/components/ui/TeamLogoDisplay';
@@ -712,12 +713,21 @@ const PeopleView = ({
                             await queryClient.invalidateQueries({ queryKey: ['teamUsers'] });
                             await queryClient.invalidateQueries({ queryKey: ['myTeams', currentUser?.uid] });
                           }}
-                          setTeamsData={() => {}}
                         />
                       ))}
                     </div>
                   )}
                 </div>
+                {teamInfo && !isPreview && (
+                  <TeamManagement
+                    team={teamInfo}
+                    uid={currentUser?.uid}
+                    onMembersChanged={() => {
+                      queryClient.invalidateQueries({ queryKey: ['teamUsers'] });
+                      queryClient.invalidateQueries({ queryKey: ['myTeams', currentUser?.uid] });
+                    }}
+                  />
+                )}
               </div>
             </div>
 
