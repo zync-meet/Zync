@@ -74,7 +74,7 @@
  * ============================================================================
  */
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Users, Crown, Copy, CheckCircle2, MessageSquare, Plus, ChevronDown, Heart, Globe } from "lucide-react";
 import { User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
@@ -83,6 +83,7 @@ import { useMe } from "@/hooks/useMe";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { TeamManagement } from "@/components/team/TeamManagement";
 import { useToast } from "@/hooks/use-toast";
 import { CreateTeamDialog } from "@/components/views/CreateTeamDialog";
 import { JoinTeamDialog } from "@/components/views/JoinTeamDialog";
@@ -99,6 +100,7 @@ type PeopleFilterMode = 'team' | 'friends' | 'all';
 
 const MobileTeamView = ({ currentUser, onChat }: MobileTeamViewProps) => {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const { data: me } = useMe();
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [createTeamOpen, setCreateTeamOpen] = useState(false);
@@ -351,6 +353,16 @@ const MobileTeamView = ({ currentUser, onChat }: MobileTeamViewProps) => {
             )}
           </CardContent>
         </Card>
+        {filterMode === 'team' && activeTeam && (
+          <TeamManagement
+            team={{ ...activeTeam, id: activeTeamId as string }}
+            uid={currentUser?.uid}
+            onMembersChanged={() => {
+              queryClient.invalidateQueries({ queryKey: ['mobileMyTeams'] });
+              queryClient.invalidateQueries({ queryKey: ['mobileTeamUsers'] });
+            }}
+          />
+        )}
       </div>
 
       {/* Filter Selection Sheet */}

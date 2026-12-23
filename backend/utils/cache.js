@@ -104,7 +104,7 @@ async function invalidate(...keys) { // WHAT: Function to delete one or more key
   if (!isAvailable() || keys.length === 0) return; // WHAT: Check args and Redis. WHY: Avoids unnecessary operations.
 
   try { // WHAT: Try-catch block. WHY: Error handling.
-    await getRedisClient().del(...keys); // WHAT: Delete keys from Redis. WHY: Removes stale data.
+    await getRedisClient().del(keys); // WHAT: Delete keys from Redis. WHY: Removes stale data.
   } catch (err) { // WHAT: Catch error. WHY: Safety.
     console.warn(`[Cache] invalidate failed:`, err.message); // WHAT: Log warning. WHY: Debugging.
   }

@@ -8,6 +8,7 @@ const { getInstallationOctokit } = require('../utils/githubInstallation');
 const { getProjectWithSteps } = require('../utils/projectHelper');
 const { handleErrors: handle, RequestError } = require('../utils/requestError');
 const Project = require('../models/Project');
+const { invalidateProjectCache } = require('../utils/projectCache');
 
 const router = express.Router();
 
@@ -121,7 +122,7 @@ router.put('/:projectId/issue-sync', authMiddleware, handle(async (req, res) => 
   const project = await loadAsOwner(req, 'Only the project owner can turn Issues sync on or off');
   if (typeof req.body?.enabled !== 'boolean') throw new RequestError(400, 'enabled must be true or false');
   const result = req.body.enabled ? await issues.turnOn({ app: req.app, project }) : await issues.turnOff(project).then(() => ({}));
-  await tasks.invalidateProject(project);
+  await invalidateProjectCache(project);
   res.json(await syncResult(project, result));
 }));
 
@@ -129,7 +130,7 @@ router.post('/:projectId/issue-sync/now', authMiddleware, handle(async (req, res
   const project = await tasks.loadProjectAsMember(req.params.projectId, req.user.uid);
   if (!project.githubIssueSync) throw new RequestError(400, 'Issues sync is off for this project');
   const result = await issues.syncNow({ app: req.app, project });
-  await tasks.invalidateProject(project);
+  await invalidateProjectCache(project);
   res.json(await syncResult(project, result));
 }));
 

@@ -9,6 +9,7 @@ const { MAX } = require('../utils/taskFields');
 const { reserveTaskNumbers } = require('../utils/taskNumbers');
 const { notify } = require('./notificationService');
 const taskService = require('./taskService');
+const { invalidateProjectCache } = require('../utils/projectCache');
 
 const PER_PAGE = 100;
 const MAX_PAGES = 10;
@@ -82,7 +83,7 @@ const addTasks = async ({ app, project, issues, members }) => {
     return error.insertedDocs || [];
   });
   if (saved.length === 0) return 0;
-  await taskService.invalidateProject(project, tasks.map((task) => task.assignedTo));
+  await invalidateProjectCache(project, tasks.map((task) => task.assignedTo));
   await taskService.broadcastTask({ app, project, taskId: saved[0]._id, actorUid: 'github' });
   return saved.length;
 };
@@ -169,7 +170,7 @@ const handleIssueEvent = async ({ app, project, payload }) => {
   if (action === 'deleted' || action === 'transferred') {
     if (!task) return 'ignored';
     await ProjectTask.updateOne({ _id: task._id }, UNLINK);
-    await taskService.invalidateProject(project, [task.assignedTo]);
+    await invalidateProjectCache(project, [task.assignedTo]);
     await taskService.broadcastTask({ app, project, taskId: task._id, actorUid: 'github' });
     return 'unlinked';
   }
@@ -246,7 +247,7 @@ const push = async ({ app, projectId, taskId, fields }) => {
   }
   await ProjectTask.updateOne({ _id: taskId }, update, { timestamps: false });
   if ((task.githubIssueError || null) !== (update.$set.githubIssueError || null)) {
-    await taskService.invalidateProject(project, [task.assignedTo]);
+    await invalidateProjectCache(project, [task.assignedTo]);
     await taskService.broadcastTask({ app, project, taskId, actorUid: 'github' });
   }
 };
@@ -298,7 +299,7 @@ const createIssue = async ({ app, project, task }) => {
   settled.then(() => creating.get(id) === settled && creating.delete(id));
 
   const mustClose = await work;
-  await taskService.invalidateProject(project, [task.assignedTo]);
+  await invalidateProjectCache(project, [task.assignedTo]);
   await taskService.broadcastTask({ app, project, taskId: task._id, actorUid: 'github' });
   if (mustClose) pushToIssue({ app, project, taskId: task._id });
 };

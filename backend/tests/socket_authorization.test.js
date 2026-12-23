@@ -17,17 +17,9 @@ jest.mock('../utils/logger', () => ({ debug: jest.fn(), info: jest.fn(), warn: j
 const mockNote = { findById: jest.fn() };
 const mockFolder = { findById: jest.fn() };
 const mockProject = { findById: jest.fn() };
-const mockMessage = {
-  exists: jest.fn(() => Promise.resolve(null)),
-  create: jest.fn(),
-  deleteMany: jest.fn(async () => ({})),
-  updateMany: jest.fn(async () => ({})),
-  find: jest.fn(),
-};
 jest.mock('../models/Note', () => mockNote);
 jest.mock('../models/Folder', () => mockFolder);
 jest.mock('../models/Project', () => mockProject);
-jest.mock('../models/Message', () => mockMessage);
 jest.mock('../models/User', () => ({ findOne: () => ({ select() { return this; }, lean: async () => null }) }));
 jest.mock('../services/notificationService', () => ({ notify: jest.fn(() => Promise.resolve()), markGroupRead: jest.fn(() => Promise.resolve()) }));
 // Simulate a connected DB by overriding the (read-only) readyState getter.
@@ -62,6 +54,9 @@ const makeSocket = (uid) => {
   };
 };
 
+/** Everybody joins a room of their own; that is the only one a stranger gets. */
+const ownRoom = (socket) => socket.handshake.auth.token.slice(4);
+
 const makeIo = () => {
   const ns = {};
   return {
@@ -71,6 +66,7 @@ const makeIo = () => {
           _h: {},
           on: (e, cb) => { ns[name]._h[e] = cb; },
           to: jest.fn(() => ({ emit: jest.fn() })),
+          in: jest.fn(() => ({ fetchSockets: async () => [] })),
           emit: jest.fn(),
         };
       }
@@ -116,14 +112,6 @@ describe('socketAccess helpers', () => {
     expect(await access.canAccessProject('mallory', VALID_ID)).toBe(false);
     expect(await access.canAccessProject('alice', 'garbage')).toBe(false);
   });
-
-  test('chat: participants only', () => {
-    expect(access.isChatParticipant('alice_bob', 'alice')).toBe(true);
-    expect(access.isChatParticipant('alice_bob', 'mallory')).toBe(false);
-    expect(access.isValidChatPair('alice_bob', 'alice', 'bob')).toBe(true);
-    expect(access.isValidChatPair('alice_bob', 'alice', 'mallory')).toBe(false);
-    expect(access.isValidChatPair('alice_bob', 'mallory', 'alice')).toBe(false);
-  });
 });
 
 describe('notes namespace authorization', () => {
@@ -139,7 +127,7 @@ describe('notes namespace authorization', () => {
     mockNote.findById.mockReturnValue(chain({ ownerId: 'alice', permissions: {}, sharedWith: [] }));
     const { socket } = await connect('mallory');
     await socket._handlers['join-note'](VALID_ID);
-    expect(socket.join).not.toHaveBeenCalled();
+    expect(socket.join.mock.calls).toEqual([[ownRoom(socket)]]);
     expect(socket._emitted.some((e) => e[0] === 'note-access-denied')).toBe(true);
 
     socket._handlers['note-update']({ noteId: VALID_ID, update: [1, 2, 3] });
@@ -151,7 +139,7 @@ describe('notes namespace authorization', () => {
     const { io, socket } = await connect('mallory');
     await socket._handlers['presence-join']({ noteId: VALID_ID, displayName: 'x' });
     await socket._handlers['join_note']({ noteId: VALID_ID, userName: 'x' });
-    expect(socket.join).not.toHaveBeenCalled();
+    expect(socket.join.mock.calls).toEqual([[ownRoom(socket)]]);
     expect(io.of('/notes').to).not.toHaveBeenCalled();
   });
 
@@ -200,7 +188,7 @@ describe('notes namespace authorization', () => {
     try {
       const { socket } = await connect('alice');
       await socket._handlers['join-note'](VALID_ID);
-      expect(socket.join).not.toHaveBeenCalled();
+      expect(socket.join.mock.calls).toEqual([[ownRoom(socket)]]);
     } finally {
       mockReadyState = 1;
     }
@@ -216,7 +204,7 @@ describe('tasks namespace authorization', () => {
     const mallory = makeSocket('mallory');
     await io.of('/tasks')._h.connection(mallory);
     await mallory._handlers['join-project'](VALID_ID);
-    expect(mallory.join).not.toHaveBeenCalled();
+    expect(mallory.join.mock.calls).toEqual([['mallory']]);
     expect(mallory._emitted.some((e) => e[0] === 'project-access-denied')).toBe(true);
 
     const bob = makeSocket('bob');
@@ -226,93 +214,5 @@ describe('tasks namespace authorization', () => {
 
     ns.emitToProject(VALID_ID, 'task-updated', { a: 1 });
     expect(ns.to).toHaveBeenCalledWith(`project:${VALID_ID}`);
-  });
-});
-
-describe('chat namespace authorization', () => {
-  const connect = async (uid) => {
-    const io = makeIo();
-    mockMessage.find.mockReturnValue({
-      select: () => ({ sort: () => ({ limit: () => ({ lean: async () => [] }) }) }),
-      distinct: async () => [],
-    });
-    require('../sockets/chatSocketHandler')(io);
-    const socket = makeSocket(uid);
-    await io.of('/chat')._h.connection(socket);
-    return { io, socket };
-  };
-
-  test('send-message into a chat you are not part of is rejected', async () => {
-    const { socket } = await connect('mallory');
-    await socket._handlers['send-message']({ chatId: 'alice_bob', receiverId: 'bob', text: 'spoof' });
-    expect(mockMessage.create).not.toHaveBeenCalled();
-    expect(socket._emitted.some((e) => e[0] === 'chat-error')).toBe(true);
-  });
-
-  test('send-message with a receiver outside the chat is rejected', async () => {
-    const { socket } = await connect('alice');
-    await socket._handlers['send-message']({ chatId: 'alice_bob', receiverId: 'carol', text: 'hi' });
-    expect(mockMessage.create).not.toHaveBeenCalled();
-  });
-
-  test('legit send-message works', async () => {
-    mockMessage.create.mockResolvedValue({ toObject: () => ({ _id: 'm1', text: 'hi' }) });
-    const { socket } = await connect('alice');
-    await socket._handlers['send-message']({ chatId: 'alice_bob', receiverId: 'bob', text: 'hi' });
-    expect(mockMessage.create).toHaveBeenCalledTimes(1);
-    expect(mockMessage.create.mock.calls[0][0].senderId).toBe('alice');
-  });
-
-  test('clear-chat by a non-participant does NOT delete messages', async () => {
-    const { socket } = await connect('mallory');
-    await socket._handlers['clear-chat']({ chatId: 'alice_bob', otherUserId: 'bob' });
-    expect(mockMessage.deleteMany).not.toHaveBeenCalled();
-  });
-
-  test('clear-chat by a participant deletes', async () => {
-    const { socket } = await connect('alice');
-    await socket._handlers['clear-chat']({ chatId: 'alice_bob', otherUserId: 'bob' });
-    expect(mockMessage.deleteMany).toHaveBeenCalledWith({ chatId: 'alice_bob' });
-  });
-
-  test('typing indicator into a foreign chat is ignored', async () => {
-    const { io, socket } = await connect('mallory');
-    await socket._handlers['typing']({ chatId: 'alice_bob', receiverId: 'bob', isTyping: true });
-    expect(io.of('/chat').to).not.toHaveBeenCalled();
-  });
-
-  test('mark-seen ignores malformed ids and malformed payloads', async () => {
-    const { socket } = await connect('bob');
-    await socket._handlers['mark-seen']({ messageIds: [{ $ne: 1 }, 'x'] });
-    await socket._handlers['mark-seen'](undefined);
-    expect(mockMessage.updateMany).not.toHaveBeenCalled();
-  });
-});
-
-describe('presence namespace', () => {
-  test('rejects invalid statuses; stays online until the last tab closes', async () => {
-    const io = makeIo();
-    require('../sockets/presenceSocketHandler')(io);
-    const tab1 = makeSocket('zed');
-    const tab2 = makeSocket('zed');
-    await io.of('/presence')._h.connection(tab1);
-    await io.of('/presence')._h.connection(tab2);
-
-    tab1.broadcast.emit.mockClear();
-    tab1._handlers['update-status']({ evil: true });
-    tab1._handlers['update-status']('hacked');
-    expect(tab1.broadcast.emit).not.toHaveBeenCalled();
-    tab1._handlers['update-status']('away');
-    expect(tab1.broadcast.emit).toHaveBeenCalledTimes(1);
-
-    tab1.broadcast.emit.mockClear();
-    tab1._handlers['disconnect']();
-    expect(tab1.broadcast.emit).not.toHaveBeenCalled(); // tab2 still connected
-
-    tab2._handlers['disconnect']();
-    expect(tab2.broadcast.emit).toHaveBeenCalledWith(
-      'user-status-changed',
-      expect.objectContaining({ userId: 'zed', status: 'offline' })
-    );
   });
 });

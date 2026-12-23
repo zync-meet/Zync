@@ -18,12 +18,14 @@ const { verifySocketHandshake } = require('./socketAuth');
 const { getNoteLevel } = require('./socketAccess');
 const { canEditWithLevel } = require('../utils/noteAccess');
 const noteDocStore = require('../services/noteDocStore');
+const { isShared, socketsIn } = require('./cluster');
 
 const MAX_UPDATE_BYTES = 512 * 1024;
 
 // Below socket.io's 1 MB message limit, which would drop the connection.
 const MAX_YJS_UPDATE_BYTES = 900 * 1024;
 const ACCESS_RECHECK_MS = 60 * 1000;
+const CURSOR_DELAY_MS = 150;
 const liveRoom = (noteId) => `yjs:${noteId}`;
 
 const sizeOf = (data) => {
@@ -37,22 +39,45 @@ const sizeOf = (data) => {
 module.exports = (io) => {
   const notesNamespace = io.of('/notes');
 
-  // noteId -> Map<uid, presence entry>
-  const notePresence = new Map();
-
-  const broadcastPresence = (noteId) => {
-    if (!notePresence.has(noteId)) return;
-    const userList = Array.from(notePresence.get(noteId).values());
-    notesNamespace.to(noteId).emit('presence_update', userList);
+  // Who is in a note is kept on the connections (`socket.data.notes`), so the
+  // list is complete when people are connected to different servers.
+  const broadcastPresence = async (noteId, leaving = null) => {
+    const sockets = await socketsIn(notesNamespace, noteId);
+    const users = new Map();
+    for (const { id, data } of sockets) {
+      const user = id !== leaving && data?.notes?.[noteId];
+      if (user) users.set(user.id, user);
+    }
+    notesNamespace.to(noteId).emit('presence_update', [...users.values()]);
+    return users;
   };
 
-  const removePresence = (noteId, uid) => {
-    const users = notePresence.get(noteId);
-    if (!users) return;
-    users.delete(uid);
-    broadcastPresence(noteId);
-    notesNamespace.to(noteId).emit('user_left', uid);
-    if (users.size === 0) notePresence.delete(noteId);
+  // Cursors move often, so their updates are sent together.
+  const waitingCursors = new Map();
+  const broadcastSoon = (noteId) => {
+    if (waitingCursors.has(noteId)) return;
+    waitingCursors.set(noteId, setTimeout(() => {
+      waitingCursors.delete(noteId);
+      broadcastPresence(noteId);
+    }, CURSOR_DELAY_MS));
+  };
+
+  const removePresence = async (noteId, socket) => {
+    if (!socket.data?.notes?.[noteId]) return;
+    delete socket.data.notes[noteId];
+    const left = await broadcastPresence(noteId, socket.id);
+    if (!left.has(socket.uid)) notesNamespace.to(noteId).emit('user_left', socket.uid);
+  };
+
+  // Another server is about to read a note that may have unsaved changes here.
+  notesNamespace.on('save-note', (noteId, done) => {
+    noteDocStore.flush(noteId).then(() => done(), () => done());
+  });
+  const saveElsewhere = async (noteId) => {
+    if (!isShared()) return;
+    await notesNamespace.serverSideEmitWithAck('save-note', noteId).catch((err) => {
+      logger.warn('[NoteSocket] A server did not answer:', err.message);
+    });
   };
 
   notesNamespace.on('connection', async (socket) => {
@@ -63,6 +88,7 @@ module.exports = (io) => {
       return;
     }
     socket.uid = authenticatedUid;
+    socket.join(authenticatedUid);
     // noteId -> access level, for notes THIS socket has been authorized to join.
     const joined = new Map();
     logger.info('[NoteSocket] User connected:', socket.id, authenticatedUid);
@@ -88,22 +114,23 @@ module.exports = (io) => {
     };
 
     const upsertPresence = (noteId, name, avatarUrl, color) => {
-      if (!notePresence.has(noteId)) notePresence.set(noteId, new Map());
-      notePresence.get(noteId).set(socket.uid, {
+      socket.data = socket.data || {};
+      socket.data.notes = socket.data.notes || {};
+      socket.data.notes[noteId] = {
         id: socket.uid,
         name: typeof name === 'string' && name ? name.slice(0, 100) : 'Anonymous',
         avatarUrl: typeof avatarUrl === 'string' ? avatarUrl.slice(0, 500) : undefined,
         color: typeof color === 'string' && color ? color.slice(0, 20) : '#3b82f6',
         blockId: null,
         lastActive: Date.now(),
-      });
-      broadcastPresence(noteId);
+      };
+      return broadcastPresence(noteId);
     };
 
     const touchCursor = (noteId, blockId) => {
-      const user = notePresence.get(noteId)?.get(socket.uid);
+      const user = socket.data?.notes?.[noteId];
       if (!user) return false;
-      user.blockId = typeof blockId === 'string' || blockId === null ? blockId : null;
+      user.blockId = typeof blockId === 'string' ? blockId.slice(0, 64) : null;
       user.lastActive = Date.now();
       return true;
     };
@@ -111,7 +138,7 @@ module.exports = (io) => {
     socket.on('join_note', async (payload) => {
       const { noteId, userName, userAvatar, userColor } = payload || {};
       if (!(await authorizeAndJoin(noteId))) return;
-      upsertPresence(noteId, userName, userAvatar, userColor);
+      await upsertPresence(noteId, userName, userAvatar, userColor);
     });
 
     socket.on('join-note', async (noteId) => {
@@ -122,14 +149,14 @@ module.exports = (io) => {
     socket.on('presence-join', async (payload) => {
       const { noteId, displayName, photoURL, color } = payload || {};
       if (!(await authorizeAndJoin(noteId))) return;
-      upsertPresence(noteId, displayName, photoURL, color);
+      await upsertPresence(noteId, displayName, photoURL, color);
     });
 
     socket.on('cursor_move', (payload) => {
       const { noteId, blockId } = payload || {};
       if (!joined.has(noteId)) return;
       if (touchCursor(noteId, blockId)) {
-        broadcastPresence(noteId);
+        broadcastSoon(noteId);
         notesNamespace.to(noteId).emit('cursor_update', { userId: socket.uid, blockId });
       }
     });
@@ -137,14 +164,14 @@ module.exports = (io) => {
     socket.on('presence-cursor', (payload) => {
       const { noteId, blockId } = payload || {};
       if (!joined.has(noteId)) return;
-      if (touchCursor(noteId, blockId)) broadcastPresence(noteId);
+      if (touchCursor(noteId, blockId)) broadcastSoon(noteId);
     });
 
     const leave = (noteId) => {
       if (!joined.has(noteId)) return;
       joined.delete(noteId);
       socket.leave(noteId);
-      removePresence(noteId, socket.uid);
+      removePresence(noteId, socket);
     };
 
     socket.on('leave_note', (payload) => leave((payload || {}).noteId));
@@ -211,6 +238,7 @@ module.exports = (io) => {
       if (!level) return { ok: false, reason: 'denied' };
       // Join first: an edit made while we load is then delivered, not missed.
       socket.join(liveRoom(noteId));
+      await saveElsewhere(noteId);
       const doc = await noteDocStore.load(noteId);
       if (!doc) return { ok: false, reason: 'denied' };
       return { ok: true, level, ...doc };
@@ -244,27 +272,9 @@ module.exports = (io) => {
     socket.on('disconnect', () => {
       // A socket can be in several notes; clean up every one (not just the last).
       for (const noteId of joined.keys()) {
-        removePresence(noteId, socket.uid);
+        removePresence(noteId, socket);
       }
       joined.clear();
     });
   });
-
-  const cleanupInterval = setInterval(() => {
-    if (notePresence.size === 0) return;
-    const now = Date.now();
-    const staleThreshold = 120000;
-    for (const [noteId, users] of notePresence.entries()) {
-      let hasStale = false;
-      for (const [uid, user] of users.entries()) {
-        if (now - user.lastActive > staleThreshold) {
-          users.delete(uid);
-          hasStale = true;
-        }
-      }
-      if (hasStale) broadcastPresence(noteId);
-      if (users.size === 0) notePresence.delete(noteId);
-    }
-  }, 30000);
-  if (typeof cleanupInterval.unref === 'function') cleanupInterval.unref();
 };

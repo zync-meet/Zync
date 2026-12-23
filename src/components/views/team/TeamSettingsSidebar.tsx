@@ -4,9 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
+import { PinDialog } from '@/components/team/PinDialog';
+import { useConfirm } from '@/hooks/use-confirm';
+import { apiRequest } from '@/lib/api-request';
+import { canManage } from '@/lib/teams';
 import { useToast } from '@/hooks/use-toast';
-import { Camera, Pencil, Check, Copy, ShieldAlert, Plus } from 'lucide-react';
+import { Camera, Pencil, Check, Copy, LogOut, ShieldAlert, Plus } from 'lucide-react';
 import { TeamLogoDisplay } from '@/components/ui/TeamLogoDisplay';
 import ProfilePhotoCropper from '@/components/ProfilePhotoCropper';
 import { API_BASE_URL } from '@/lib/utils';
@@ -28,6 +31,7 @@ export function TeamSettingsSidebar({
   className,
 }: any) {
   const { toast } = useToast();
+  const { confirm } = useConfirm();
   const queryClient = useQueryClient();
 
   const [teamNameDraft, setTeamNameDraft] = useState('');
@@ -40,8 +44,6 @@ export function TeamSettingsSidebar({
   const [teamCropperImage, setTeamCropperImage] = useState('');
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [deletePin, setDeletePin] = useState('');
-  const [deleteConfirmChecked, setDeleteConfirmChecked] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
 
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -64,6 +66,7 @@ export function TeamSettingsSidebar({
 
   if (!teamInfo || !currentUser) {return null;}
   const amITheOwner = teamInfo.ownerId === currentUser.uid;
+  const mayManage = canManage(teamInfo, currentUser.uid);
 
   const handleTeamFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -115,13 +118,7 @@ export function TeamSettingsSidebar({
     }
     setActionLoading(true);
     try {
-      const token = await currentUser.getIdToken();
-      const res = await fetch(`${API_BASE_URL}/api/teams/${teamInfo.id}/name`, {
-        method: 'PATCH',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: teamNameDraft.trim() }),
-      });
-      if (!res.ok) {throw new Error('Failed to update name');}
+      await apiRequest(`/api/teams/${teamInfo.id}/name`, { method: 'PATCH', body: { name: teamNameDraft } });
 
       setTeamInfo((prev: any) => (prev ? { ...prev, name: teamNameDraft.trim() } : null));
       toast({ title: 'Saved', description: 'Team name updated.' });
@@ -134,34 +131,45 @@ export function TeamSettingsSidebar({
     }
   };
 
-  const handleDeleteTeam = async () => {
-    if (deletePin.length < 4) {
-      toast({ title: 'Error', description: 'Invalid PIN length', variant: 'destructive' });
-      return;
-    }
+  const handleDeleteTeam = async (pin: string) => {
+    await apiRequest(`/api/teams/${teamInfo.id}`, { method: 'DELETE', body: { pin } });
+    toast({ description: `The team ${teamInfo.name} was deleted.` });
+    setTeamInfo(null);
+    await refreshTeamQueries();
+  };
+
+  const handleLeaveTeam = async () => {
+    const sure = await confirm({
+      title: 'Leave team',
+      description: `You will no longer see ${teamInfo.name}. To come back, you need the invite code and somebody has to let you in.`,
+      checkboxLabel: 'Yes, I want to leave',
+    });
+    if (!sure) {return;}
     setActionLoading(true);
     try {
-      const token = await currentUser.getIdToken();
-      
-      const res = await fetch(`${API_BASE_URL}/api/teams/${teamInfo.id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin: deletePin }),
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || 'Failed to delete team');
-      }
-
-      toast({ title: 'Team Deleted', description: 'The team has been permanently deleted.' });
-      setDeleteDialogOpen(false);
+      await apiRequest(`/api/teams/${teamInfo.id}/leave`, { method: 'POST' });
+      toast({ description: `You left ${teamInfo.name}.` });
       setTeamInfo(null);
       await refreshTeamQueries();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error) {
+      toast({ title: 'That did not work', description: (error as Error).message, variant: 'destructive' });
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  const handleInvite = async () => {
+    if (!inviteEmail.trim()) {return;}
+    setInviteLoading(true);
+    try {
+      await apiRequest('/api/teams/invite', { method: 'POST', body: { email: inviteEmail.trim(), teamId: teamInfo.id } });
+      toast({ title: 'Invitation sent', description: `${inviteEmail.trim()} was invited to ${teamInfo.name}.` });
+      setInviteOpen(false);
+      setInviteEmail('');
+    } catch (error) {
+      toast({ title: 'That did not work', description: (error as Error).message, variant: 'destructive' });
+    } finally {
+      setInviteLoading(false);
     }
   };
 
@@ -172,7 +180,7 @@ export function TeamSettingsSidebar({
         <div className="flex flex-col items-center justify-center">
           <div
             className="relative group cursor-pointer mb-2"
-            onClick={() => amITheOwner && teamFileInputRef.current?.click()}
+            onClick={() => mayManage && teamFileInputRef.current?.click()}
           >
             <div className="h-24 w-24 rounded-full overflow-hidden border-2 border-border/20 shadow-xl group-hover:border-primary/50 transition-colors">
               <TeamLogoDisplay 
@@ -181,7 +189,7 @@ export function TeamSettingsSidebar({
                 className="h-full w-full rounded-none" 
               />
             </div>
-            {amITheOwner && (
+            {mayManage && (
               <div className="absolute inset-0 bg-black/60 rounded-full flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-all">
                 {isUploadingTeamPhoto ? (
                   <div className="h-5 w-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -229,7 +237,7 @@ export function TeamSettingsSidebar({
             ) : (
               <div className="flex items-center justify-between w-full bg-card/50 px-3 py-2 rounded-md border border-border/10">
                 <span className="font-semibold truncate">{teamInfo.name}</span>
-                {amITheOwner && (
+                {mayManage && (
                   <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => setIsEditingTeamName(true)}>
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
@@ -255,7 +263,7 @@ export function TeamSettingsSidebar({
         </div>
 
         {/* Invite Member Button */}
-        {amITheOwner && (
+        {mayManage && (
           <div className="space-y-2">
             <Button 
               variant="outline" 
@@ -269,6 +277,11 @@ export function TeamSettingsSidebar({
         )}
 
         {/* Delete Team */}
+        {!amITheOwner && (
+          <Button variant="ghost" className="w-full text-destructive hover:text-destructive" onClick={handleLeaveTeam} disabled={actionLoading}>
+            <LogOut className="mr-2 h-4 w-4" /> Leave team
+          </Button>
+        )}
         {amITheOwner && (
           <div className="pt-4 border-t border-border/10 mt-4">
             <Card className="border-destructive/20 bg-destructive/5">
@@ -278,7 +291,7 @@ export function TeamSettingsSidebar({
                   Danger Zone
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Permanently delete this team and all its data. This action cannot be undone.
+                  Delete this team for everybody in it. This cannot be undone.
                 </p>
                 <Button 
                   variant="destructive" 
@@ -302,47 +315,15 @@ export function TeamSettingsSidebar({
         onCropComplete={handleTeamCroppedUpload}
       />
 
-      {/* Delete PIN Dialog */}
-      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent className="sm:max-w-[400px]">
-          <DialogHeader>
-            <DialogTitle className="text-destructive">Delete Team</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete <strong>{teamInfo.name}</strong>? This action cannot be undone.
-              <br/><br/>
-              Please enter your Security PIN to confirm.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4 space-y-4">
-            <Input
-              type="password"
-              placeholder="Enter Security PIN"
-              value={deletePin}
-              onChange={(e) => setDeletePin(e.target.value.replace(/\D/g, ''))}
-              maxLength={6}
-              className="text-center tracking-[0.5em] text-lg font-mono"
-            />
-            <div className="flex items-center space-x-2 pt-2">
-              <Checkbox 
-                id="delete-confirm-checkbox" 
-                checked={deleteConfirmChecked} 
-                onCheckedChange={(checked) => setDeleteConfirmChecked(checked === true)} 
-              />
-              <Label htmlFor="delete-confirm-checkbox" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                I confirm I want to delete this team
-              </Label>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => { setDeleteDialogOpen(false); setDeletePin(''); setDeleteConfirmChecked(false); }} disabled={actionLoading}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={handleDeleteTeam} disabled={actionLoading || deletePin.length < 4 || !deleteConfirmChecked}>
-              {actionLoading ? 'Deleting...' : 'Delete Team'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <PinDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        title="Delete team"
+        description={<><strong>{teamInfo.name}</strong> is deleted for everybody in it. This cannot be undone. Projects and chats stay. Enter your Security PIN to confirm.</>}
+        confirmLabel="Delete team"
+        destructive
+        onConfirm={handleDeleteTeam}
+      />
 
       {/* Invite Member Dialog */}
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
@@ -371,49 +352,7 @@ export function TeamSettingsSidebar({
             <Button
               type="submit"
               disabled={inviteLoading}
-              onClick={async () => {
-                if (!inviteEmail) {return;}
-                setInviteLoading(true);
-                try {
-                  const token = await currentUser?.getIdToken();
-                  const res = await fetch(`${API_BASE_URL}/api/teams/invite`, {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      Authorization: `Bearer ${token}`,
-                    },
-                    body: JSON.stringify({ email: inviteEmail }),
-                  });
-
-                  if (res.ok) {
-                    toast({
-                      title: 'Invitation Sent',
-                      description: `Invite sent to ${inviteEmail}`,
-                    });
-                    setInviteOpen(false);
-                    setInviteEmail('');
-                  } else {
-                    const err = await res.json();
-                    toast({
-                      title: 'Error',
-                      description: err.message,
-                      variant: 'destructive',
-                    });
-                    if (err.message.includes('Invited user already exists')) {
-                      alert('User already in team');
-                    }
-                  }
-                } catch (e) {
-                  console.error(e);
-                  toast({
-                    title: 'Error',
-                    description: 'Failed to send invite',
-                    variant: 'destructive',
-                  });
-                } finally {
-                  setInviteLoading(false);
-                }
-              }}
+              onClick={handleInvite}
             >
               {inviteLoading ? 'Sending...' : 'Send Invite'}
             </Button>

@@ -51,30 +51,8 @@ async function canAccessProject(uid, projectId) {
   }
 }
 
-/**
- * Chat ids are "<uidA>_<uidB>" (same convention the REST history route uses).
- * A user may act on a chat only if their uid is one of its participants.
- */
-const chatParticipants = (chatId) =>
-  typeof chatId === 'string' && chatId.length <= 300 ? chatId.split('_') : [];
-
-const isChatParticipant = (chatId, uid) => !!uid && chatParticipants(chatId).includes(uid);
-
-/** Both the sender and the intended recipient must be participants of the chat. */
-const isValidChatPair = (chatId, uid, otherUid) => {
-  const parts = chatParticipants(chatId);
-  return (
-    typeof otherUid === 'string' &&
-    !!otherUid &&
-    parts.includes(uid) &&
-    parts.includes(otherUid)
-  );
-};
-
 module.exports = {
   getNoteLevel,
   canAccessProject,
-  isChatParticipant,
-  isValidChatPair,
   isValidId,
 };

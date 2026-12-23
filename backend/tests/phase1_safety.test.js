@@ -63,7 +63,7 @@ app.use('/meet', require('../routes/meetRoutes'));
 app.use('/agent', require('../routes/architectureAgentRoutes'));
 
 const as = (uid) => ({ Authorization: `Bearer ${uid}` });
-const team = { _id: 't1', name: 'Core', ownerId: 'alice', members: ['alice', 'bob'], pendingMembers: ['pat'], inviteCode: '123456' };
+const team = { _id: 'aaaaaaaaaaaaaaaaaaaaaaaa', name: 'Core', ownerId: 'alice', members: ['alice', 'bob'], pendingMembers: ['pat'], inviteCode: '123456' };
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -73,7 +73,7 @@ describe('user data', () => {
     User.find.mockReturnValue(mockLean([]));
     Team.findById.mockReturnValue(mockLean(team));
     expect((await request(app).get('/users?teamId=t1').set(as(uid))).status).toBe(403);
-    expect((await request(app).get('/teams/t1/details').set(as(uid))).status).toBe(403);
+    expect((await request(app).get('/teams/aaaaaaaaaaaaaaaaaaaaaaaa/details').set(as(uid))).status).toBe(403);
     expect(User.find).not.toHaveBeenCalled();
   });
 
@@ -108,7 +108,7 @@ describe('user data', () => {
 });
 
 describe('team email invites', () => {
-  const invite = (email) => request(app).post('/teams/invite').set(as('alice')).send({ email });
+  const invite = (email) => request(app).post('/teams/invite').set(as('alice')).send({ email, teamId: 'aaaaaaaaaaaaaaaaaaaaaaaa' });
   beforeEach(() => {
     User.findOne.mockReturnValue(mockLean({ uid: 'alice', displayName: '<b>Al</b>', teamMemberships: ['t1'] }));
     Team.findById.mockReturnValue(mockLean(team));

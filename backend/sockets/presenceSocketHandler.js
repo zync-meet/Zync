@@ -8,81 +8,66 @@
  * - Client-supplied statuses are whitelisted so a client can't broadcast
  *   arbitrary values/objects to every other connected user.
  */
+const mongoose = require('mongoose');
+const { socketsIn } = require('./cluster');
 const { verifySocketHandshake } = require('./socketAuth');
-const logger = console;
+const { relatedUids } = require('../services/peopleService');
 
-const ALLOWED_STATUSES = new Set(['online', 'away', 'offline']);
-const OFFLINE_PURGE_MS = 30000;
+const STATUSES = new Set(['online', 'away', 'offline']);
+const EVENT = 'user-status-changed';
 
-// uid -> { status, lastSeen }
-const onlineUsers = new Map();
-// uid -> number of live sockets
-const socketCounts = new Map();
+/** The people who may see this person's status: those they share a team, project or chat with. */
+const audienceOf = async (uid) => {
+  if (mongoose.connection.readyState !== 1) return [];
+  try {
+    const people = await relatedUids(uid);
+    people.delete(uid);
+    return [...people];
+  } catch (error) {
+    console.error('[PresenceSocket] Could not load people:', error.message);
+    return [];
+  }
+};
 
+/**
+ * Who is online. The status lives on the connection itself (`socket.data`), so
+ * it is right on every server and disappears with the connection.
+ */
 module.exports = (io) => {
-  const presenceNamespace = io.of('/presence');
+  const presence = io.of('/presence');
 
-  presenceNamespace.on('connection', async (socket) => {
-    const userId = await verifySocketHandshake(socket);
-    if (!userId) {
-      logger.warn(`[PresenceSocket] Unauthenticated connection rejected (${socket.id})`);
+  presence.on('connection', async (socket) => {
+    const uid = await verifySocketHandshake(socket);
+    if (!uid) {
+      console.warn(`[PresenceSocket] Unauthenticated connection rejected (${socket.id})`);
       socket.disconnect();
       return;
     }
+    socket.data = Object.assign(socket.data || {}, { uid, status: 'online', since: new Date() });
+    socket.join(uid);
 
-    socket.join(userId);
-    socketCounts.set(userId, (socketCounts.get(userId) || 0) + 1);
+    const tell = async (status) => {
+      const people = await audienceOf(uid);
+      if (people.length) presence.to(people).emit(EVENT, { userId: uid, status, lastSeen: new Date() });
+    };
 
-    const now = new Date();
-    onlineUsers.set(userId, { status: 'online', lastSeen: now });
-
-    const initialStatus = [];
-    for (const [uid, data] of onlineUsers.entries()) {
-      if (uid !== userId) initialStatus.push({ uid, ...data });
-    }
-    socket.emit('initial-status', initialStatus);
-
-    socket.broadcast.emit('user-status-changed', {
-      userId,
-      status: 'online',
-      lastSeen: now,
+    socket.on('update-status', async (status) => {
+      if (typeof status !== 'string' || !STATUSES.has(status)) return;
+      Object.assign(socket.data, { status, since: new Date() });
+      await tell(status);
+    });
+    socket.on('disconnect', async () => {
+      const others = await socketsIn(presence, uid);
+      // Another tab, maybe on another server, keeps the person online.
+      if (others.every((other) => other.id === socket.id)) await tell('offline');
     });
 
-    socket.on('disconnect', () => {
-      const remaining = (socketCounts.get(userId) || 1) - 1;
-      if (remaining > 0) {
-        // Still connected from another tab/device: stay online.
-        socketCounts.set(userId, remaining);
-        return;
-      }
-      socketCounts.delete(userId);
-
-      const when = new Date();
-      onlineUsers.set(userId, { status: 'offline', lastSeen: when });
-      socket.broadcast.emit('user-status-changed', {
-        userId,
-        status: 'offline',
-        lastSeen: when,
-      });
-
-      const purge = setTimeout(() => {
-        const entry = onlineUsers.get(userId);
-        if (entry && entry.status === 'offline' && !socketCounts.has(userId)) {
-          onlineUsers.delete(userId);
-        }
-      }, OFFLINE_PURGE_MS);
-      if (typeof purge.unref === 'function') purge.unref();
-    });
-
-    socket.on('update-status', (newStatus) => {
-      if (typeof newStatus !== 'string' || !ALLOWED_STATUSES.has(newStatus)) return;
-      const when = new Date();
-      onlineUsers.set(userId, { status: newStatus, lastSeen: when });
-      socket.broadcast.emit('user-status-changed', {
-        userId,
-        status: newStatus,
-        lastSeen: when,
-      });
-    });
+    const people = await audienceOf(uid);
+    const sockets = people.length ? await socketsIn(presence, people) : [];
+    socket.emit(
+      'initial-status',
+      sockets.map(({ data }) => ({ uid: data.uid, status: data.status, lastSeen: data.since }))
+    );
+    if (people.length) presence.to(people).emit(EVENT, { userId: uid, status: 'online', lastSeen: new Date() });
   });
 };

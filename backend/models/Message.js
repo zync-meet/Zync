@@ -82,7 +82,7 @@ const messageSchema = new mongoose.Schema(
     senderId: { type: String, required: true },
     senderName: { type: String, default: 'User' },
     senderPhotoURL: { type: String, default: null },
-    receiverId: { type: String, required: true, index: true },
+    receiverId: { type: String, default: null },
 
     type: {
       type: String,
@@ -97,6 +97,18 @@ const messageSchema = new mongoose.Schema(
     projectId: { type: String, default: null },
     projectName: { type: String, default: null },
     projectOwnerId: { type: String, default: null },
+
+    // Made by the browser, so a message that is sent twice after a lost
+    // connection is stored once.
+    clientId: { type: String },
+    replyTo: {
+      type: { _id: false, id: String, senderId: String, senderName: String, text: String },
+      default: undefined,
+    },
+    reactions: { type: [{ _id: false, emoji: String, users: [String] }], default: [] },
+    editedAt: { type: Date, default: null },
+    deletedAt: { type: Date, default: null },
+
 
     seen: { type: Boolean, default: false },
     seenAt: { type: Date, default: null },
@@ -114,5 +126,9 @@ messageSchema.index({ chatId: 1, createdAt: 1 });
 messageSchema.index({ receiverId: 1, delivered: 1 });
 messageSchema.index({ receiverId: 1, createdAt: -1 });
 messageSchema.index({ receiverId: 1, seen: 1 }); // unread counts
+
+messageSchema.index({ chatId: 1, createdAt: -1 });
+messageSchema.index({ senderId: 1, createdAt: -1 });
+messageSchema.index({ senderId: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
 
 module.exports = mongoose.model('Message', messageSchema);

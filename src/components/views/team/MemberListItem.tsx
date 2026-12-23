@@ -8,20 +8,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
-import { MoreVertical, MessageSquare, Crown, Shield, ShieldOff, UserMinus, ArrowRightLeft, Clock } from 'lucide-react';
+import { MoreVertical, MessageSquare, Crown, Shield, ShieldOff, UserMinus, ArrowRightLeft } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
-import { getFullUrl, getUserName, getUserInitials, API_BASE_URL, cn } from '@/lib/utils';
+import { getFullUrl, getUserName, getUserInitials, cn } from '@/lib/utils';
+import { PinDialog } from '@/components/team/PinDialog';
+import { apiRequest } from '@/lib/api-request';
+import { canRemove, roleIn } from '@/lib/teams';
 import { useToast } from '@/hooks/use-toast';
 import { useConfirm } from '@/hooks/use-confirm';
 
@@ -32,14 +24,11 @@ export function MemberListItem({
   statusData,
   onChat,
   refreshTeamQueries,
-  setTeamsData,
 }: any) {
   const { toast } = useToast();
   const { confirm } = useConfirm();
   const [actionLoading, setActionLoading] = useState(false);
   const [transferDialogOpen, setTransferDialogOpen] = useState(false);
-  const [transferPin, setTransferPin] = useState('');
-  const [transferConfirmChecked, setTransferConfirmChecked] = useState(false);
 
   const status = statusData?.status || 'offline';
   const lastSeenDate = statusData?.lastSeen ? new Date(statusData.lastSeen) : null;
@@ -59,14 +48,24 @@ export function MemberListItem({
   }
 
   const displayName = getUserName(user);
-  const isMemberOwner = user.uid === teamInfo?.ownerId;
-  const isMemberAdmin = teamInfo?.admins?.includes(user.uid);
+  const isMemberOwner = roleIn(teamInfo, user.uid) === 'owner';
+  const isMemberAdmin = roleIn(teamInfo, user.uid) === 'admin';
   const isYou = user.uid === currentUser?.uid;
-  const amITheOwner = teamInfo?.ownerId === currentUser?.uid;
-  const amIAdmin = teamInfo?.admins?.includes(currentUser?.uid);
+  const amITheOwner = roleIn(teamInfo, currentUser?.uid) === 'owner';
+  const mayRemove = canRemove(teamInfo, currentUser?.uid, user.uid);
 
-  const canManage = (amITheOwner || amIAdmin) && !isMemberOwner && !isYou;
-
+  const act = async (action: () => Promise<unknown>, done: string) => {
+    setActionLoading(true);
+    try {
+      await action();
+      toast({ description: done });
+      refreshTeamQueries();
+    } catch (error) {
+      toast({ title: 'That did not work', description: (error as Error).message, variant: 'destructive' });
+    } finally {
+      setActionLoading(false);
+    }
+  };
   const handleRemoveMember = async () => {
     const isConfirmed = await confirm({
       title: 'Remove Member',
@@ -75,66 +74,22 @@ export function MemberListItem({
     });
     if (!isConfirmed) {return;}
     
-    setActionLoading(true);
-    try {
-      const token = await currentUser.getIdToken();
-      const res = await fetch(`${API_BASE_URL}/api/teams/${teamInfo.id}/members/${user.uid}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
-      });
-      if (!res.ok) {throw new Error('Failed to remove member');}
-      toast({ title: 'Member Removed', description: 'Successfully removed from the team.' });
-      setTeamsData((prev: any[]) => prev.map((t) => t.id === teamInfo.id ? { ...t, members: t.members.filter((uid: string) => uid !== user.uid) } : t));
-      refreshTeamQueries();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
-    } finally {
-      setActionLoading(false);
-    }
+    await act(
+      () => apiRequest(`/api/teams/${teamInfo.id}/members/${encodeURIComponent(user.uid)}`, { method: 'DELETE' }),
+      `${displayName} was removed from the team.`
+    );
   };
 
-  const handleToggleAdmin = async () => {
-    setActionLoading(true);
-    try {
-      const endpoint = isMemberAdmin ? 'demote-admin' : 'promote-admin';
-      const token = await currentUser.getIdToken();
-      const res = await fetch(`${API_BASE_URL}/api/teams/${teamInfo.id}/${endpoint}`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: user.uid }),
-      });
-      if (!res.ok) {throw new Error(`Failed to ${isMemberAdmin ? 'demote' : 'promote'} member`);}
-      toast({ title: 'Success', description: `Member ${isMemberAdmin ? 'demoted from' : 'promoted to'} admin.` });
-      refreshTeamQueries();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
-    } finally {
-      setActionLoading(false);
-    }
-  };
+  const handleToggleAdmin = () =>
+    act(
+      () => apiRequest(`/api/teams/${teamInfo.id}/${isMemberAdmin ? 'demote' : 'promote'}-admin`, { method: 'POST', body: { userId: user.uid } }),
+      isMemberAdmin ? `${displayName} is no longer an admin.` : `${displayName} is now an admin.`
+    );
 
-  const handleTransferOwnership = async () => {
-    if (transferPin.length < 4) {return;}
-    setActionLoading(true);
-    try {
-      const token = await currentUser.getIdToken();
-      const res = await fetch(`${API_BASE_URL}/api/teams/${teamInfo.id}/transfer-ownership`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ newOwnerId: user.uid, pin: transferPin }),
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || 'Failed to transfer ownership');
-      }
-      toast({ title: 'Success', description: 'Ownership transferred successfully' });
-      setTransferDialogOpen(false);
-      refreshTeamQueries();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
-    } finally {
-      setActionLoading(false);
-    }
+  const handleTransferOwnership = async (pin: string) => {
+    await apiRequest(`/api/teams/${teamInfo.id}/transfer-ownership`, { method: 'POST', body: { newOwnerId: user.uid, pin } });
+    toast({ description: `${displayName} now owns the team. You are an admin.` });
+    refreshTeamQueries();
   };
 
   return (
@@ -188,15 +143,15 @@ export function MemberListItem({
 
           <div className="flex items-center gap-2 border-l border-border/10 pl-4 ml-2">
             {!isYou && (
-              <Button size="icon" variant="ghost" className="h-9 w-9 rounded-full" onClick={() => onChat(user)}>
+              <Button size="icon" variant="ghost" className="h-9 w-9 rounded-full" onClick={() => onChat(user)} aria-label={`Message ${displayName}`}>
                 <MessageSquare className="h-4 w-4 text-muted-foreground" />
               </Button>
             )}
             
-            {canManage && (
+            {mayRemove && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button size="icon" variant="ghost" className="h-9 w-9 rounded-full">
+                  <Button size="icon" variant="ghost" className="h-9 w-9 rounded-full" disabled={actionLoading} aria-label={`Actions for ${displayName}`}>
                     <MoreVertical className="h-4 w-4 text-muted-foreground" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -222,48 +177,14 @@ export function MemberListItem({
         </div>
       </div>
 
-      {/* Transfer Ownership PIN Dialog */}
-      <Dialog open={transferDialogOpen} onOpenChange={setTransferDialogOpen}>
-        <DialogContent className="sm:max-w-[400px]">
-          <DialogHeader>
-            <DialogTitle>Transfer Ownership</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to make <strong>{displayName}</strong> the owner of this team?
-              You will be demoted to an admin.
-              <br/><br/>
-              Please enter your Security PIN to confirm.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4 space-y-4">
-            <Input
-              type="password"
-              placeholder="Enter Security PIN"
-              value={transferPin}
-              onChange={(e) => setTransferPin(e.target.value.replace(/\D/g, ''))}
-              maxLength={6}
-              className="text-center tracking-[0.5em] text-lg font-mono"
-            />
-            <div className="flex items-center space-x-2 pt-2">
-              <Checkbox 
-                id="transfer-confirm-checkbox" 
-                checked={transferConfirmChecked} 
-                onCheckedChange={(checked) => setTransferConfirmChecked(checked === true)} 
-              />
-              <Label htmlFor="transfer-confirm-checkbox" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                I confirm I want to transfer ownership
-              </Label>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => { setTransferDialogOpen(false); setTransferPin(''); setTransferConfirmChecked(false); }} disabled={actionLoading}>
-              Cancel
-            </Button>
-            <Button variant="default" onClick={handleTransferOwnership} disabled={actionLoading || transferPin.length < 4 || !transferConfirmChecked}>
-              {actionLoading ? 'Transferring...' : 'Transfer Ownership'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <PinDialog
+        open={transferDialogOpen}
+        onOpenChange={setTransferDialogOpen}
+        title="Transfer ownership"
+        description={<><strong>{displayName}</strong> becomes the owner of this team, and you stay in it as an admin. Enter your Security PIN to confirm.</>}
+        confirmLabel="Transfer ownership"
+        onConfirm={handleTransferOwnership}
+      />
     </>
   );
 }

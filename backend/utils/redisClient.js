@@ -78,42 +78,40 @@ const { createClient } = require('redis'); // WHAT: Import createClient from red
 let client = null; // WHAT: Declare singleton client variable. WHY: To hold the single Redis connection instance.
 let ready = false; // WHAT: Declare ready flag. WHY: To track whether the connection is active and ready for commands.
 
-function getRedisClient() { // WHAT: Define function to get or create client. WHY: Ensures singleton pattern.
-  if (!client) { // WHAT: Check if client exists. WHY: Only initialize if it hasn't been already.
-    const rawRedisUrl = process.env.REDIS_URL || 'redis://localhost:6379'; // WHAT: Read URL from env or fallback. WHY: Configurable connection string.
-    const tlsEnv = String(process.env.REDIS_TLS || '').trim().toLowerCase(); // WHAT: Read and normalize TLS env var. WHY: Determine if TLS is forced.
-    const rejectUnauthorizedEnv = String(process.env.REDIS_TLS_REJECT_UNAUTHORIZED || '').trim().toLowerCase(); // WHAT: Read TLS verification env var. WHY: For self-signed cert handling.
-    const useTls = tlsEnv // WHAT: Determine if TLS should be used. WHY: Secure connection handling.
-      ? ['1', 'true', 'yes', 'on'].includes(tlsEnv) // WHAT: Check explicit env value. WHY: Handle various truthy strings.
-      : rawRedisUrl.startsWith('rediss://'); // WHAT: Fallback to checking URL scheme. WHY: Automatic detection from URL.
-    const rejectUnauthorized = rejectUnauthorizedEnv // WHAT: Determine if unauthorized certs are rejected. WHY: Flexibility in dev vs prod environments.
-      ? ['1', 'true', 'yes', 'on'].includes(rejectUnauthorizedEnv) // WHAT: Check env var. WHY: Explicit configuration override.
-      : false; // WHAT: Default to false if not provided. WHY: Prevents strict failures by default.
-    const redisUrl = useTls // WHAT: Normalize the final URL based on TLS intent. WHY: Ensure protocol matches TLS requirements.
-      ? rawRedisUrl.replace(/^redis:\/\//i, 'rediss://') // WHAT: Upgrade to rediss scheme. WHY: Enforce secure protocol.
-      : rawRedisUrl.replace(/^rediss:\/\//i, 'redis://'); // WHAT: Downgrade to standard redis scheme. WHY: Enforce plaintext protocol.
+/** A new connection with this server's settings. Most code wants the shared one below. */
+function createRedisClient({ reconnectStrategy, ...options } = {}) {
+  const url = process.env.REDIS_URL || 'redis://localhost:6379';
+  const on = (value) => ['1', 'true', 'yes', 'on'].includes(String(value).trim().toLowerCase());
+  const useTls = process.env.REDIS_TLS?.trim() ? on(process.env.REDIS_TLS) : url.startsWith('rediss://');
+  return createClient({
+    url: useTls ? url.replace(/^redis:\/\//i, 'rediss://') : url.replace(/^rediss:\/\//i, 'redis://'),
+    ...options,
+    socket: {
+      connectTimeout: 5000,
+      socketTimeout: 0,
+      keepAlive: true,
+      keepAliveInitialDelay: 10000,
+      tls: useTls,
+      rejectUnauthorized: useTls ? on(process.env.REDIS_TLS_REJECT_UNAUTHORIZED || '') : undefined,
+      reconnectStrategy,
+    },
+  });
+}
 
-    client = createClient({ // WHAT: Initialize redis client. WHY: Create connection instance.
-      url: redisUrl, // WHAT: Pass normalized URL. WHY: Connection target.
-      socket: { // WHAT: Configure socket options. WHY: Tune network behavior.
-        connectTimeout: 5000, // WHAT: Set connection timeout. WHY: Fail fast if server is unreachable.
-        socketTimeout: 0, // WHAT: Set socket timeout to 0. WHY: Disable timeout to prevent premature disconnects.
-        keepAlive: true, // WHAT: Enable TCP keep-alive. WHY: Detect dead connections.
-        keepAliveInitialDelay: 10000, // WHAT: Set delay before keep-alive probes. WHY: Avoid unnecessary traffic early on.
-        tls: useTls, // WHAT: Enable TLS if configured. WHY: Secure data in transit.
-        rejectUnauthorized: useTls ? rejectUnauthorized : undefined, // WHAT: Pass TLS rejection setting if using TLS. WHY: Handle cert validation.
-        reconnectStrategy: (retries) => { // WHAT: Define custom reconnect logic. WHY: Graceful handling of network blips.
-          if (retries > 20) { // WHAT: Check retry count. WHY: Prevent infinite connection loops.
-            console.error('[Redis] Max reconnection attempts reached'); // WHAT: Log error. WHY: Alert administrators.
-            return new Error('Max reconnection attempts'); // WHAT: Return error to abort connection. WHY: Fail gracefully.
-          }
+const giveUpAfterTwenty = (retries) => {
+  if (retries > 20) {
+    console.error('[Redis] Max reconnection attempts reached');
+    return new Error('Max reconnection attempts');
+  }
+  const delay = Math.min(retries * 100, 3000);
+  console.warn(`[Redis] Reconnecting in ${delay}ms (attempt ${retries})`);
+  return delay;
+};
 
-          const delay = Math.min(retries * 100, 3000); // WHAT: Calculate backoff delay. WHY: Prevent overwhelming server during recovery.
-          console.warn(`[Redis] Reconnecting in ${delay}ms (attempt ${retries})`); // WHAT: Log reconnection attempt. WHY: Visibility into client state.
-          return delay; // WHAT: Return delay time in ms. WHY: Tell client how long to wait.
-        },
-      },
-    });
+/** The shared connection of this server. */
+function getRedisClient() {
+  if (!client) {
+    client = createRedisClient({ reconnectStrategy: giveUpAfterTwenty });
 
     client.on('ready', () => { // WHAT: Listen for ready event. WHY: Track successful connection state.
       ready = true; // WHAT: Update flag. WHY: Mark client as usable.
@@ -160,4 +158,4 @@ async function disconnectRedis() { // WHAT: Define disconnection logic. WHY: Cle
   }
 }
 
-module.exports = { getRedisClient, isAvailable, connectRedis, disconnectRedis }; // WHAT: Export methods. WHY: Make Redis functions available across app.
+module.exports = { createRedisClient, getRedisClient, isAvailable, connectRedis, disconnectRedis }; // WHAT: Export methods. WHY: Make Redis functions available across app.

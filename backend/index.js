@@ -92,16 +92,6 @@ require('axios').defaults.timeout = 15000;
 
 const app = express();
 
-// Initialize architecture queue for health monitoring
-global.architectureQueue = {
-  getStats: () => ({
-    queueLength: 0,
-    processing: 0,
-    maxConcurrent: 3,
-    completedTasks: 0,
-    averageDuration: 0
-  })
-};
 
 app.set('trust proxy', 1);
 
@@ -152,6 +142,7 @@ require('./sockets/rootSocketHandler')(io);
 app.set('taskIO', taskIO);
 require('./services/notificationService').attach(io);
 require('./services/meetingService').startReminders();
+require('./services/chatFiles').startCleanup();
 
 const PORT = process.env.PORT || 5000;
 
@@ -279,8 +270,7 @@ app.get('/health', (req, res) => {
       platform: process.platform,
       nodeVersion: process.version,
       arch: process.arch
-    },
-    queue: global.architectureQueue ? global.architectureQueue.getStats() : null
+    }
   };
 
   const statusCode = status === 'healthy' ? 200 : (status === 'degraded' ? 200 : 503);
@@ -400,7 +390,8 @@ const startServer = (port) => {
   });
 };
 
-startServer(PORT);
+// Before anyone connects, because joining the other servers resets the rooms.
+require('./sockets/cluster').joinCluster(io).finally(() => startServer(PORT));
 
 // Keep-alive must outlive typical reverse-proxy idle timeouts (ALB/nginx/Render
 // use 60s) or clients see sporadic 502s on reused connections.
