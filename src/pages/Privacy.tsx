@@ -241,6 +241,16 @@ const Privacy = () => {
                 </a>
                 .
               </p>
+              <p>
+                So Zync works offline, your browser keeps copies of your projects, tasks and the
+                notes you opened. Signing out removes the lists; notes you opened and changes that
+                are not sent yet stay in that browser until you clear its site data.
+              </p>
+              <p>
+                You can delete your account in Settings, under Security. Your personal data is
+                removed. Projects and teams with other members get a new owner. Your messages in
+                group and project chats and your task comments stay, without your name.
+              </p>
             </section>
 
             <section className="space-y-4">

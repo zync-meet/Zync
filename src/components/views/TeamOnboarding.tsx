@@ -196,7 +196,7 @@ const TeamOnboarding = ({ onSuccess }: TeamOnboardingProps) => {
             }
 
             toast.success(`Request sent. You are in ${data.name} as soon as the owner or an admin accepts.`);
-            onSuccess();
+            setInviteCode('');
         } catch (error: any) {
             console.error("Error joining team:", error);
             toast.error(error.message);

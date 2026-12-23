@@ -75,8 +75,14 @@ Plan work on a drag-and-drop board with owners, due dates, priorities, labels, s
 </div>
 <br/>
 
-### 💬 Embedded Instant Chat
-Stop context-switching to Slack or Discord. Zync features low-latency WebSockets communication embedded directly into your workspace, allowing teams to chat without leaving their work.
+### 💬 Chat
+Talk one-to-one, in groups, or in the chat every project has. Reply, react, edit, send files and search old messages, without leaving your work.
+
+### 🎨 Canvas
+Draw together on a shared board, right next to your notes. Built with [Excalidraw](https://github.com/excalidraw/excalidraw).
+
+### 📴 Works Offline
+No connection? Keep reading and editing notes and canvases you opened before, change tasks and write messages. Everything is sent when you are back ([what works offline](docs/features/63-offline-and-canvas.md)).
 
 ---
 
@@ -179,8 +185,9 @@ Dive deeper into Zync's internals by exploring our comprehensive documentation i
 - [x] Task Board with Comments, Subtasks & Due Dates
 - [x] Meetings, Calendar & Google Calendar Sync
 - [x] GitHub Issues & Pull Request Sync
-- [ ] Canvas inside Notes
-- [ ] Offline Mode
+- [x] Group & Project Chat
+- [x] Canvas inside Notes
+- [x] Offline Mode
 - [ ] Desktop App (Electron/Tauri)
 - [ ] End-to-End Encryption (E2EE) for Workspaces
 - [ ] Plugin System for Custom AI Agents

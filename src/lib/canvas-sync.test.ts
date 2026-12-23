@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { canvasText, elementsOf, emptyCanvas, filesOf, MAX_IMAGE_BYTES, pushElements, pushFiles, tidy, type CanvasElement } from './canvas-sync';
+import { canvasText, elementsOf, emptyCanvas, filesOf, keepVersions, MAX_IMAGE_BYTES, pushElements, pushFiles, tidy, type CanvasElement } from './canvas-sync';
 
 const element = (id: string, version: number, more: Partial<CanvasElement> = {}): CanvasElement => ({ id, type: 'text', version, versionNonce: 5, updated: Date.now(), isDeleted: false, ...more });
 const open = () => {
@@ -32,6 +32,15 @@ describe('canvas-sync', () => {
     sync(ann, ben);
     expect([...elementsOf(ann).keys()].sort()).toEqual(['a', 'b']);
     expect(canvasText(elementsOf(ben).values()).split('\n').sort()).toEqual(['Ann', 'Ben']);
+  });
+
+  it('does not send back what only joining changed', () => {
+    const doc = open();
+    pushElements(doc, [element('a', 3)]);
+    const joined = [element('a', 4, { versionNonce: 9 }), element('mine', 1)];
+    keepVersions(doc, joined);
+    expect(joined.map(({ version }) => version)).toEqual([3, 1]);
+    expect(pushElements(doc, [joined[0]])).toBe(0);
   });
 
   it('shares used images, but not one that is too large', () => {

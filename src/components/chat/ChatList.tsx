@@ -128,7 +128,7 @@ export function ChatList({
           <Button variant="ghost" size="sm" onClick={onNewGroup}><UsersRound className="mr-2 h-4 w-4" /> New group</Button>
         </div>
         <div className="relative">
-          <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-3 z-10 h-4 w-4 text-muted-foreground" />
           <Input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Search people and messages…" aria-label="Search people and messages" className="pl-9" />
         </div>
       </div>

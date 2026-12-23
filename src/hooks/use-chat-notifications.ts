@@ -86,6 +86,7 @@ let chatOnScreen: string | null = null;
 /** The chat the person is looking at gives no notifications. */
 export const setChatOnScreen = (chatId: string | null) => {
   chatOnScreen = chatId;
+  if (chatId) {toast.dismiss(`chat:${chatId}`);}
 };
 
 /**
