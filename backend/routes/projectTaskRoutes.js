@@ -9,27 +9,17 @@ const TaskComment = require('../models/TaskComment');
 const User = require('../models/User');
 const { notify } = require('../services/notificationService');
 const tasks = require('../services/taskService');
-const { sendInternalError } = require('../utils/errorResponses');
 const { normalizeDoc } = require('../utils/normalize');
 const { paginateArray, setPaginationHeaders } = require('../utils/pagination');
 const { getProjectWithSteps } = require('../utils/projectHelper');
 const { escapeRegExp } = require('../utils/regexUtils');
-const { RequestError } = require('../utils/requestError');
+const { handleErrors: handle, RequestError } = require('../utils/requestError');
 const { cleanTaskFields } = require('../utils/taskFields');
 
 const router = express.Router();
 const MAX_COMMENT = 5000;
 const MAX_SUBTASK = 200;
 const MAX_SUBTASKS = 50;
-
-const handle = (action) => async (req, res) => {
-  try {
-    await action(req, res);
-  } catch (error) {
-    if (error instanceof RequestError) return res.status(error.status).json({ message: error.message });
-    return sendInternalError(res, error, 'Server error');
-  }
-};
 
 const cleanText = (value, max, what) => {
   if (typeof value !== 'string' || !value.trim()) throw new RequestError(400, `${what} is required`);

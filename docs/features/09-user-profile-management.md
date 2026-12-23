@@ -6,7 +6,7 @@
 
 ## Feature Summary
 
-User profile management covers: fetching user profile (`/me`), syncing Firebase user to MongoDB (`/sync`), linking GitHub integration (`/sync-github`), location detection (`/detect-location`), user search (`/search`), chat requests (`/chat-request`), password breach check (`/check-breached-password`), profile photo cropping, and settings management.
+User profile management covers: fetching user profile (`/me`), syncing Firebase user to MongoDB (`/sync`), location detection (`/detect-location`), user search (`/search`), chat requests (`/chat-request`), password breach check (`/check-breached-password`), profile photo cropping, and settings management.
 
 ---
 
@@ -40,7 +40,6 @@ User profile management covers: fetching user profile (`/me`), syncing Firebase 
 │                                                         │
 │  GET  /api/users/me              → fetch profile        │
 │  POST /api/users/sync            → upsert user          │
-│  POST /api/users/sync-github     → link GitHub token    │
 │  GET  /api/users/detect-location → IP geolocation       │
 │  GET  /api/users/search          → user search          │
 │  POST /api/users/chat-request    → send chat request    │
@@ -140,15 +139,6 @@ const cache = require('../utils/cache');
   8. Invalidate cache: `cache.invalidate('user:me:{uid}')`
 - **Response:** `{ ...userDoc, teamId: teamInfo }`
 
-### Endpoint: POST /sync-github (lines 318-366)
-- **Auth:** verifyToken required
-- **Input:** `{ accessToken, username, firebaseUid? }`
-- **Logic:**
-  1. `encrypt(accessToken)` — AES-256 encrypt GitHub token
-  2. `User.findOneAndUpdate({ uid }, { $set: { githubIntegration: { connected: true, accessToken: encrypted, username, connectedAt } } })`
-  3. Select excludes `accessToken` from response
-  4. Invalidate cache
-- **Response:** `{ message: "GitHub account linked successfully", user }`
 
 ### Endpoint: GET /detect-location (lines 369-403)
 - **Auth:** verifyToken required

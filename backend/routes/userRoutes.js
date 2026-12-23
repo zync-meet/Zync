@@ -80,7 +80,6 @@ const bcrypt = require('bcryptjs');
 const verifyToken = require('../middleware/authMiddleware');
 const User = require('../models/User');
 const Team = require('../models/Team');
-const { encrypt } = require('../utils/encryption');
 const { sendZyncEmail } = require('../services/mailer');
 const {
   PUBLIC_USER_FIELDS,
@@ -297,57 +296,6 @@ router.post('/sync', verifyToken, async (req, res) => {
     res.status(500).json({ message: 'Server error' });
   }
 });
-
-router.post('/sync-github', verifyToken, async (req, res) => {
-  const { accessToken, username, firebaseUid } = req.body;
-  const uid = req.user?.uid || firebaseUid;
-
-  if (!accessToken) {
-    return res.status(400).json({ message: 'GitHub Access Token is required' });
-  }
-
-  try {
-    const encryptedToken = encrypt(accessToken);
-
-    const user = await User.findOneAndUpdate(
-      { uid },
-      {
-        $set: {
-          githubIntegration: {
-            connected: true,
-            accessToken: encryptedToken,
-            username: username,
-            connectedAt: new Date().toISOString(),
-          },
-        },
-      },
-      {
-        returnDocument: 'after',
-        lean: true,
-        select:
-          OWN_USER_FIELDS,
-      }
-    );
-
-    if (!user) {
-      return res
-        .status(404)
-        .json({ message: 'User not found in database. Please refresh.' });
-    }
-
-    cache.invalidate(`user:me:${uid}`);
-    res.json({
-      message: 'GitHub account linked successfully',
-      user: normalizeDoc(user),
-    });
-  } catch (error) {
-    console.error('Error syncing GitHub data:', error);
-    res
-      .status(500)
-      .json({ message: 'Server error updating GitHub integration' });
-  }
-});
-
 
 router.get('/detect-location', verifyToken, async (req, res) => {
   try {

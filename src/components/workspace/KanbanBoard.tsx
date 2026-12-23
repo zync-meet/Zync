@@ -11,7 +11,7 @@ import { TaskBadges } from '@/components/tasks/TaskBadges';
 import { TaskDialog } from '@/components/tasks/TaskDialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { TASK_COLUMNS, TaskItem, taskKey, TaskStatus } from '@/lib/tasks';
+import { TASK_COLUMNS, TaskItem, taskKey, TaskStatus, hasOpenPullRequest } from '@/lib/tasks';
 import { cn, getFullUrl, getUserInitials } from '@/lib/utils';
 
 interface KanbanBoardProps {
@@ -155,7 +155,7 @@ const KanbanBoard = ({ tasks, users, onMoveTask, onAddTask, onChanged }: KanbanB
     const order = arrayMove(list, list.indexOf(id), index);
     if (status === task.status && order.join() === saved[status].join()) {return;}
 
-    if (status === 'PR Raised' && task.status !== status && !task.githubPrUrl && !task.githubPrNumber) {
+    if (status === 'PR Raised' && task.status !== status && !hasOpenPullRequest(task)) {
       toast.info('A task moves to PR Raised by itself when its pull request is opened on GitHub.');
       return;
     }

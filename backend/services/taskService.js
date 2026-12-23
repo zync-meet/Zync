@@ -288,9 +288,45 @@ const broadcastTask = async ({ app, project, taskId, changes = {}, actorUid }) =
   return updatedProject;
 };
 
+const ISSUE_FIELDS = ['title', 'description', 'status', 'labels', 'assignedTo'];
+
+const changesIssue = (field, changes, task) => {
+  if (!(field in changes)) return false;
+  // An Issue is only open or closed.
+  if (field === 'status') return (changes.status === 'Done') !== (task.status === 'Done');
+  return JSON.stringify(changes[field] ?? null) !== JSON.stringify(task[field] ?? null);
+};
+
+/** Everyone who should hear news about a task, as far as they still belong to the project. */
+const peopleOnTask = (project, task) =>
+  [task.assignedTo, task.assignedBy, task.createdBy].filter((uid) => uid && isProjectMember(project, uid));
+
+/**
+ * The one way to save a change to a task, whoever made it: a person, a commit,
+ * a pull request or an Issue. Everything that shows the task follows from here.
+ * `fromIssue` is set for changes that came from the Issue, so they are not sent back.
+ */
+const saveTaskChanges = async ({ app, project, task, changes, actorUid, fromIssue = false }) => {
+  const forIssue = task.githubIssueKey && !fromIssue ? ISSUE_FIELDS.filter((field) => changesIssue(field, changes, task)) : [];
+  await ProjectTask.updateOne(
+    { _id: task._id },
+    { $set: changes, ...(forIssue.length > 0 ? { $addToSet: { githubIssuePending: { $each: forIssue } } } : {}) }
+  );
+  await invalidateProject(project, [task.assignedTo, changes.assignedTo].filter(Boolean));
+  const updatedProject = await broadcastTask({ app, project, taskId: task._id, changes, actorUid });
+  if (['title', 'description', 'dueDate', 'status', 'assignedTo'].some((field) => field in changes)) {
+    googleCalendar.syncTask(task._id, task.assignedTo);
+  }
+  if (forIssue.length > 0) require('./issueSyncService').pushToIssue({ app, project, taskId: task._id, fields: forIssue });
+  return updatedProject;
+};
+
+const hasOpenPullRequest = (task) =>
+  Boolean(task.githubPrNumber || task.githubPrUrl) && !task.merged && !['closed', 'merged'].includes(task.githubPrState);
+
 /** @param {string|null|undefined} assigneeUid  undefined: unchanged, null: nobody. */
 const updateTask = async ({ app, project, step, task, requesterUid, fields, assigneeUid }) => {
-  if (fields.status === 'PR Raised' && task.status !== 'PR Raised' && !task.githubPrNumber && !task.githubPrUrl) {
+  if (fields.status === 'PR Raised' && task.status !== 'PR Raised' && !hasOpenPullRequest(task)) {
     throw new RequestError(400, 'A task moves to PR Raised by itself when its pull request is opened on GitHub');
   }
   const changes = { ...fields };
@@ -313,9 +349,7 @@ const updateTask = async ({ app, project, step, task, requesterUid, fields, assi
     }
   }
 
-  await ProjectTask.updateOne({ _id: task._id }, { $set: changes });
-  await invalidateProject(project, [task.assignedTo, assignee?.uid].filter(Boolean));
-  const updatedProject = await broadcastTask({ app, project, taskId: task._id, changes, actorUid: requesterUid });
+  const updatedProject = await saveTaskChanges({ app, project, task, changes, actorUid: requesterUid });
   const saved = { ...task, ...changes };
 
   if (assignee) {
@@ -329,10 +363,6 @@ const updateTask = async ({ app, project, step, task, requesterUid, fields, assi
     });
     await announceAssignment({ project, step, task: saved, assignee, requester: await loadRequester(requesterUid) });
     if (changes.githubBranchName) await createGithubBranch(project, changes.githubBranchName);
-  }
-
-  if (['title', 'description', 'dueDate', 'status', 'assignedTo'].some((field) => field in changes)) {
-    googleCalendar.syncTask(task._id, task.assignedTo);
   }
 
   if (changes.status === 'Done' && task.status !== 'Done') {
@@ -363,13 +393,16 @@ const removeTask = async ({ app, project, task, requesterUid }) => {
   if (project.ownerUid !== requesterUid) {
     throw new RequestError(403, 'Permission denied. Only the project owner can delete tasks.');
   }
-  if (task.status === 'PR Raised') {
+  if (task.status === 'PR Raised' && (!task.githubPrState || task.githubPrState === 'open')) {
     throw new RequestError(
       400,
       'Cannot delete a task with an active Pull Request. Close or reject the PR on GitHub first.'
     );
   }
   await deleteGithubBranch(project, task.githubBranchName);
+  if (task.githubIssueNumber) {
+    await Project.updateOne({ _id: project._id }, { $addToSet: { githubIssuesIgnored: task.githubIssueNumber } });
+  }
   await deleteTasks({ _id: task._id });
   await invalidateProject(project, [task.assignedTo].filter(Boolean));
 
@@ -398,7 +431,9 @@ module.exports = {
   loadStep,
   loadTask,
   nameOf,
+  peopleOnTask,
   removeTask,
+  saveTaskChanges,
   taskLabel,
   taskLink,
   updateTask,

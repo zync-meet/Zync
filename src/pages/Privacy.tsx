@@ -258,6 +258,22 @@ const Privacy = () => {
 
             <section className="space-y-4">
               <h2 className="text-xl font-semibold text-foreground">
+                GitHub and AI Services
+              </h2>
+              <p>
+                If you connect GitHub, Zync reads the repositories you choose and, when
+                Issues sync is on, exchanges tasks and Issues with them. If you use an AI
+                feature, we send what it needs to an AI service (Groq, Kilo or Google
+                Gemini): the project description, architecture and task titles, your messages to
+                the assistant, and for an architecture the main files of your
+                repository. Commit messages may be sent to link them to tasks. Code and commit
+                messages from private repositories are not sent to AI services that may keep
+                them. Google Calendar data is never sent to an AI service.
+              </p>
+            </section>
+
+            <section className="space-y-4">
+              <h2 className="text-xl font-semibold text-foreground">
                 Security
               </h2>
               <p>

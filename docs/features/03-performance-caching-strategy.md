@@ -109,12 +109,6 @@ Zync uses a multi-tier caching and performance strategy: Redis for server-side c
 - On page reload, cache is restored → instant UI render
 - `persister` key: `zync-query-cache`
 
-### Retry Helper
-**File:** `src/lib/retryHelper.ts`
-- Exponential backoff for failed API calls
-- Max 3 retries with jitter
-- Used for flaky external API calls (GitHub, Google)
-
 ### Dexie (IndexedDB)
 **File:** `src/lib/db.ts`
 - Dexie database for offline-first storage

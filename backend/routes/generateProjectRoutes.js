@@ -86,86 +86,9 @@ const { getProjectWithSteps } = require('../utils/projectHelper'); // Imports th
 const cache = require('../utils/cache');
 const { invalidateInstallationCaches } = require('../utils/githubInstallation');
 const axios = require('axios');
-const CryptoJS = require('crypto-js');
-const { generateArchitectureWithKilo } = require('../services/kiloCodeGateway');
+const { decryptToken } = require('../utils/githubToken');
+const { planFromIdea } = require('../services/architectureService');
 const { checkAndReserveGen, refundGen } = require('../services/usageService');
-
-const ENCRYPTION_KEY =
-  process.env.ENCRYPTION_KEY ||
-  (process.env.NODE_ENV === 'production'
-    ? (() => {
-        throw new Error('ENCRYPTION_KEY is required in production');
-      })()
-    : 'dev-only-encryption-key-123');
-
-const decryptToken = (ciphertext) => {
-  if (!ciphertext) return null;
-  try {
-    const bytes = CryptoJS.AES.decrypt(ciphertext, ENCRYPTION_KEY);
-    return bytes.toString(CryptoJS.enc.Utf8);
-  } catch (error) {
-    console.error('Token decryption failed:', error);
-    return null;
-  }
-};
-
-const fetchRepoContext = async (accessToken, owner, repo, description) => {
-  try {
-    const headers = {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: 'application/vnd.github.v3+json',
-    };
-
-    const treeResponse = await axios.get(
-      `https://api.github.com/repos/${owner}/${repo}/contents`,
-      { headers }
-    );
-    const files = treeResponse.data.map((f) => f.name);
-
-    let context = `Repository File Structure (Root):\n${files.join('\n')}\n\n`;
-
-    const interestingFiles = [
-      'package.json',
-      'requirements.txt',
-      'go.mod',
-      'README.md',
-      'schema.prisma',
-      'Genre.js',
-      'App.js',
-      'server.js',
-      'index.js',
-    ];
-
-    const filePromises = interestingFiles
-      .filter((file) => files.includes(file))
-      .map(async (file) => {
-        try {
-          const contentRes = await axios.get(
-            `https://api.github.com/repos/${owner}/${repo}/contents/${file}`,
-            { headers }
-          );
-          if (contentRes.data.content) {
-            const content = Buffer.from(
-              contentRes.data.content,
-              'base64'
-            ).toString('utf-8');
-            return `\n--- Content of ${file} ---\n${content.substring(0, 5000)}\n----------------------\n`;
-          }
-        } catch (e) {
-          return '';
-        }
-        return '';
-      });
-
-    const fileContents = await Promise.all(filePromises);
-    context += fileContents.join('');
-
-    return context;
-  } catch (error) {
-    return `Repository Name: ${repo}\nDescription: ${description || 'No description'}`;
-  }
-};
-
 
 const commitFileToGitHub = async (accessToken, owner, repo, filePath, contentString, commitMessage) => {
   const headers = {
@@ -212,7 +135,7 @@ router.post('/', authMiddleware, async (req, res) => { // Defines a POST route h
       return res.status(404).json({ message: 'User not found' }); // If no user is found with the given UID, sends a 404 Not Found response, indicating that the authenticated user does not exist in the database.
     }
 
-    let documentationCommitWarning = null; // Track documentation commit issues
+    const warnings = []; // Track documentation commit issues
 
     const github = user.githubIntegration;
     if (!github || !github.connected || !github.accessToken) {
@@ -229,7 +152,7 @@ router.post('/', authMiddleware, async (req, res) => { // Defines a POST route h
 
     // GitHub rejects control characters (incl. newlines) in repo descriptions.
     const repoDescription = String(description || '')
-      .replace(/[ -]/g, ' ')
+      .replace(/[\u0000-\u001f\u007f]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 350); // GitHub API limit is 350 chars
@@ -303,37 +226,23 @@ router.post('/', authMiddleware, async (req, res) => { // Defines a POST route h
     });
 
     try {
-      console.log(`Generating initial architecture plan for new project: ${name} using Kilo...`);
-      let context = `Project Description:\n${description}\n\n`;
-      const fetchedContext = await fetchRepoContext(decryptedAccessToken, githubRepoOwner, githubRepoName, description);
-      if (fetchedContext) {
-        context += fetchedContext;
-      }
-
-      // Quota gate before the expensive gen. Over-limit → skip gen (project still
-      // created, not stranded). Transient kilo failure → refund (retry is free).
       let analyzedArch = null;
-      try {
-        const reserve = await checkAndReserveGen(req.user.uid);
-        if (reserve.ok) {
-          try {
-            analyzedArch = await generateArchitectureWithKilo({
-              projectName: name,
-              projectDescription: description || '',
-              model: 'kilo-auto/free',
-            });
-          } catch (genError) {
-            await refundGen(req.user.uid, reserve.key);
-            console.warn('generateArchitectureWithKilo failed:', genError.message);
-          }
-        } else {
-          console.warn(`[usage] ${req.user.uid} exceeded weekly architecture gen limit`);
+      const reserve = await checkAndReserveGen(uid);
+      if (reserve.ok) {
+        try {
+          analyzedArch = {
+            ...(await planFromIdea({ name, description })),
+            source: { kind: 'idea', private: false, at: new Date().toISOString() },
+          };
+        } catch (genError) {
+          await refundGen(uid, reserve.key);
+          warnings.push(`The project was created without an architecture plan. ${genError.message}`);
         }
-      } catch (archGenErr) {
-        console.warn('Architecture generation check failed:', archGenErr.message);
+      } else {
+        warnings.push(`The project was created without an architecture plan: you have used all ${reserve.limit} runs for this week.`);
       }
 
-      if (analyzedArch && Object.keys(analyzedArch).length > 0) {
+      if (analyzedArch) {
         await Project.updateOne(
           { _id: newProject._id },
           {
@@ -368,7 +277,7 @@ router.post('/', authMiddleware, async (req, res) => { // Defines a POST route h
         } catch (commitErr) {
           const detail = commitErr.response?.data?.message || commitErr.message;
           console.error(`Failed to commit documentation to GitHub:`, detail);
-          documentationCommitWarning = `Documentation commit failed: ${detail}`;
+          warnings.push(`The documents were not added to the GitHub repository: ${detail}`);
           if (commitErr.response?.data) {
             console.error(`GitHub API Error Details:`, JSON.stringify(commitErr.response.data));
             if (detail === 'Resource not accessible by integration') {
@@ -378,7 +287,8 @@ router.post('/', authMiddleware, async (req, res) => { // Defines a POST route h
         }
       }
     } catch (kiloErr) {
-      console.warn('Failed to generate initial architecture plan during project creation:', kiloErr.message);
+      console.warn('Failed to save the first architecture plan:', kiloErr.message);
+      warnings.push('The architecture plan could not be saved.');
     }
 
     await cache.invalidate(`projects:${user.uid}`);
@@ -386,8 +296,8 @@ router.post('/', authMiddleware, async (req, res) => { // Defines a POST route h
     
     // Include documentation warning if commits failed
     const responsePayload = { ...fullProject };
-    if (documentationCommitWarning) {
-      responsePayload.warning = documentationCommitWarning;
+    if (warnings.length > 0) {
+      responsePayload.warning = warnings.join(' ');
     }
     
     res.status(201).json(responsePayload); // Sends a 201 Created status response along with the fully populated project object, indicating successful project generation and creation.

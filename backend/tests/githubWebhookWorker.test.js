@@ -2,12 +2,8 @@ const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
 jest.setTimeout(30000);
-process.env.GEMINI_API_KEY_SECONDARY = 'mock-key';
 process.env.ENCRYPTION_KEY = 'mock-key';
 
-jest.mock('../utils/commitAnalysisService.js', () => ({
-  analyzeCommit: jest.fn(() => Promise.resolve({ found: false })),
-}));
 jest.mock('../utils/githubInstallation.js', () => ({
   persistInstallationId: jest.fn(() => Promise.resolve()),
   invalidateInstallationCaches: jest.fn(() => Promise.resolve()),
@@ -43,7 +39,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   for (const k of Object.keys(mongoose.connection.collections))
     await mongoose.connection.collections[k].deleteMany({});
-  const user = await User.create({ uid: 'owner-uid', email: 'o@t.com', displayName: 'Owner' });
+  const user = await User.create({ uid: 'owner-uid', email: 'o@t.com', displayName: 'Owner', githubIntegration: { username: 'owner-gh' } });
   await Project.create({
     name: 'P', description: 'd', ownerId: user._id, ownerUid: 'owner-uid',
     team: [], githubRepoOwner: 'owner-gh', githubRepoName: 'repo',

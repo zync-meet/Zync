@@ -82,7 +82,6 @@ const Project = require('../models/Project');
 const Step = require('../models/Step');
 const ProjectTask = require('../models/ProjectTask');
 const axios = require('axios');
-const CryptoJS = require('crypto-js');
 const mongoose = require('mongoose');
 const authMiddleware = require('../middleware/authMiddleware');
 const { paginateArray, setPaginationHeaders } = require('../utils/pagination');
@@ -91,9 +90,9 @@ const {
   getProjectsWithSteps,
 } = require('../utils/projectHelper');
 const cache = require('../utils/cache');
+const { forgetIssues } = require('../services/issueSyncService');
 const { deleteTasks } = require('../services/taskService');
-const { analyzeArchitectureWithKilo } = require('../services/kiloCodeGateway');
-const { checkAndReserveGen, refundGen } = require('../services/usageService');
+const { decryptToken } = require('../utils/githubToken');
 const {
   getInstallationOctokit,
   invalidateInstallationCaches,
@@ -105,119 +104,6 @@ async function invalidateProjectCache(project, additionalUids = []) {
   const keys = uids.map((uid) => `projects:${uid}`);
   await cache.invalidate(...keys);
 }
-
-const ENCRYPTION_KEY =
-  process.env.ENCRYPTION_KEY ||
-  (process.env.NODE_ENV === 'production'
-    ? (() => {
-        throw new Error('ENCRYPTION_KEY is required in production');
-      })()
-    : 'dev-only-encryption-key-123');
-const ARCHITECTURE_CACHE_TTL_MS = Number.parseInt(
-  process.env.ARCHITECTURE_CACHE_TTL_MS || '21600000',
-  10
-);
-const ARCHITECTURE_CACHE_MAX_ENTRIES = Number.parseInt(
-  process.env.ARCHITECTURE_CACHE_MAX_ENTRIES || '100',
-  10
-);
-const architectureAnalysisCache = new Map();
-
-const pruneArchitectureMemoryCache = () => {
-  const now = Date.now();
-
-  for (const [cacheId, cacheEntry] of architectureAnalysisCache.entries()) {
-    if (!cacheEntry || cacheEntry.expiresAt <= now) {
-      architectureAnalysisCache.delete(cacheId);
-    }
-  }
-
-  while (architectureAnalysisCache.size > ARCHITECTURE_CACHE_MAX_ENTRIES) {
-    const oldestKey = architectureAnalysisCache.keys().next().value;
-    if (!oldestKey) break;
-    architectureAnalysisCache.delete(oldestKey);
-  }
-};
-
-const decryptToken = (ciphertext) => {
-  if (!ciphertext) return null;
-  try {
-    const bytes = CryptoJS.AES.decrypt(ciphertext, ENCRYPTION_KEY);
-    return bytes.toString(CryptoJS.enc.Utf8);
-  } catch (error) {
-    console.error('Token decryption failed:', error);
-    return null;
-  }
-};
-
-const fs = require('fs');
-const path = require('path');
-
-const logPath = path.join(__dirname, '../debug_architecture.log');
-const logStream = fs.createWriteStream(logPath, { flags: 'a' });
-
-logStream.on('error', (err) => {
-  console.error('[DEBUG] Failed to write to log file:', err);
-});
-
-const logDebug = (message) => {
-  const timestamp = new Date().toISOString();
-  logStream.write(`[${timestamp}] ${message}\n`);
-  console.log(`[DEBUG] ${message}`);
-};
-
-const makeArchitectureCacheId = (projectId, repoCacheKey) =>
-  `${projectId}:${repoCacheKey}`;
-
-const getArchitectureFromMemoryCache = (projectId, repoCacheKey) => {
-  pruneArchitectureMemoryCache();
-  if (!projectId || !repoCacheKey) return null;
-  const cacheId = makeArchitectureCacheId(projectId, repoCacheKey);
-  const cacheEntry = architectureAnalysisCache.get(cacheId);
-  if (!cacheEntry) return null;
-
-  if (cacheEntry.expiresAt <= Date.now()) {
-    architectureAnalysisCache.delete(cacheId);
-    return null;
-  }
-
-  return cacheEntry.architecture;
-};
-
-const setArchitectureInMemoryCache = (
-  projectId,
-  repoCacheKey,
-  architecture
-) => {
-  if (!projectId || !repoCacheKey || !architecture) return;
-  pruneArchitectureMemoryCache();
-  const cacheId = makeArchitectureCacheId(projectId, repoCacheKey);
-  architectureAnalysisCache.set(cacheId, {
-    architecture,
-    expiresAt: Date.now() + ARCHITECTURE_CACHE_TTL_MS,
-  });
-  pruneArchitectureMemoryCache();
-};
-
-const buildRepoFreshnessKey = async (accessToken, owner, repo) => {
-  const headers = {
-    Authorization: `Bearer ${accessToken}`,
-    Accept: 'application/vnd.github.v3+json',
-  };
-
-  const repoRes = await axios.get(
-    `https://api.github.com/repos/${owner}/${repo}`,
-    { headers }
-  );
-  const repoData = repoRes.data || {};
-
-  return [
-    repoData.full_name || `${owner}/${repo}`,
-    repoData.default_branch || '',
-    repoData.pushed_at || '',
-    repoData.updated_at || '',
-  ].join('|');
-};
 
 // WHAT: Builds an installation-scoped Octokit for a project owner.
 // WHY: Delegates to the self-healing resolver so a stale/missing installationId
@@ -233,129 +119,6 @@ const getTeamUidsForUser = async (uid) => {
   const teams = await Team.find({ members: uid }).select('members').lean();
   return [...new Set(teams.flatMap((team) => team.members || []))];
 };
-
-const fetchRepoContext = async (accessToken, owner, repo) => {
-  logDebug(`Fetching repo context for ${owner}/${repo}`);
-  try {
-    const headers = {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: 'application/vnd.github.v3+json',
-    };
-
-    logDebug(`Requesting file tree...`);
-    const treeResponse = await axios.get(
-      `https://api.github.com/repos/${owner}/${repo}/contents`,
-      { headers }
-    );
-    const files = treeResponse.data.map((f) => f.name);
-    logDebug(`Found files: ${files.join(', ')}`);
-
-    let context = `Repository File Structure (Root):\n${files.join('\n')}\n\n`;
-
-    const interestingFiles = [
-      'package.json',
-      'requirements.txt',
-      'go.mod',
-      'README.md',
-      'schema.prisma',
-      'Genre.js',
-      'App.js',
-      'server.js',
-      'index.js',
-    ];
-
-    const filePromises = interestingFiles
-      .filter((file) => files.includes(file))
-      .map(async (file) => {
-        try {
-          logDebug(`Fetching content of ${file}...`);
-          const contentRes = await axios.get(
-            `https://api.github.com/repos/${owner}/${repo}/contents/${file}`,
-            { headers }
-          );
-          if (contentRes.data.content) {
-            const content = Buffer.from(
-              contentRes.data.content,
-              'base64'
-            ).toString('utf-8');
-            return `\n--- Content of ${file} ---\n${content.substring(0, 5000)}\n----------------------\n`;
-          }
-        } catch (e) {
-          logDebug(`Failed to fetch ${file}: ${e.message}`);
-          return '';
-        }
-        return '';
-      });
-
-    const fileContents = await Promise.all(filePromises);
-    context += fileContents.join('');
-
-    logDebug(`Context prepared. Length: ${context.length} chars`);
-    return context;
-  } catch (error) {
-    logDebug(`Error fetching repo context: ${error.message}`);
-    if (error.response)
-      logDebug(`Response data: ${JSON.stringify(error.response.data)}`);
-    return 'Failed to fetch repository context.';
-  }
-};
-
-const fetchFullRepoContextUsingApp = async (ownerUid, owner, repo) => {
-  logDebug(`Fetching full repo context for ${owner}/${repo} using GitHub App`);
-  try {
-    const octokit = await buildInstallationOctokitFromOwner(ownerUid);
-
-    const repoData = await octokit.request('GET /repos/{owner}/{repo}', {
-      owner,
-      repo,
-    });
-
-    const defaultBranch = repoData.data.default_branch;
-    const commitData = await octokit.request('GET /repos/{owner}/{repo}/git/ref/heads/{ref}', {
-      owner,
-      repo,
-      ref: defaultBranch,
-    });
-
-    const treeSha = commitData.data.object.sha;
-    const treeData = await octokit.request('GET /repositories/{id}/git/trees/{sha}', {
-      id: `${owner}/${repo}`,
-      sha: treeSha,
-      recursive: '1',
-    });
-
-    const allFiles = (treeData.data.tree || [])
-      .filter((item) => item.type === 'blob' && item.size < 100 * 1024)
-      .slice(0, 500);
-
-    const filePromises = allFiles.map(async (file) => {
-      try {
-        const contentRes = await octokit.request('GET /repos/{owner}/{repo}/contents/{path}', {
-          owner,
-          repo,
-          path: file.path,
-        });
-        if (contentRes.data.content) {
-          const content = Buffer.from(contentRes.data.content, 'base64').toString('utf-8');
-          return `\n--- File: ${file.path} ---\n${content.substring(0, 5000)}\n----------------------\n`;
-        }
-      } catch (e) {
-        logDebug(`Failed to fetch ${file.path}: ${e.message}`);
-      }
-      return '';
-    });
-
-    const fileContents = await Promise.all(filePromises);
-    const context = fileContents.join('');
-    logDebug(`Full repo context prepared. Length: ${context.length} chars`);
-    return context;
-  } catch (error) {
-    logDebug(`Error fetching full repo context: ${error.message}`);
-    return 'Failed to fetch full repository context.';
-  }
-};
-
-
 
 router.post('/new-repo', authMiddleware, async (req, res) => {
   try {
@@ -539,155 +302,6 @@ router.post('/', authMiddleware, async (req, res) => {
   }
 });
 
-router.post('/:id/analyze-architecture', authMiddleware, async (req, res) => {
-  try {
-    const { id } = req.params;
-    const forceRefresh =
-      req.query.forceRefresh === 'true' || req.body?.forceRefresh === true;
-    const provider = req.query.provider || 'kilo';
-    const project = await Project.findById(id).lean();
-
-    if (!project) return res.status(404).json({ message: 'Project not found' });
-
-    if (project.ownerUid !== req.user.uid && !(project.team || []).includes(req.user.uid)) {
-      return res.status(403).json({ message: 'Unauthorized' });
-    }
-
-    const { githubRepoName, githubRepoOwner } = project;
-
-    if (!githubRepoName || !githubRepoOwner) {
-      return res
-        .status(400)
-        .json({ message: 'Project is not linked to a GitHub repository' });
-    }
-
-    const owner = await User.findById(project.ownerId).lean();
-    const github = owner?.githubIntegration;
-    if (!github?.accessToken) {
-      return res
-        .status(400)
-        .json({ message: 'Owner is not connected to GitHub' });
-    }
-
-    const accessToken = decryptToken(github.accessToken);
-    if (!accessToken) {
-      return res
-        .status(500)
-        .json({ message: 'Failed to decrypt GitHub token' });
-    }
-
-    let repoCacheKey = null;
-    try {
-      repoCacheKey = await buildRepoFreshnessKey(
-        accessToken,
-        githubRepoOwner,
-        githubRepoName
-      );
-    } catch (cacheKeyError) {
-      logDebug(`Failed to build repo freshness key: ${cacheKeyError.message}`);
-    }
-
-    if (!forceRefresh && repoCacheKey) {
-      const memoryCachedArch = getArchitectureFromMemoryCache(id, repoCacheKey);
-      if (memoryCachedArch) {
-        await Project.updateOne(
-          { _id: id },
-          {
-            $set: {
-              architecture: memoryCachedArch,
-              architectureCacheKey: repoCacheKey,
-            },
-          }
-        );
-        const cachedProject = await getProjectWithSteps(id);
-        return res.json(cachedProject);
-      }
-
-      if (
-        project.architecture &&
-        project.architectureCacheKey === repoCacheKey
-      ) {
-        setArchitectureInMemoryCache(id, repoCacheKey, project.architecture);
-        const cachedProject = await getProjectWithSteps(id);
-        return res.json(cachedProject);
-      }
-    }
-
-    console.log(
-      `Analyzing GitHub Repo: ${githubRepoOwner}/${githubRepoName}...`
-    );
-
-    let context;
-    try {
-      context = await fetchFullRepoContextUsingApp(
-        project.ownerUid,
-        githubRepoOwner,
-        githubRepoName
-      );
-    } catch (appErr) {
-      console.warn(`Failed to fetch repo context using GitHub App: ${appErr.message}. Trying Access Token...`);
-      try {
-        context = await fetchRepoContext(
-          accessToken,
-          githubRepoOwner,
-          githubRepoName
-        );
-      } catch (tokenErr) {
-        console.error(`Failed to fetch repo context using Access Token: ${tokenErr.message}`);
-      }
-    }
-
-    // Quota gate: hard 429 past weekly generation cap. Cache served above — zero cost.
-    const reserve = await checkAndReserveGen(req.user.uid);
-    if (!reserve.ok) {
-      return res.status(429).json({
-        message: `You've used all ${reserve.limit} architecture generations this week. Resets soon.`,
-        used: reserve.used,
-        limit: reserve.limit,
-      });
-    }
-
-    let analyzedArch;
-    try {
-      analyzedArch = await analyzeArchitectureWithKilo({
-        repoContext: context || `Project description: ${project.description || 'No description'}`,
-        projectName: project.name,
-        model: 'kilo-auto/free',
-      });
-    } catch (genError) {
-      // Refund on failure — transient kilo errors must not burn the user's quota.
-      await refundGen(req.user.uid, reserve.key);
-      throw genError;
-    }
-
-    console.log('Analysis Result:', JSON.stringify(analyzedArch, null, 2));
-
-    if (analyzedArch && Object.keys(analyzedArch).length > 0) {
-      const updates = {
-        architecture: analyzedArch,
-        architectureAnalyzedAt: new Date(),
-      };
-      if (repoCacheKey) {
-        updates.architectureCacheKey = repoCacheKey;
-        setArchitectureInMemoryCache(id, repoCacheKey, analyzedArch);
-      }
-
-      await Project.updateOne({ _id: id }, { $set: updates });
-      console.log('Project architecture saved successfully.');
-      const updatedProject = await getProjectWithSteps(id);
-      invalidateProjectCache(project);
-      return res.json(updatedProject);
-    }
-
-    console.warn('Analysis returned empty or null.');
-    const full = await getProjectWithSteps(id);
-    invalidateProjectCache(project);
-    res.json(full);
-  } catch (error) {
-    console.error('Architecture analysis failed:', error);
-    sendInternalError(res, error, 'Failed to analyze architecture');
-  }
-});
 
 
 
@@ -963,6 +577,17 @@ router.patch('/:id', authMiddleware, async (req, res) => {
       }
     });
 
+    const changesRepo = ['githubRepoName', 'githubRepoOwner'].some(
+      (key) => key in filteredUpdates && filteredUpdates[key] !== project[key]
+    );
+    if (changesRepo) {
+      if (project.ownerUid !== req.user.uid) {
+        return res.status(403).json({ message: 'Only the project owner can change the GitHub repository' });
+      }
+      await forgetIssues(project);
+      filteredUpdates.githubRepoIds = [];
+    }
+
     await Project.updateOne({ _id: id }, { $set: filteredUpdates });
 
     const updatedProject = await getProjectWithSteps(id);
@@ -975,6 +600,8 @@ router.patch('/:id', authMiddleware, async (req, res) => {
 });
 
 router.use(require('./projectTaskRoutes'));
+router.use(require('./projectGithubRoutes'));
+router.use(require('./projectAiRoutes'));
 
 router.get(
   '/:projectId/collaborator-assignees',
@@ -1359,158 +986,6 @@ router.patch('/:id/github-settings', authMiddleware, async (req, res) => {
   }
 });
 
-// WHAT: Live GitHub activity for a task's branch (commit count + messages). WHY: Powers
-// the task detail dialog without needing to store full commit history in Mongo.
-router.get('/:projectId/steps/:stepId/tasks/:taskId/git-activity', authMiddleware, async (req, res) => {
-  try {
-    const { projectId, taskId } = req.params;
-    const project = await Project.findById(projectId).lean();
-    if (!project) {
-      return res.status(404).json({ message: 'Project not found' });
-    }
-    if (project.ownerUid !== req.user.uid && !project.team.includes(req.user.uid)) {
-      return res.status(403).json({ message: 'Unauthorized' });
-    }
 
-    const task = await ProjectTask.findById(taskId).lean();
-    if (!task) {
-      return res.status(404).json({ message: 'Task not found' });
-    }
-
-    const base = {
-      branch: task.githubBranchName || null,
-      commitCount: 0,
-      commits: [],
-      prUrl: task.githubPrUrl || null,
-      prNumber: task.githubPrNumber || null,
-      merged: Boolean(task.merged),
-    };
-
-    if (!task.githubBranchName || !project.githubRepoOwner || !project.githubRepoName) {
-      return res.json(base);
-    }
-
-    try {
-      const octokit = await buildInstallationOctokitFromOwner(project.ownerUid);
-      const commitsRes = await octokit.request('GET /repos/{owner}/{repo}/commits', {
-        owner: project.githubRepoOwner,
-        repo: project.githubRepoName,
-        sha: task.githubBranchName,
-        per_page: 30,
-      });
-
-      base.commits = (commitsRes.data || []).map((c) => ({
-        sha: c.sha?.substring(0, 7),
-        message: c.commit?.message || '',
-        author: c.commit?.author?.name || c.author?.login || 'Unknown',
-        date: c.commit?.author?.date || null,
-        url: c.html_url,
-      }));
-      base.commitCount = base.commits.length;
-    } catch (ghError) {
-      console.warn(`Failed to fetch commits for branch ${task.githubBranchName}:`, ghError.message);
-      // Fall back to the single latest commit we already have stored, if any.
-      if (task.commitMessage) {
-        base.commits = [{
-          sha: task.commitCode,
-          message: task.commitMessage,
-          author: task.commitAuthor,
-          date: task.commitTimestamp,
-          url: task.commitUrl,
-        }];
-        base.commitCount = 1;
-      }
-    }
-
-    res.json(base);
-  } catch (error) {
-    console.error('Error fetching task git activity:', error);
-    sendInternalError(res, error, 'Server error');
-  }
-});
-
-// WHAT: Merge PR and delete branch. WHY: Feature 2 - Automated Task Workflow.
-router.post('/tasks/:taskId/merge-pr', authMiddleware, async (req, res) => {
-  try {
-    const { taskId } = req.params;
-    const task = await ProjectTask.findById(taskId).lean();
-    
-    if (!task) return res.status(404).json({ message: 'Task not found' });
-    if (!task.githubPrNumber || !task.githubBranchName) {
-      return res.status(400).json({ message: 'Task does not have an active PR or GitHub branch linked' });
-    }
-
-    const step = await Step.findById(task.stepId).lean();
-    if (!step) return res.status(404).json({ message: 'Step not found' });
-    const project = await Project.findById(step.projectId).lean();
-    if (!project) return res.status(404).json({ message: 'Project not found' });
-
-    // Ensure the requester is the project owner (Admin)
-    if (project.ownerUid !== req.user.uid) {
-      return res.status(403).json({ message: 'Only the project owner can merge this PR via Zync' });
-    }
-
-    let octokit;
-    try {
-      octokit = await buildInstallationOctokitFromOwner(project.ownerUid);
-    } catch (err) {
-      return res.status(400).json({ message: 'GitHub App not installed or configured on the repository owner' });
-    }
-
-    try {
-      // 1. Merge PR
-      await octokit.request('PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge', {
-        owner: project.githubRepoOwner,
-        repo: project.githubRepoName,
-        pull_number: task.githubPrNumber,
-        merge_method: 'squash'
-      });
-
-      // 2. Delete Branch
-      try {
-        await octokit.request('DELETE /repos/{owner}/{repo}/git/refs/{ref}', {
-          owner: project.githubRepoOwner,
-          repo: project.githubRepoName,
-          ref: `heads/${task.githubBranchName}`
-        });
-      } catch (delError) {
-        console.warn(`Could not delete branch ${task.githubBranchName}:`, delError.message);
-        // We don't fail the request if branch deletion fails, as the merge was successful.
-      }
-
-      // 3. Mark the PR as merged in Zync. Status stays as-is (PR Raised is the final
-      // column); the `merged` flag lets the UI show a "Merged" state instead of
-      // regressing the card backward on the board.
-      await ProjectTask.findByIdAndUpdate(taskId, {
-        $set: {
-          merged: true,
-          updatedAt: Date.now()
-        }
-      });
-
-      const taskIO = req.app.get('taskIO');
-      if (taskIO) {
-        taskIO.emitToProject(String(project._id), 'task-updated', {
-          projectId: String(project._id),
-          stepId: String(step._id),
-          taskId: String(taskId),
-          changes: { merged: true },
-          actor: req.user.uid,
-        });
-      }
-
-      return res.status(200).json({ message: 'PR successfully merged and branch deleted. Task completed.' });
-    } catch (apiError) {
-      console.error('GitHub API Error on Merge PR:', apiError.response?.data || apiError.message);
-      return res.status(400).json({ 
-        message: 'Failed to merge PR. Ensure your GitHub App has "Pull Requests" Read & Write permissions.', 
-        error: apiError.response?.data?.message || apiError.message 
-      });
-    }
-  } catch (error) {
-    console.error('Error merging PR:', error);
-    sendInternalError(res, error, 'Server error');
-  }
-});
 
 module.exports = router;

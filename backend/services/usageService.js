@@ -191,7 +191,15 @@ function nextWeekSundayUtc() {
   return d;
 }
 
+const MAX_SUGGESTIONS_PER_DAY = 30;
+
+/** Counts one request for task ideas. False when the person has used today's share. */
+async function reserveSuggestion(uid) {
+  return (await reserveIfUnder(`zync:ai:user:${uid}:suggestions:${dayKey()}`, DAY_TTL, MAX_SUGGESTIONS_PER_DAY)) !== -1;
+}
+
 module.exports = {
+  reserveSuggestion,
   checkAndReserveGen,
   refundGen,
   chatThrottle,

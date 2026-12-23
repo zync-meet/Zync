@@ -72,7 +72,7 @@ Zync integrates several advanced services to automate project management and pro
 
 ### Generative AI (LLMs)
 - **Kilo Code Gateway** (`kilo-auto/free` via REST): Primary Architecture Agent — processes natural language chat and outputs structured JSON architecture maps. Configured via `KILO_CODE_GATEWAY_URL` / `KILO_CODE_GATEWAY_API_KEY`.
-- **Groq** (`groq-sdk`): High-speed, low-latency AI completions for project scaffolding (`taskGenerator.js`) and GitHub commit analysis (`commitAnalysisService.js`). Configured via `GROQ_API_KEY`.
+- **Groq** (`groq-sdk`): High-speed, low-latency AI completions for architecture, task ideas and commit matching (`backend/services/aiClient.js`). Configured via `GROQ_API_KEY`.
 
 ### Web Scraping & Orchestration
 - **Puppeteer** (`puppeteer`, `puppeteer-extra-plugin-stealth`): Used for headless browser automation (e.g., the Design Inspiration service scraping Behance/Dribbble).

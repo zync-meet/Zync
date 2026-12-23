@@ -97,6 +97,12 @@ const projectSchema = new mongoose.Schema(
     taskCounter: { type: Number, default: 0 },
     // Set when GitHub stops returning the repo (deleted, or access lost).
     githubDisconnectedAt: { type: Date, default: null },
+    githubIssueSync: { type: Boolean, default: false },
+    // False when GitHub does not tell Zync about Issues, so only "Sync now" brings news
+    githubIssueLive: { type: Boolean, default: true },
+    githubIssuesSyncedAt: { type: Date, default: null },
+    // Issues whose task was deleted in Zync: they must not come back
+    githubIssuesIgnored: { type: [Number], default: [] },
     githubRepoIds: { type: [String], default: [] },
 
 

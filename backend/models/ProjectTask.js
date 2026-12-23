@@ -117,6 +117,33 @@ const projectTaskSchema = new mongoose.Schema(
     githubPrUrl: { type: String, default: null },
     githubPrNumber: { type: Number, default: null },
     merged: { type: Boolean, default: false },
+    // 'open', 'merged' or 'closed'. Empty on tasks linked before this was saved.
+    githubPrState: { type: String, default: null },
+    commits: {
+      type: [
+        {
+          _id: false,
+          sha: String,
+          message: String,
+          url: String,
+          author: String,
+          date: Date,
+          // 'number' (TASK-12), 'branch' or 'ai'
+          matchedBy: String,
+        },
+      ],
+      default: [],
+    },
+    // "<project id>:<Issue number>". No default: the unique index would count empty values as equal.
+    githubIssueKey: { type: String },
+    githubIssueNumber: { type: Number },
+    githubIssueUrl: { type: String },
+    githubIssueUpdatedAt: { type: Date },
+    // updated_at of the last change Zync itself made to the Issue
+    githubIssuePushedAt: { type: Date },
+    // Fields changed in Zync that GitHub does not have yet
+    githubIssuePending: { type: [String], default: undefined },
+    githubIssueError: { type: String },
 
     stepId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -138,6 +165,7 @@ projectTaskSchema.index({ status: 1 });
 projectTaskSchema.index({ stepId: 1, dueDate: 1 });
 projectTaskSchema.index({ githubBranchName: 1 }, { sparse: true }); // webhook branch lookups
 projectTaskSchema.index({ displayId: 1 }, { unique: true, sparse: true });
+projectTaskSchema.index({ githubIssueKey: 1 }, { unique: true, sparse: true });
 projectTaskSchema.index({ commitCode: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model('ProjectTask', projectTaskSchema);

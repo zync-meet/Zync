@@ -54,7 +54,6 @@
 | 43-design-inspiration | 04 | Cheerio, scraping |
 | 44-link-repo | 14, 21 | Project + GitHub |
 | 45-meet-routes | 29, 30, 40 | Meeting model |
-| 46-webhook-routes | 22 | Webhook queue |
 | 47-task-routes | 15, 16, 22, 50 | Socket.IO /tasks |
 | 48-encryption | 02, 21, 40 | CryptoJS, AES-256 |
 | 49-pagination-helpers | 14, 17, 23, 39 | Pagination utility |

@@ -83,6 +83,7 @@ const verifyToken = require('../middleware/authMiddleware');
 const { normalizeDoc } = require('../utils/normalize');
 const { getInstallationAccessToken } = require('../utils/githubAppAuth');
 const {
+  canUseInstallation,
   getInstallationOctokit,
   resolveInstallation,
   invalidateInstallationCaches,
@@ -423,6 +424,12 @@ router.post('/install', verifyToken, async (req, res) => {
   try {
     const user = await User.findOne({ uid }).lean();
     const existingGithub = user?.githubIntegration || {};
+    if (!existingGithub.username) {
+      return res.status(400).json({ message: 'Connect your GitHub account to Zync first, then install the app.' });
+    }
+    if (!(await canUseInstallation(existingGithub, installationId))) {
+      return res.status(403).json({ message: 'This GitHub installation does not belong to your GitHub account.' });
+    }
 
     const updatedUser = await User.findOneAndUpdate(
       { uid },
@@ -878,7 +885,7 @@ router.get('/readme', verifyToken, async (req, res) => {
   }
 
   try {
-    const cacheKey = `gh:readme:${owner}:${repo}`;
+    const cacheKey = `gh:readme:${uid}:${owner}:${repo}`;
     const cached = await cache.getJson(cacheKey);
     if (cached !== null) return res.send(cached);
 

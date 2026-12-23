@@ -3,8 +3,6 @@
  *  1. /api/sessions/batch only exposes self + teammates, with caps
  *  2. array updates are atomic ($push/$pull/$addToSet), not read-modify-write
  *  3. project broadcasts are scoped to owner/team, not global io.emit
- *  4. legacy GitHub webhook: 202 fast, de-duplicated, scoped to linked project,
- *     LLM only used when the cheap parser finds nothing
  */
 const request = require('supertest');
 const express = require('express');
@@ -19,8 +17,6 @@ const mockUser = {
 const mockTask = { findOne: jest.fn(), updateOne: jest.fn(async () => ({})) };
 const mockStep = { find: jest.fn() };
 const mockSessionInsert = jest.fn(async () => ({}));
-const mockFindLinkedProject = jest.fn();
-const mockAnalyzeCommit = jest.fn();
 
 jest.mock('../models/Session', () => ({ find: (...a) => mockSession.find(...a), insertMany: (...a) => mockSessionInsert(...a) }));
 jest.mock('../models/Team', () => ({ find: (...a) => mockTeam.find(...a), updateMany: (...a) => mockTeam.updateMany(...a) }));
@@ -46,11 +42,6 @@ jest.mock('../middleware/authMiddleware', () =>
   })
 );
 jest.mock('../middleware/verifyGithub', () => (req, res, next) => next());
-jest.mock('../services/githubWebhookWorker', () => ({ findLinkedProject: (...a) => mockFindLinkedProject(...a) }));
-jest.mock('../utils/commitAnalysisService', () => ({
-  ...jest.requireActual('../utils/commitAnalysisService'),
-  analyzeCommit: (...a) => mockAnalyzeCommit(...a),
-}));
 jest.mock('../utils/projectHelper', () => ({
   getProjectWithSteps: jest.fn(async (id) => ({ id: String(id), ownerUid: 'owner', team: ['mate'] })),
 }));
@@ -165,91 +156,5 @@ describe('scoped project broadcasts', () => {
     expect(emitToProjectMembers(io, {}, 'e', {})).toBe(0);
     expect(io.to).not.toHaveBeenCalled();
     expect(emitToProjectMembers(null, { ownerUid: 'o' }, 'e', {})).toBe(0);
-  });
-});
-
-describe('legacy GitHub webhook (/api/webhooks/github)', () => {
-  const buildApp = () => {
-    const emit = jest.fn();
-    const io = { to: jest.fn(() => ({ emit })), emit: jest.fn() };
-    const app = express();
-    app.use(express.json());
-    app.set('io', io);
-    const router = require('../routes/webhookRoutes');
-    router.__resetDeliveries();
-    app.use('/api/webhooks', router);
-    return { app, io, emit };
-  };
-  const push = (message, extra = {}) => ({
-    repository: { full_name: 'o/r', id: 1 },
-    sender: { login: 'dev' },
-    commits: [{ id: 'c1', message, url: 'u', timestamp: new Date().toISOString() }],
-    ...extra,
-  });
-  const settle = () => new Promise((r) => setTimeout(r, 60));
-
-  beforeEach(() => {
-    mockFindLinkedProject.mockResolvedValue({ _id: 'p1', name: 'P', ownerUid: 'owner', team: ['mate'] });
-    mockStep.find.mockReturnValue({ select: () => ({ lean: async () => [{ _id: 's1' }, { _id: 's2' }] }) });
-    mockTask.findOne.mockReturnValue(leanChain({ _id: 't1', stepId: 's1', displayId: 'TASK-12', status: 'To Do', title: 'T' }));
-  });
-
-  test('responds 202 immediately and applies the commit scoped to the project steps', async () => {
-    const { app, io } = buildApp();
-    const res = await request(app).post('/api/webhooks/github').set('x-github-event', 'push').set('x-github-delivery', 'd1').send(push('fix TASK-12 done'));
-    expect(res.status).toBe(202);
-    await settle();
-    // lookups are restricted to the linked project's steps
-    const [query] = mockTask.findOne.mock.calls[0];
-    expect(query.stepId).toEqual({ $in: ['s1', 's2'] });
-    expect(mockTask.updateOne).toHaveBeenCalledTimes(1);
-    // only owner/team are notified
-    expect(io.to).toHaveBeenCalledWith(['owner', 'mate']);
-    expect(io.emit).not.toHaveBeenCalled();
-  });
-
-  test('the LLM is NOT called when the cheap parser finds a task id', async () => {
-    const { app } = buildApp();
-    await request(app).post('/api/webhooks/github').set('x-github-event', 'push').set('x-github-delivery', 'd2').send(push('implement TASK-12'));
-    await settle();
-    expect(mockAnalyzeCommit).not.toHaveBeenCalled();
-  });
-
-  test('the LLM is used as a fallback only when nothing else matches', async () => {
-    mockAnalyzeCommit.mockResolvedValue({ found: false, id: null });
-    mockTask.findOne.mockReturnValue(leanChain(null));
-    const { app } = buildApp();
-    await request(app).post('/api/webhooks/github').set('x-github-event', 'push').set('x-github-delivery', 'd3').send(push('refactor the thing'));
-    await settle();
-    expect(mockAnalyzeCommit).toHaveBeenCalledTimes(1);
-    expect(mockTask.updateOne).not.toHaveBeenCalled();
-  });
-
-  test('a redelivered (duplicate) delivery id is ignored', async () => {
-    const { app } = buildApp();
-    await request(app).post('/api/webhooks/github').set('x-github-event', 'push').set('x-github-delivery', 'dup').send(push('TASK-12'));
-    await settle();
-    mockTask.updateOne.mockClear();
-    const again = await request(app).post('/api/webhooks/github').set('x-github-event', 'push').set('x-github-delivery', 'dup').send(push('TASK-12'));
-    expect(again.status).toBe(200);
-    expect(again.body.message).toMatch(/duplicate/i);
-    await settle();
-    expect(mockTask.updateOne).not.toHaveBeenCalled();
-  });
-
-  test('pushes for a repository with no linked project change nothing', async () => {
-    mockFindLinkedProject.mockResolvedValue(null);
-    const { app } = buildApp();
-    const res = await request(app).post('/api/webhooks/github').set('x-github-event', 'push').set('x-github-delivery', 'd5').send(push('TASK-12'));
-    expect(res.status).toBe(202);
-    await settle();
-    expect(mockTask.findOne).not.toHaveBeenCalled();
-    expect(mockTask.updateOne).not.toHaveBeenCalled();
-  });
-
-  test('non-push events are ignored with 200', async () => {
-    const { app } = buildApp();
-    const res = await request(app).post('/api/webhooks/github').set('x-github-event', 'issues').send({});
-    expect(res.status).toBe(200);
   });
 });

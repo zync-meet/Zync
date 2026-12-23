@@ -51,17 +51,23 @@ Write together in a block-based editor and see each other's changes as you type.
 </div>
 <br/>
 
-### 🤖 Multimodal AI Partner
-Zync integrates with **Kilo Code Gateway** (primary architecture agent) and **Groq** (fast task generation & commit analysis) as AI co-pilots.
-- **Architecture Agent:** Natural-language chat → structured JSON architecture maps via Kilo Gateway (`kilo-auto/free`).
-- **Project Architect:** Instant project scaffolding with tasks & deliverables via Groq ultra-low-latency inference.
-- **Commit Analysis:** GitHub webhook integration uses Groq to summarize architectural impact of commits.
+### 🐙 GitHub, Both Ways
+- **Issues:** open Issues become tasks. After that, closing an Issue finishes its task, and finishing a task closes its Issue.
+- **Pull requests:** opening one moves its task to *PR Raised*, and merging it moves the task to *Done*.
+- **Commits:** write `TASK-12` in a commit message to link it, or `Fixes TASK-12` to finish the task.
+
+### 🤖 AI That Asks First
+- **Architecture from your code:** Zync reads the main files of your repository and draws how it is built.
+- **Task ideas:** AI suggests the next tasks. Only the ones you pick are added.
+- **Architecture assistant:** ask questions or ask for changes. You decide whether to apply them to the diagram.
+
+When the AI cannot answer, Zync says so. It never fills the gap with a made-up result. AI services: Kilo, Groq and Gemini ([setup](docs/guides/GITHUB_APP_AND_AI_SETUP.md)).
 
 ### ⚡️ Real-Time Sync
 Zync utilizes **Yjs** (a high-performance CRDT implementation) and **WebSockets** to keep documents and boards in sync across collaborators in real time without merge conflicts.
 
 ### ✅ Tasks, Meetings & Calendar
-Plan work on a drag-and-drop board with owners, due dates, priorities, labels, subtasks and comments. Schedule meetings, get reminders, and see everything in one calendar that can sync with Google Calendar. GitHub commits can update the tasks they belong to.
+Plan work on a drag-and-drop board with owners, due dates, priorities, labels, subtasks and comments. Schedule meetings, get reminders, and see everything in one calendar that can sync with Google Calendar.
 
 <br/>
 <div align="center">
@@ -92,7 +98,7 @@ Zync is built using enterprise-grade, modern open-source tools:
 - **Real-Time Engine**: Built on **Yjs** for conflict-free replicated data types (CRDTs), ensuring all clients stay perfectly in sync. **Socket.IO** handles the bidirectional transport layer.
 - **Backend**: A robust **Node.js/Express** API that handles authentication, REST endpoints, and orchestration.
 - **Database Layer**: **Prisma** handles complex relational data, while **MongoDB (Mongoose)** manages unstructured document data. **Redis** acts as our high-performance pub/sub and caching layer.
-- **AI Engine**: Kilo Code Gateway (architecture agent chat) + Groq SDK (project scaffolding & commit analysis).
+- **AI Engine**: Groq, Kilo Code Gateway and Gemini, tried in turn.
 
 ---
 
@@ -159,6 +165,7 @@ Dive deeper into Zync's internals by exploring our comprehensive documentation i
 
 **Guides & Audits**
 - 🚀 [Performance Audit](docs/audit/PERFORMANCE_AUDIT.md)
+- 🐙 [GitHub App and AI Setup](docs/guides/GITHUB_APP_AND_AI_SETUP.md)
 - 🔑 [LinkedIn Login Guide](docs/guides/LINKEDIN_LOGIN_GUIDE.md)
 - ☁️ [Oracle VM Setup](docs/guides/ORACLE_VM_SETUP.md)
 
@@ -168,10 +175,10 @@ Dive deeper into Zync's internals by exploring our comprehensive documentation i
 
 - [x] Block Notes Editor
 - [x] Real-time CRDT Sync
-- [x] Kilo Gateway Architecture Agent
+- [x] AI Architecture, Task Ideas & Assistant
 - [x] Task Board with Comments, Subtasks & Due Dates
 - [x] Meetings, Calendar & Google Calendar Sync
-- [ ] GitHub Issues & Pull Request Sync
+- [x] GitHub Issues & Pull Request Sync
 - [ ] Canvas inside Notes
 - [ ] Offline Mode
 - [ ] Desktop App (Electron/Tauri)
