@@ -76,7 +76,6 @@ Zync integrates several advanced services to automate project management and pro
 
 ### Web Scraping & Orchestration
 - **Puppeteer** (`puppeteer`, `puppeteer-extra-plugin-stealth`): Used for headless browser automation (e.g., the Design Inspiration service scraping Behance/Dribbble).
-- **Cheerio** (`cheerio`): For lightweight, fast HTML parsing and metadata extraction.
 
 ### Third-Party API Integrations
 - **GitHub API** (`octokit`): Enables Zync's bidirectional Kanban sync, allowing tasks to reflect automatically as GitHub Issues and PRs.

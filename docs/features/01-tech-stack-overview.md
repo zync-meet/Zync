@@ -55,7 +55,7 @@ Complete breakdown of every technology, framework, library, and SDK used across 
 │                                                        │
 │ AI:        groq-sdk 0.36 + Kilo Code Gateway (REST)    │
 │ Scrape:    puppeteer 25 + puppeteer-extra-stealth      │
-│            cheerio 1 + rss-parser 3                    │
+│            rss-parser 3                                │
 │                                                        │
 │ Integrations:                                          │
 │   GitHub:   octokit 5                                  │
@@ -211,7 +211,6 @@ Complete breakdown of every technology, framework, library, and SDK used across 
 | `puppeteer` | ^25.6.0 | Headless browser |
 | `puppeteer-extra` | ^3.3.6 | Puppeteer plugins |
 | `puppeteer-extra-plugin-stealth` | ^2.10.4 | Stealth evasion |
-| `cheerio` | ^1.0.0-rc.12 | HTML parsing |
 | `rss-parser` | ^3.13.0 | RSS feed parsing |
 
 ### Integrations

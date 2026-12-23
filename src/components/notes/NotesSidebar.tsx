@@ -258,7 +258,7 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
 
   const handleDuplicateNote = async (noteId: string) => {
     try {
-      await duplicateNote(noteId, null, userId);
+      await duplicateNote(noteId);
       toast.success("Note duplicated");
       onRefresh();
     } catch (error) {
@@ -336,7 +336,8 @@ export const NotesSidebar: React.FC<NotesSidebarProps> = ({
   const handlePaste = async (targetFolderId: string | null) => {
     if (!clipboardNoteId) {return;}
     try {
-      await duplicateNote(clipboardNoteId, targetFolderId, userId);
+      const copy = await duplicateNote(clipboardNoteId);
+      if (targetFolderId) {await updateNote(copy.id, { folderId: targetFolderId });}
       toast.success("Note pasted");
       onRefresh();
 
