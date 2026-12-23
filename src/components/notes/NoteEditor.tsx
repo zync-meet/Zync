@@ -79,7 +79,8 @@ import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/mantine';
 import '@blocknote/mantine/style.css';
 import { updateNote, Note } from '../../services/notesService';
-import { fetchProjects, createQuickTask, Project, TaskSearchResult } from '../../api/projects';
+import { fetchProjects, Project, TaskSearchResult } from '../../api/projects';
+import { createTask } from '../../api/tasks';
 import { cn } from '@/lib/utils';
 
 import { useNotePresence } from '@/hooks/useNotePresence';
@@ -89,10 +90,10 @@ import { EditorHeader } from './editor/EditorHeader';
 import { TaskDialogs } from './editor/TaskDialogs';
 
 import * as Y from 'yjs';
-import { IndexeddbPersistence } from 'y-indexeddb';
 import { Awareness } from 'y-protocols/awareness';
-import { SocketIOProvider } from '../../lib/SocketIOProvider';
-import { NOTE_FRAGMENT, blocksToUpdate, createSeed, isBlank, localCopyLoaded, toBlocks } from '../../lib/noteSeed';
+import { getColorForUser } from '@/lib/user-color';
+import { useLiveNote, type LiveNoteKind } from '@/hooks/useLiveNote';
+import { NOTE_FRAGMENT, blocksToUpdate, createSeed, isBlank, toBlocks } from '../../lib/noteSeed';
 
 interface NoteEditorProps {
   note: Note;
@@ -100,30 +101,6 @@ interface NoteEditorProps {
   onUpdate: (note: Note) => void;
   className?: string;
 }
-
-const COLLABORATOR_COLORS = [
-  '#ef4444',
-  '#f97316',
-  '#eab308',
-  '#22c55e',
-  '#14b8a6',
-  '#3b82f6',
-  '#8b5cf6',
-  '#ec4899',
-  '#06b6d4',
-  '#a855f7',
-];
-
-export const getColorForUser = (userId: string): string => {
-  let hash = 0;
-  for (let i = 0; i < userId.length; i++) {
-    hash = userId.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return COLLABORATOR_COLORS[Math.abs(hash) % COLLABORATOR_COLORS.length];
-};
-
-
-
 
 const NoteEditorInner: React.FC<
   NoteEditorProps & {
@@ -356,7 +333,7 @@ const NoteEditorInner: React.FC<
 
   const handleCreateTask = async (projectId: string) => {
     try {
-      await createQuickTask(projectId, selectedTaskText);
+      await createTask(projectId, null, { title: selectedTaskText.trim().slice(0, 200) });
       toast.success('Task created in project!');
       setTaskDialogOpen(false);
     } catch (e) {
@@ -470,124 +447,15 @@ const NoteEditorInner: React.FC<
 
 
 
-const CONNECT_GRACE_MS = 5000;
-
-interface NoteView {
-  doc: Y.Doc;
-  provider: { awareness: Awareness };
-  isEditable: boolean;
-  notice?: string;
-}
+const TEXT_NOTE: LiveNoteKind = {
+  createSeed,
+  hasContent: (doc) => doc.getXmlFragment(NOTE_FRAGMENT).length > 0,
+  preview: (content) => blocksToUpdate(toBlocks(content)),
+  isBlank: (content) => isBlank(toBlocks(content)),
+};
 
 const NoteEditor: React.FC<NoteEditorProps> = (props) => {
-  const { note, user } = props;
-  const [view, setView] = useState<NoteView | null>(null);
-  const [isDenied, setIsDenied] = useState(false);
-
-  // Read when needed, without restarting the session every time the list refreshes.
-  const noteRef = useRef(note);
-  noteRef.current = note;
-
-  useEffect(() => {
-    const ydoc = new Y.Doc();
-    // "v2": documents that started from the server's copy. Copies made by older
-    // versions have an unrelated history and would duplicate the text if merged.
-    const localCopy = new IndexeddbPersistence(`zync-note-v2-${note.id}`, ydoc);
-    let provider: SocketIOProvider | null = null;
-    let previewDoc: Y.Doc | null = null;
-    let graceTimer: ReturnType<typeof setTimeout> | null = null;
-    let cancelled = false;
-
-    setView(null);
-    setIsDenied(false);
-
-    /** Read-only view of saved content, in a throwaway document. */
-    const showPreview = (content: unknown, notice?: string) => {
-      previewDoc?.destroy();
-      previewDoc = new Y.Doc();
-      Y.applyUpdate(previewDoc, blocksToUpdate(toBlocks(content)));
-      setView({
-        doc: previewDoc,
-        provider: { awareness: new Awareness(previewDoc) },
-        isEditable: false,
-        notice,
-      });
-    };
-
-    const start = async () => {
-      await localCopyLoaded(localCopy);
-      if (cancelled) {
-        return;
-      }
-
-      const live = new SocketIOProvider(
-        note.id,
-        ydoc,
-        {
-          name: user.displayName || 'Anonymous',
-          color: getColorForUser(user.uid),
-          uid: user.uid,
-        },
-        {
-          createSeed: (content) => createSeed(note.id, content),
-          onSynced: (level) => {
-            if (graceTimer) {
-              clearTimeout(graceTimer);
-            }
-            setIsDenied(false);
-            setView({ doc: ydoc, provider: live, isEditable: level !== 'viewer' });
-          },
-          onPreview: (content) => {
-            if (graceTimer) {
-              clearTimeout(graceTimer);
-            }
-            showPreview(content);
-          },
-          onDenied: () => {
-            if (graceTimer) {
-              clearTimeout(graceTimer);
-            }
-            setView(null);
-            setIsDenied(true);
-          },
-          onError: (message) => toast.error(message),
-        }
-      );
-      provider = live;
-
-      graceTimer = setTimeout(() => {
-        if (live.synced) {
-          return;
-        }
-        const current = noteRef.current;
-        if (ydoc.getXmlFragment(NOTE_FRAGMENT).length > 0) {
-          const role = current.ownerId === user.uid ? 'owner' : current.myAccess;
-          setView({
-            doc: ydoc,
-            provider: live,
-            isEditable: role === 'owner' || role === 'editor',
-            notice: "You're offline. Changes are kept on this device and sync when you reconnect.",
-          });
-        } else if (!isBlank(toBlocks(current.content))) {
-          // Editing this copy could overwrite newer text, so it is read-only.
-          showPreview(current.content, "Can't reach the server. Showing the last saved version, read-only.");
-        }
-      }, CONNECT_GRACE_MS);
-    };
-
-    start();
-
-    return () => {
-      cancelled = true;
-      if (graceTimer) {
-        clearTimeout(graceTimer);
-      }
-      provider?.destroy();
-      localCopy.destroy();
-      previewDoc?.destroy();
-      ydoc.destroy();
-    };
-  }, [note.id, user.uid, user.displayName]);
+  const { view, isDenied } = useLiveNote(props.note, props.user, TEXT_NOTE);
 
   if (isDenied) {
     return (

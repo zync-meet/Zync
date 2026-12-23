@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { createTask, TaskChanges } from '@/api/tasks';
+import { QUEUED } from '@/lib/outbox';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -54,13 +55,13 @@ export const NewTaskDialog = ({
     if (!title.trim() || !project || saving) {return;}
     setSaving(true);
     try {
-      await createTask(project, step === AUTO_STEP ? null : step, {
+      const answer = await createTask(project, step === AUTO_STEP ? null : step, {
         title: title.trim(),
         ...(description.trim() ? { description } : {}),
         ...(status ? { status } : {}),
         ...fields,
       });
-      toast.success('Task created');
+      toast.success(answer === QUEUED ? 'Saved on this device. It is sent when you are online.' : 'Task created');
       onOpenChange(false);
       onCreated?.();
     } catch (error) {

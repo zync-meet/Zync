@@ -22,6 +22,9 @@ const MAX_COMMENT = 5000;
 const MAX_SUBTASK = 200;
 const MAX_SUBTASKS = 50;
 
+/** The app chooses the id itself, so a task made offline can be changed before it is sent, and sending twice makes one. */
+const chosenId = (body) => (typeof body?.id === 'string' && /^[a-f0-9]{24}$/.test(body.id) ? body.id : undefined);
+
 const cleanText = (value, max, what) => {
   if (typeof value !== 'string' || !value.trim()) throw new RequestError(400, `${what} is required`);
   if (value.trim().length > max) throw new RequestError(400, `${what} can be at most ${max} characters`);
@@ -88,6 +91,7 @@ router.post('/:projectId/steps/:stepId/tasks', authMiddleware, handle(async (req
     project,
     step,
     requesterUid: req.user.uid,
+    id: chosenId(req.body),
     fields,
     assigneeUid: req.body.assignedTo,
   });
@@ -104,6 +108,7 @@ router.post('/:projectId/quick-task', authMiddleware, handle(async (req, res) =>
     project,
     step,
     requesterUid: req.user.uid,
+    id: chosenId(req.body),
     fields,
     assigneeUid: req.body.assignedTo,
   });
@@ -174,7 +179,10 @@ router.post('/:projectId/tasks/:taskId/comments', authMiddleware, handle(async (
   const text = cleanText(req.body?.text, MAX_COMMENT, 'Comment');
   const authorId = req.user.uid;
   const { project, task } = await tasks.loadTask(req.params.projectId, req.params.taskId, authorId);
-  const comment = await TaskComment.create({ taskId: task._id, authorId, text });
+  const id = chosenId(req.body);
+  const earlier = id && (await TaskComment.findOne({ _id: id, taskId: task._id, authorId }).lean());
+  if (earlier) return res.status(201).json((await withAuthors([earlier]))[0]);
+  const comment = await TaskComment.create({ ...(id ? { _id: id } : {}), taskId: task._id, authorId, text });
   await refreshCommentCount(req, project, task._id);
 
   const earlierAuthors = await TaskComment.distinct('authorId', { taskId: task._id });

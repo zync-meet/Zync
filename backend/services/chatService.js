@@ -15,6 +15,7 @@ const files = require('./chatFiles');
 const { notify, markGroupRead } = require('./notificationService');
 const { describePeople, relatedUids } = require('./peopleService');
 const { socketsIn } = require('../sockets/cluster');
+const { invalidateProjectCache } = require('../utils/projectCache');
 const { RequestError } = require('../utils/requestError');
 const { escapeRegExp } = require('../utils/regexUtils');
 
@@ -221,9 +222,9 @@ const send = async (uid, chatId, input = {}) => {
     }
   }
   const project = type === 'project-invite' && mongoose.isValidObjectId(input.projectId)
-    ? await Project.findOne({ _id: String(input.projectId), $or: [{ ownerUid: uid }, { team: uid }] }).select('name ownerUid').lean()
+    ? await Project.findOne({ _id: String(input.projectId), ownerUid: uid }).select('name ownerUid').lean()
     : null;
-  if (type === 'project-invite' && !project) throw new RequestError(400, 'Project not found');
+  if (type === 'project-invite' && !project) throw new RequestError(403, 'Only the owner of a project can invite people to it');
 
   const sender = await User.findOne({ uid }).select('displayName email photoURL').lean();
   const delivered = chat.type === 'direct' && (await isOnline(chat.other));
@@ -369,6 +370,36 @@ const search = async (uid, query, chatId) => {
   return found.filter((message) => !(clearedAt.get(message.chatId) >= message.createdAt)).map(toClient);
 };
 
+/**
+ * Accepts an invitation to a project. It works once, so somebody who is removed
+ * later cannot come back with an old invitation.
+ */
+const joinProject = async (uid, messageId) => {
+  const { message, chat } = await openMessage(uid, messageId);
+  if (message.type !== 'project-invite' || message.receiverId !== uid) throw new RequestError(400, 'This is not an invitation for you');
+  if (message.inviteUsedAt) throw new RequestError(409, 'This invitation was already used');
+  const project = await Project.findOneAndUpdate(
+    { _id: message.projectId, ownerUid: message.senderId },
+    { $addToSet: { team: uid } },
+    { new: true }
+  ).lean();
+  if (!project) throw new RequestError(404, 'This project no longer exists');
+  await change(chat, message._id, { $set: { inviteUsedAt: new Date() } });
+  invalidateProjectCache(project);
+  emit([project.ownerUid, ...project.team], 'chats-changed', {});
+  return { projectId: String(project._id) };
+};
+
+/** The newest photos and files of a chat. */
+const sharedFiles = async (uid, chatId) => {
+  await openChat(uid, chatId);
+  const messages = await Message.find({ ...visible(chatId, await stateOf(uid, chatId)), type: { $in: ['image', 'file'] }, deletedAt: null })
+    .sort({ _id: -1 })
+    .limit(60)
+    .lean();
+  return messages.map(toClient);
+};
+
 const unreadCount = async (uid) => (await listChats(uid)).reduce((sum, chat) => sum + chat.unread, 0);
 
 // Groups
@@ -487,6 +518,7 @@ module.exports = {
   emit,
   forgetPerson,
   history,
+  joinProject,
   listChats,
   markRead,
   openChat,
@@ -496,5 +528,6 @@ module.exports = {
   renameGroup,
   search,
   send,
+  sharedFiles,
   unreadCount,
 };

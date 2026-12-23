@@ -3,29 +3,12 @@
  */
 import * as Y from 'yjs';
 import { IndexeddbPersistence } from 'y-indexeddb';
+import { localCopyLoaded } from './local-copy';
 import { BlockNoteEditor, type PartialBlock } from '@blocknote/core';
 import { blocksToYDoc } from '@blocknote/core/yjs';
 
 /** Name of the fragment the editor is bound to. */
 export const NOTE_FRAGMENT = 'document';
-
-const LOCAL_LOAD_TIMEOUT_MS = 3000;
-
-/** Resolves once the browser's copy is loaded, or soon after if storage is blocked. */
-export const localCopyLoaded = (persistence: IndexeddbPersistence): Promise<void> =>
-  new Promise((resolve) => {
-    // The package's typings leave out its event emitter.
-    const events = persistence as unknown as {
-      synced: boolean;
-      once: (event: 'synced', callback: () => void) => void;
-    };
-    if (events.synced) { resolve(); return; }
-    const timer = setTimeout(resolve, LOCAL_LOAD_TIMEOUT_MS);
-    events.once('synced', () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
 
 /** Notes hold editor blocks, plain text (old mobile editor), or an empty object. */
 export const toBlocks = (content: unknown): PartialBlock[] => {

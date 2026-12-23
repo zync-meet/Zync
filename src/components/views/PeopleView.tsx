@@ -104,8 +104,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { formatDistanceToNow } from 'date-fns';
-import MessagesPage from './MessagesPage';
-import ChatView from './ChatView';
+import { QuickChat } from '@/components/chat/QuickChat';
+import { toPerson } from '@/lib/chat';
 import { getLogoById, getDeterministicLogoId } from '@/lib/team-logos';
 import { TeamManagement } from '@/components/team/TeamManagement';
 import { TeamSettingsSidebar } from './team/TeamSettingsSidebar';
@@ -164,6 +164,7 @@ import { useMe } from '@/hooks/useMe';
 
 const PeopleView = ({
   users: propUsers,
+  onMessages,
   userStatuses,
   onChat,
   isPreview,
@@ -327,7 +328,6 @@ const PeopleView = ({
   const [inviteLoading, setInviteLoading] = useState(false);
   const [createTeamOpen, setCreateTeamOpen] = useState(false);
   const [joinTeamOpen, setJoinTeamOpen] = useState(false);
-  const [showMessages, setShowMessages] = useState(false);
 
   const [sidebarWidth, setSidebarWidth] = useState(256);
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -473,19 +473,12 @@ const PeopleView = ({
                   {myTeams.map((team) =>
                     (() => {
                       const logoId = team.logoId || getDeterministicLogoId(team.id);
-                      const {
-                        icon: TeamLogoIcon,
-                        fgColor,
-                        bgColor,
-                        borderColor,
-                      } = getLogoById(logoId);
                       return (
                         <div
                           key={team.id}
                           onClick={() => {
                             setTeamInfo(team);
                             setQuickChatUser(null);
-                            setShowMessages(false);
                           }}
                           className={cn(
                             'flex items-center rounded-md transition-all cursor-pointer select-none border border-transparent',
@@ -675,7 +668,7 @@ const PeopleView = ({
               </h1>
               <Button
                 className="gap-2 bg-foreground text-background hover:bg-foreground/90 border border-border/10"
-                onClick={() => setShowMessages(true)}
+                onClick={onMessages}
               >
                 <MessageSquare className="w-4 h-4" />
                 All Messages
@@ -750,16 +743,17 @@ const PeopleView = ({
           
           <div 
             className={cn(
-              "absolute inset-0 z-50 flex flex-col bg-[#121212] transition-transform duration-300 ease-in-out",
+              "absolute inset-0 z-50 flex flex-col bg-background transition-transform duration-300 ease-in-out",
               quickChatUser ? "translate-x-0" : "translate-x-full"
             )}
           >
             {quickChatUser && (
-              <ChatView
-                selectedUser={quickChatUser}
-                currentUserData={userData}
-                isQuickChat={true}
-                onOpenFullChat={() => {
+              <QuickChat
+                me={toPerson({ uid: currentUser?.uid || '', displayName: userData?.displayName || currentUser?.displayName || undefined, photoURL: currentUser?.photoURL || undefined })}
+                person={toPerson(quickChatUser)}
+                online={userStatuses[quickChatUser.uid]?.status === 'online'}
+                onClose={() => setQuickChatUser(null)}
+                onOpenFull={() => {
                   onChat(quickChatUser);
                   setQuickChatUser(null);
                 }}
@@ -768,22 +762,6 @@ const PeopleView = ({
           </div>
         </div>
 
-          {/* Messages Overlay */}
-          <div
-            className={cn(
-              'absolute inset-0 bg-background/50 backdrop-blur-xl z-50 transition-transform duration-300 ease-in-out will-change-transform shadow-elevation5',
-              showMessages
-                ? 'translate-x-0 pointer-events-auto'
-                : 'translate-x-full pointer-events-none'
-            )}
-          >
-            <MessagesPage
-              users={users}
-              currentUser={currentUser}
-              userStatuses={userStatuses}
-              onNavigateBack={() => setShowMessages(false)}
-            />
-          </div>
         </div>
       </div>
 

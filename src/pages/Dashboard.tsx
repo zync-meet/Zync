@@ -74,8 +74,10 @@
  * ============================================================================
  */
 import { useIsMobile } from "@/hooks/use-mobile";
-import DesktopView from "@/components/views/DesktopView";
-import MobileView from "@/components/views/MobileView";
+import { lazyView } from "@/lib/lazy-view";
+
+const DesktopView = lazyView(() => import("@/components/views/DesktopView"));
+const MobileView = lazyView(() => import("@/components/views/MobileView"));
 
 const Dashboard = () => {
   // What: Hook to detect if the user's viewport is currently mobile-sized.

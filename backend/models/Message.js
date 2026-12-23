@@ -106,6 +106,7 @@ const messageSchema = new mongoose.Schema(
       default: undefined,
     },
     reactions: { type: [{ _id: false, emoji: String, users: [String] }], default: [] },
+    inviteUsedAt: Date,
     editedAt: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
 

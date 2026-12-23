@@ -101,7 +101,9 @@ router.post('/groups', answer((uid, { body }) => chatService.createGroup(uid, bo
 router.patch('/messages/:id', answer((uid, { params, body }) => chatService.edit(uid, params.id, body?.text)));
 router.delete('/messages/:id', answer((uid, { params }) => chatService.remove(uid, params.id)));
 router.post('/messages/:id/reactions', answer((uid, { params, body }) => chatService.react(uid, params.id, body?.emoji)));
+router.post('/messages/:id/join', answer((uid, { params }) => chatService.joinProject(uid, params.id)));
 
+router.get('/:chatId/files', answer((uid, { params }) => chatService.sharedFiles(uid, params.chatId)));
 router.post('/:chatId/messages', answer((uid, { params, body }) => chatService.send(uid, params.chatId, body)));
 router.post('/:chatId/read', answer((uid, { params }) => chatService.markRead(uid, params.chatId)));
 router.post('/:chatId/clear', answer((uid, { params }) => chatService.clear(uid, params.chatId)));

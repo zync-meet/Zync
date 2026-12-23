@@ -78,6 +78,8 @@ const mongoose = require('mongoose');
 const noteSchema = new mongoose.Schema(
   {
     title:   { type: String, default: 'Untitled' },
+    // A canvas is a drawing; it is shared, moved and synced exactly like a text note.
+    kind:    { type: String, enum: ['text', 'canvas'], default: 'text' },
     content: { type: mongoose.Schema.Types.Mixed, default: null },
 
     ownerId:    { type: String, required: true },

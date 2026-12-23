@@ -121,6 +121,8 @@ const corsOptions = createCorsOptions({
 
 const server = http.createServer(app);
 const io = new Server(server, {
+  // Room for the images of a canvas; see MAX_YJS_UPDATE_BYTES in noteSocketHandler.
+  maxHttpBufferSize: 5 * 1024 * 1024,
   cors: {
     origin: allowedOrigins,
     methods: ['GET', 'POST'],

@@ -139,7 +139,7 @@ const init = (noteId, update) =>
     const seed = new Uint8Array(update);
     const check = new Y.Doc();
     Y.applyUpdate(check, seed); // throws if malformed
-    const valid = check.getXmlFragment('document').length > 0;
+    const valid = check.getXmlFragment('document').length > 0 || check.getMap('canvas').size > 0;
     check.destroy();
     if (!valid) throw new Error('Empty initial document');
 
@@ -170,4 +170,10 @@ const flushAll = () =>
     [...entries.keys()].map((noteId) => enqueue(noteId, (entry) => flushEntry(noteId, entry)))
   );
 
-module.exports = { load, init, append, flush, flushAll };
+/** A copy of the live document of a note, with every edit so far. */
+const snapshot = async (noteId) => {
+  const loaded = await load(noteId);
+  return loaded?.state ? Buffer.from(loaded.state) : null;
+};
+
+module.exports = { snapshot, load, init, append, flush, flushAll };

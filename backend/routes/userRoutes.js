@@ -74,6 +74,7 @@
  * ============================================================================
  */
 const express = require('express');
+const chatService = require('../services/chatService');
 const crypto = require('crypto');
 const router = express.Router();
 const { checkPin, setPin } = require('../services/securityPin');
@@ -334,43 +335,26 @@ router.get('/detect-location', verifyToken, async (req, res) => {
   }
 });
 
-router.get('/search', verifyToken, async (req, res) => {
-  const rawQuery = req.query.query;
-  if (typeof rawQuery !== 'string' || !rawQuery.trim()) return res.json([]);
-  // Escape user input (a bare '(' used to 500, and crafted patterns can burn DB CPU)
-  // and cap its length.
-  const query = rawQuery.trim().slice(0, 64);
-
-  try {
-    const currentUserUid = req.user.uid;
-    const searchLower = escapeRegExp(query.toLowerCase());
-
-    const users = await User.find({
-      uid: { $ne: currentUserUid },
-      $or: [
-        { displayName: { $regex: searchLower, $options: 'i' } },
-        { email: { $regex: searchLower, $options: 'i' } },
-        { firstName: { $regex: searchLower, $options: 'i' } },
-        { lastName: { $regex: searchLower, $options: 'i' } },
-      ],
-    })
-      .select('uid displayName email photoURL status lastSeen teamMemberships')
-      .limit(200)
-      .lean();
-
-    const { items, pagination } = paginateArray(
-      normalizeDocs(users),
-      req.query,
-      { defaultLimit: 20, maxLimit: 100 }
-    );
-    setPaginationHeaders(res, pagination);
-
-    res.json(items);
-  } catch (error) {
-    console.error('Error searching users:', error);
-    res.status(500).json({ message: 'Server error during search' });
-  }
-});
+/**
+ * Finds people to send a chat request to: by part of the name, or by the full
+ * email address. Addresses are never shown, so nobody can collect them here.
+ */
+router.get('/search', verifyToken, handleErrors(async (req, res) => {
+  const query = typeof req.query.query === 'string' ? req.query.query.trim().slice(0, 100) : '';
+  if (query.length < 2) return res.json([]);
+  const pattern = escapeRegExp(query);
+  const users = await User.find({
+    uid: { $ne: req.user.uid },
+    $or: [
+      { displayName: { $regex: pattern, $options: 'i' } },
+      { email: { $regex: `^${pattern}$`, $options: 'i' } },
+    ],
+  })
+    .select('uid displayName photoURL')
+    .limit(20)
+    .lean();
+  res.json(users.map(({ uid, displayName, photoURL }) => ({ uid, displayName: displayName || 'Zync user', photoURL })));
+}));
 
 router.post('/chat-request', verifyToken, async (req, res) => {
   const { recipientId, message } = req.body;
@@ -479,6 +463,13 @@ router.post('/chat-request/respond', verifyToken, async (req, res) => {
         { uid: senderId },
         { $addToSet: { connections: recipientUid } }
       );
+      // What was written with the request becomes the first message of the chat.
+      const { message } = chatRequests[requestIndex];
+      if (message) {
+        await chatService
+          .send(senderId, chatService.directId(senderId, recipientUid), { text: String(message) })
+          .catch((error) => console.error('[Chat] Could not add the request message:', error.message));
+      }
     }
 
     res.json({ message: `Request ${status}` });

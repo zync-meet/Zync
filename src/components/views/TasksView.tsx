@@ -75,13 +75,12 @@
  */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { fetchProjects, Project } from '@/api/projects';
+import { updateTask } from '@/api/tasks';
 import { Terminal, Layout, ExternalLink, Inbox, Plus } from 'lucide-react';
 import { Github } from '@/components/ui/GithubIcon';;
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
-import { API_BASE_URL } from '@/lib/utils';
-import { auth } from '@/lib/firebase';
 import { GitCommandsDrawer } from './GitCommandsDrawer';
 import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
@@ -175,31 +174,7 @@ const TasksView = ({ currentUser, users = [] }: TasksViewProps) => {
     }
 
     try {
-      const projectId = task.projectId;
-      const stepId = task.stepId;
-      const taskId = task._id || task.id;
-      if (!projectId || !stepId || !taskId) {
-        throw new Error('Task identifiers are missing');
-      }
-
-      const token = await auth.currentUser?.getIdToken();
-      const response = await fetch(
-        `${API_BASE_URL}/api/projects/${projectId}/steps/${stepId}/tasks/${taskId}`,
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ status: 'Active' }),
-        }
-      );
-
-      if (!response.ok) {
-        const errBody = await response.json().catch(() => ({}));
-        throw new Error(errBody?.message || 'Failed to mark task active');
-      }
-
+      await updateTask(task, { status: 'Active' });
       await loadTasks();
     } catch (error) {
       console.error('Failed to mark task active', error);

@@ -95,6 +95,7 @@ const createdListeners = new Set<TaskEventCallback>();
 const updatedListeners = new Set<TaskEventCallback>();
 const deletedListeners = new Set<TaskEventCallback>();
 const assignedListeners = new Set<TaskEventCallback>();
+const reconnectedListeners = new Set<() => void>();
 
 /** Rooms in use, with how many screens need each. */
 const joinedProjects = new Map<string, number>();
@@ -133,10 +134,13 @@ export function connectTaskSocket(userId: string): Socket {
   });
 
 
+  let connectedBefore = false;
   socket.on('connect', () => {
     joinedProjects.forEach((_count, projectId) => {
       socket?.emit('join-project', projectId);
     });
+    if (connectedBefore) { reconnectedListeners.forEach((cb) => cb()); }
+    connectedBefore = true;
   });
 
   return socket;
@@ -193,4 +197,10 @@ export function onTaskDeleted(cb: TaskEventCallback) {
 export function onTaskAssigned(cb: TaskEventCallback) {
   assignedListeners.add(cb);
   return () => { assignedListeners.delete(cb); };
+}
+
+/** The connection came back: events may have been missed. */
+export function onReconnected(cb: () => void) {
+  reconnectedListeners.add(cb);
+  return () => { reconnectedListeners.delete(cb); };
 }

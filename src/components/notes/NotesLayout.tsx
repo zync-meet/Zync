@@ -109,7 +109,7 @@ import {
   defaultAnimateLayoutChanges,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import NoteEditor from './NoteEditor';
+import { OpenNote } from './OpenNote';
 import { ShareDialog, ShareDialogTarget } from './ShareDialog';
 import { useNotePresence, ActiveUser } from '@/hooks/useNotePresence';
 import { cn } from '@/lib/utils';
@@ -118,6 +118,7 @@ import {
   Plus,
   FolderPlus,
   FileText,
+  PencilRuler,
   ChevronRight,
   ChevronDown,
   Pin,
@@ -215,6 +216,7 @@ const NoteListItem: React.FC<NoteListItemProps> = ({
 }) => {
   // Notes made a moment ago have no access level yet: they are the person's own.
   const isOwner = !note.myAccess || note.myAccess === 'owner';
+  const Icon = note.kind === 'canvas' ? PencilRuler : FileText;
   const formattedDate = useMemo(() => {
     if (!note.updatedAt && !note.createdAt) {
       return '';
@@ -249,7 +251,7 @@ const NoteListItem: React.FC<NoteListItemProps> = ({
       )}
     >
       <div onClick={onClick} className="flex-1 flex items-start gap-2 min-w-0 cursor-pointer">
-        <FileText
+        <Icon
           size={14}
           className={cn(
             'mt-0.5 shrink-0 transition-colors duration-200',
@@ -346,6 +348,7 @@ const FolderListItem: React.FC<{
   onTogglePin: (note: Note) => void;
   onSelectNote: (note: Note) => void;
   onCreateNote: () => void;
+  onCreateCanvas: () => void;
   onShare: () => void;
   onDeleteFolder: (id: string) => void;
   onDeleteNote: (id: string) => void;
@@ -360,6 +363,7 @@ const FolderListItem: React.FC<{
   onTogglePin,
   onSelectNote,
   onCreateNote,
+  onCreateCanvas,
   onShare,
   onDeleteFolder,
   onDeleteNote,
@@ -398,6 +402,9 @@ const FolderListItem: React.FC<{
           <DropdownMenuContent align="end" className="w-40">
             {canWrite && <DropdownMenuItem onClick={onCreateNote}>
               <Plus size={14} className="mr-2" /> New Note
+            </DropdownMenuItem>}
+            {canWrite && <DropdownMenuItem onClick={onCreateCanvas}>
+              <PencilRuler size={14} className="mr-2" /> New Canvas
             </DropdownMenuItem>}
             {!isOwner && (
               <DropdownMenuItem onClick={onShare}>
@@ -714,20 +721,22 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
   };
 
 
-  const handleCreateNote = async (folderId?: string) => {
+  const handleCreateNote = async (folderId?: string, kind: Note['kind'] = 'text') => {
     if (!user?.uid) {
       return;
     }
     try {
       const noteRef = await createNote({
-        title: 'Untitled',
+        title: kind === 'canvas' ? 'Untitled canvas' : 'Untitled',
+        kind,
         ownerId: user.uid,
         folderId: folderId || null,
       });
       const newNote: Note = {
         id: noteRef.id || noteRef._id,
         _id: noteRef.id || noteRef._id,
-        title: 'Untitled',
+        title: noteRef.title,
+        kind,
         content: [],
         ownerId: user.uid,
         folderId: folderId || null,
@@ -843,8 +852,8 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
   const handleDuplicateNote = async (note: Note) => {
     if (!user?.uid) {return;}
     try {
-      const copy = await duplicateNote(note.id, null, user.uid);
-      const created: Note = { ...copy, id: copy.id || copy._id, myAccess: 'owner' };
+      const copy = await duplicateNote(note.id);
+      const created: Note = { ...copy, myAccess: 'owner' };
       setNotes((prev) => [created, ...prev]);
       setSelectedNote(created);
       toast.success('Note duplicated');
@@ -940,6 +949,14 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
             >
               <Plus size={14} className="mr-1.5" /> Note
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="flex-1 h-8 text-xs"
+              onClick={() => handleCreateNote(undefined, 'canvas')}
+            >
+              <PencilRuler size={14} className="mr-1.5" /> Canvas
+            </Button>
           </div>
         </div>
 
@@ -961,6 +978,7 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
                     isOwner={false}
                     onSelectNote={setSelectedNote}
                     onCreateNote={() => handleCreateNote(folder.id)}
+                    onCreateCanvas={() => handleCreateNote(folder.id, 'canvas')}
                     canWrite={folder.collaboratorRoles?.[user?.uid || ''] === 'editor'}
                     onShare={() => setShareTarget({ kind: 'folder', id: folder.id, name: folder.name, canManage: false })}
                     onDeleteFolder={handleDeleteFolder}
@@ -1003,6 +1021,7 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
                     isOwner={true}
                     onSelectNote={setSelectedNote}
                     onCreateNote={() => handleCreateNote(folder.id)}
+                    onCreateCanvas={() => handleCreateNote(folder.id, 'canvas')}
                     canWrite
                     onShare={() => setShareTarget({ kind: 'folder', id: folder.id, name: folder.name, canManage: true })}
                     onDeleteFolder={handleDeleteFolder}
@@ -1130,6 +1149,7 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
                     )}
                   </div>
                 )}
+                {selectedNote.kind !== 'canvas' && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1138,6 +1158,7 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
                 >
                   <LinkIcon size={14} className="mr-1.5" /> Link Task
                 </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1193,7 +1214,7 @@ export const NotesLayout: React.FC<NotesLayoutProps> = ({
 
             {/* Editor Canvas - Full height, NoteEditor handles paper styling */}
             <div className="flex-1 overflow-hidden bg-transparent">
-              <NoteEditor
+              <OpenNote
                 key={selectedNote.id}
                 note={selectedNote}
                 user={{

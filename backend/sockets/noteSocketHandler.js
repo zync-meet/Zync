@@ -22,8 +22,8 @@ const { isShared, socketsIn } = require('./cluster');
 
 const MAX_UPDATE_BYTES = 512 * 1024;
 
-// Below socket.io's 1 MB message limit, which would drop the connection.
-const MAX_YJS_UPDATE_BYTES = 900 * 1024;
+// Below maxHttpBufferSize in index.js, which would drop the connection.
+const MAX_YJS_UPDATE_BYTES = 4.5 * 1024 * 1024;
 const ACCESS_RECHECK_MS = 60 * 1000;
 const CURSOR_DELAY_MS = 150;
 const liveRoom = (noteId) => `yjs:${noteId}`;

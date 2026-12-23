@@ -25,6 +25,7 @@ const User = require('../models/User');
 const app = express();
 app.use(express.json());
 app.use('/chat', require('../routes/chatRoutes'));
+app.use('/users', require('../routes/userRoutes'));
 app.use('/api/upload', require('../routes/uploadRoutes'));
 useLiveDb({ indexes: [Message, ChatState] });
 
@@ -91,6 +92,16 @@ describe('one to one', () => {
     await User.updateOne({ uid: 'ana' }, { $set: { connections: ['zed'] } });
     await say('ana', 'ana_zed', 'Hi Zed');
     await say('zed', 'ana_zed', 'Thanks');
+  });
+
+  test('an accepted request starts the chat with its message; search shows no addresses', async () => {
+    const found = await call('zed', 'get', '/users/search?query=an');
+    expect(found.body).toEqual([{ uid: 'ana', displayName: 'Ana', photoURL: null }]);
+    expect((await call('zed', 'get', '/users/search?query=x.com')).body).toEqual([]);
+    expect((await call('zed', 'get', '/users/search?query=ANA@x.com')).body).toHaveLength(1);
+    await call('zed', 'post', '/users/chat-request', { recipientId: 'ana', message: 'Can we talk?' });
+    expect((await call('ana', 'post', '/users/chat-request/respond', { senderId: 'zed', status: 'accepted' })).status).toBe(200);
+    expect(await texts('ana', 'ana_zed')).toEqual(['Can we talk?']);
   });
 
   test('history is the newest page, and older pages follow', async () => {
@@ -243,6 +254,31 @@ describe('messages', () => {
     ana.emit('typing', null);
     ana.emit('send-message', { chatId: 'x_y', text: 'no' });
     await until(() => ana.got('chat-error').length);
+  });
+});
+
+describe('invitations', () => {
+  const invite = (uid, chatId) => call(uid, 'post', `/chat/${chatId}/messages`, { type: 'project-invite', projectId: String(project._id) });
+
+  test('the owner invites; the invited person joins once', async () => {
+    expect((await invite('ben', 'ben_cleo')).status).toBe(403);
+    const { body } = await invite('ana', 'ana_cleo');
+    const join = (uid) => call(uid, 'post', `/chat/messages/${body.id}/join`);
+    expect((await join('ben')).status).toBe(404);
+    expect((await join('ana')).status).toBe(400);
+    expect((await join('cleo')).body).toEqual({ projectId: String(project._id) });
+    expect((await Project.findById(project._id)).team).toEqual(['ben', 'cleo']);
+
+    // Removed later: the old invitation does not bring them back.
+    await Project.updateOne({ _id: project._id }, { $pull: { team: 'cleo' } });
+    expect((await join('cleo')).status).toBe(409);
+    expect((await Project.findById(project._id)).team).toEqual(['ben']);
+  });
+
+  test('photos and files of a chat are listed for its people only', async () => {
+    await say('ana', 'ana_ben', 'only text');
+    expect((await call('ben', 'get', '/chat/ana_ben/files')).body).toEqual([]);
+    expect((await call('cleo', 'get', '/chat/ana_ben/files')).status).toBe(404);
   });
 });
 

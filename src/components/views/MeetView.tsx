@@ -579,7 +579,7 @@ export default function MeetView({
                   {filteredUsers.map((user) => {
                     const isSelected = invitedUserIds.includes(user.uid);
                     const isCloseFriend = closeFriendsIds.includes(user.uid);
-                    const status = userStatuses[user.uid]?.state || 'offline';
+                    const status = userStatuses[user.uid]?.status || 'offline';
 
                     return (
                       <tr

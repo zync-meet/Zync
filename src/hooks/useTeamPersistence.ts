@@ -267,60 +267,6 @@ export const useTeamPersistence = (userId: string | undefined) => {
     [upsertTeamSync]
   );
 
-  const joinTeamSync = useCallback(
-    async (teamOrInviteCode: any, userId: string) => {
-      try {
-        if (typeof teamOrInviteCode === 'object' && teamOrInviteCode) {
-          const normalized = normalizeTeamPayload(teamOrInviteCode, userId);
-          if (normalized) {
-            await upsertTeamSync(normalized, userId);
-            await updateDoc(doc(db, 'teams', normalized.id), {
-              members: arrayUnion(userId),
-              updatedAt: new Date().toISOString(),
-            });
-            await setDoc(
-              doc(db, 'users', userId),
-              {
-                uid: userId,
-                teamMemberships: arrayUnion(normalized.id),
-                updatedAt: new Date().toISOString(),
-              },
-              { merge: true }
-            );
-            return;
-          }
-        }
-
-        const inviteCode = String(teamOrInviteCode || '');
-        if (!inviteCode) {
-          return;
-        }
-
-
-        const q = query(collection(db, 'teams'), where('inviteCode', '==', inviteCode));
-        const snapshot = await getDocs(q);
-        for (const teamDoc of snapshot.docs) {
-          await updateDoc(doc(db, 'teams', teamDoc.id), {
-            members: arrayUnion(userId),
-            updatedAt: new Date().toISOString(),
-          });
-          await setDoc(
-            doc(db, 'users', userId),
-            {
-              uid: userId,
-              teamMemberships: arrayUnion(teamDoc.id),
-              updatedAt: new Date().toISOString(),
-            },
-            { merge: true }
-          );
-        }
-      } catch (error) {
-        console.error('Error joining team in Firestore:', error);
-      }
-    },
-    [upsertTeamSync]
-  );
-
   const syncTeamsFromApi = useCallback(
     async (teams: any[], fallbackUserId?: string) => {
       try {
@@ -337,5 +283,5 @@ export const useTeamPersistence = (userId: string | undefined) => {
     [upsertTeamSync]
   );
 
-  return { myTeams, loading, createTeamSync, joinTeamSync, upsertTeamSync, syncTeamsFromApi };
+  return { myTeams, loading, createTeamSync, upsertTeamSync, syncTeamsFromApi };
 };

@@ -89,7 +89,6 @@ import {
 } from '@/components/ui/dialog';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTeamPersistence } from '@/hooks/useTeamPersistence';
 
 interface JoinTeamDialogProps {
   open: boolean;
@@ -99,7 +98,6 @@ interface JoinTeamDialogProps {
 
 export const JoinTeamDialog = ({ open, onOpenChange, onSuccess }: JoinTeamDialogProps) => {
   const [inviteCode, setInviteCode] = useState('');
-  const { joinTeamSync } = useTeamPersistence(auth.currentUser?.uid);
   const queryClient = useQueryClient();
 
   const joinTeamMutation = useMutation({
@@ -121,12 +119,7 @@ export const JoinTeamDialog = ({ open, onOpenChange, onSuccess }: JoinTeamDialog
       return data;
     },
     onSuccess: (data) => {
-      toast.success('Joined team successfully!');
-
-
-      if (auth.currentUser) {
-        joinTeamSync(data || inviteCode, auth.currentUser.uid);
-      }
+      toast.success(`Request sent. You are in ${data.name} as soon as the owner or an admin accepts.`);
 
 
       queryClient.invalidateQueries({ queryKey: ['me', auth.currentUser?.uid] });
