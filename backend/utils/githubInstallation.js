@@ -44,7 +44,8 @@
 const axios = require('axios');
 const User = require('../models/User');
 const cache = require('./cache');
-const { getAppJwt } = require('./githubAppAuth');
+const { getAppJwt, getInstallationAccessToken } = require('./githubAppAuth');
+const { decryptToken } = require('./githubToken');
 
 const GITHUB_API = 'https://api.github.com';
 const ACCEPT = 'application/vnd.github.v3+json';
@@ -355,7 +356,52 @@ const invalidateInstallationCaches = async (uid) => {
   await cache.invalidate(installationCacheKey(uid), reposCacheKey(uid)).catch(() => {});
 };
 
+/** What the Zync app may do in this installation, or null when GitHub does not say. */
+const getInstallationAccess = async (uid) => {
+  try {
+    const { installationId } = await resolveInstallation(uid);
+    const { data } = await appRequest(`/app/installations/${Number.parseInt(installationId, 10)}`);
+    return data;
+  } catch (error) {
+    console.warn('[GitHubInstallation] Could not read the permissions:', error.message);
+    return null;
+  }
+};
+
+const MAX_REPOS_TO_CHECK = 5;
+
+/**
+ * Whether this person may use an installation. The number comes from the
+ * browser, so without this check anyone could name someone else's and open
+ * their private repositories.
+ */
+const canUseInstallation = async (github, installationId) => {
+  const numeric = Number.parseInt(installationId, 10);
+  if (!Number.isFinite(numeric) || numeric <= 0) return false;
+  const { data } = await appRequest(`/app/installations/${numeric}`);
+  if (!data) return false;
+  if (github?.username && String(data.account?.login).toLowerCase() === String(github.username).toLowerCase()) return true;
+
+  // An organization's installation: only someone who administers its repositories can install the app.
+  const token = decryptToken(github?.accessToken);
+  if (!token) return false;
+  const appToken = await getInstallationAccessToken(numeric);
+  const { data: list } = await axios.get(`${GITHUB_API}/installation/repositories?per_page=${MAX_REPOS_TO_CHECK}`, {
+    headers: { Authorization: `Bearer ${appToken}`, Accept: ACCEPT },
+    timeout: 10000,
+  });
+  for (const repo of list.repositories || []) {
+    const isAdmin = await axios
+      .get(`${GITHUB_API}/repos/${repo.full_name}`, { headers: { Authorization: `Bearer ${token}`, Accept: ACCEPT }, timeout: 10000 })
+      .then((response) => Boolean(response.data?.permissions?.admin), () => false);
+    if (isAdmin) return true;
+  }
+  return false;
+};
+
 module.exports = {
+  canUseInstallation,
+  getInstallationAccess,
   RESOLUTION,
   resolveInstallation,
   getInstallationOctokit,

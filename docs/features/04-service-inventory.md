@@ -28,7 +28,7 @@ Complete inventory of every cloud service, hosting provider, third-party API, an
 | Provider | Gateway/SDK | Role | Config |
 |---|---|---|---|
 | **Kilo Code Gateway** | Direct HTTP REST | Architecture Agent — natural language chat → structured JSON architecture maps | `KILO_CODE_GATEWAY_URL`, `KILO_CODE_GATEWAY_API_KEY` |
-| **Groq** | `groq-sdk` | Low-latency AI for project scaffolding (`taskGenerator.js`) and commit analysis (`commitAnalysisService.js`) | `GROQ_API_KEY` |
+| **Groq** | `groq-sdk` | Low-latency AI for architecture, task ideas and commit matching (`backend/services/aiClient.js`) | `GROQ_API_KEY` |
 
 ---
 

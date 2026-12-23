@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { updateTask } from '@/api/tasks';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { auth } from '@/lib/firebase';
 import { byOrder, flattenTasks, TaskItem, taskKey } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
+import { IssueSync } from './IssueSync';
+import { SuggestTasksDialog } from './SuggestTasksDialog';
 import { STATUS_DOT, TaskBadges } from './TaskBadges';
 import { TaskDialog } from './TaskDialog';
 
@@ -20,6 +23,8 @@ interface ProjectTasksProps {
 /** The tasks of one project, step by step. */
 export const ProjectTasks = ({ project, users, onAddTask, onChanged }: ProjectTasksProps) => {
   const [openTask, setOpenTask] = useState<TaskItem | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const isOwner = (project.ownerUid || project.ownerId) === auth.currentUser?.uid;
   const tasks = flattenTasks([project]).sort(byOrder);
 
   const setDone = async (task: TaskItem, done: boolean) => {
@@ -33,9 +38,17 @@ export const ProjectTasks = ({ project, users, onAddTask, onChanged }: ProjectTa
 
   return (
     <div className="space-y-4">
-      <Button size="sm" className="gap-1.5" onClick={() => onAddTask()}>
-        <Plus className="h-4 w-4" /> New task
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" className="gap-1.5" onClick={() => onAddTask()}>
+          <Plus className="h-4 w-4" /> New task
+        </Button>
+        <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setSuggesting(true)}>
+          <Sparkles className="h-4 w-4" /> Suggest tasks with AI
+        </Button>
+      </div>
+      {project.githubRepoName && project.githubRepoOwner && (
+        <IssueSync project={project} isOwner={isOwner} onChanged={onChanged} />
+      )}
       {project.steps.length === 0 && (
         <p className="text-sm text-muted-foreground">No tasks yet. Create the first one.</p>
       )}
@@ -91,6 +104,7 @@ export const ProjectTasks = ({ project, users, onAddTask, onChanged }: ProjectTa
           </section>
         );
       })}
+      <SuggestTasksDialog open={suggesting} onOpenChange={setSuggesting} project={project} onCreated={onChanged} />
       <TaskDialog task={openTask} users={users} onClose={() => setOpenTask(null)} onChanged={onChanged} />
     </div>
   );

@@ -96,7 +96,7 @@ const debugWebhookLog = (...args) => { // Declares a constant variable `debugWeb
 registerWebhookProcessor(processGithubWebhookJob); // Registers the `processGithubWebhookJob` function as the worker that will handle jobs pulled from the webhook queue.
 
 
-router.post('/webhook', verifyGithub, async (req, res) => { // Defines an HTTP POST route for the '/webhook' path, applying the `verifyGithub` middleware before the asynchronous handler function.
+const receiveWebhook = async (req, res) => { // Defines an HTTP POST route for the '/webhook' path, applying the `verifyGithub` middleware before the asynchronous handler function.
   try { // Starts a try block to encapsulate code that might throw errors, allowing for graceful error handling.
     const event = req.headers['x-github-event']; // Extracts the GitHub event type (e.g., 'push', 'pull_request') from the request headers.
     const deliveryId = req.headers['x-github-delivery']; // Extracts the unique delivery ID for the webhook from the request headers.
@@ -130,7 +130,9 @@ router.post('/webhook', verifyGithub, async (req, res) => { // Defines an HTTP P
     console.error('[GitHub App Webhook] Error:', error); // Logs the error to the console, providing details for debugging.
     return sendInternalError(res, error, 'Webhook enqueue failed');
   }
-});
+};
+
+router.post('/webhook', verifyGithub, receiveWebhook);
 
 
 router.get('/webhook/jobs/:deliveryId', authMiddleware, (req, res) => { // Defines an HTTP GET route for '/webhook/jobs/:deliveryId', requiring authentication, allowing clients to query the status of a specific job.
@@ -142,4 +144,5 @@ router.get('/webhook/jobs/:deliveryId', authMiddleware, (req, res) => { // Defin
   return res.json({ job }); // Sends a successful JSON response containing the details of the found job.
 });
 
-module.exports = router; // Exports the configured router object, making these routes available to be used by the main Express application.
+module.exports = router;
+module.exports.receiveWebhook = receiveWebhook; // Exports the configured router object, making these routes available to be used by the main Express application.

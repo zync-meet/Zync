@@ -129,7 +129,7 @@ const CreateProject = ({ onProjectCreated }: CreateProjectProps) => {
 
     const toastController = toast({
       title: "Creating your project",
-      description: "The AI is writing the plan and tasks. Please keep this page open.",
+      description: "The AI is writing the architecture plan. Please keep this page open.",
       duration: 120000,
     });
 
@@ -159,8 +159,8 @@ const CreateProject = ({ onProjectCreated }: CreateProjectProps) => {
       toastController.update({
         id: toastController.id,
         title: "Project created",
-        description: hasWarning ? data.warning : "Your plan and tasks are ready.",
-        duration: hasWarning ? 8000 : 4000,
+        description: hasWarning ? data.warning : "Your architecture plan is ready. Open the project to let AI suggest tasks.",
+        duration: hasWarning ? 15000 : 6000,
       });
 
       queryClient.invalidateQueries({ queryKey: ["projects"] });
@@ -196,7 +196,7 @@ const CreateProject = ({ onProjectCreated }: CreateProjectProps) => {
           <CardHeader>
             <CardTitle>Create New Project</CardTitle>
             <CardDescription>
-              Describe your project, and our AI will generate the architecture and tasks for you.
+              Describe your project, and AI will write an architecture plan for it. After that, it can suggest tasks.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">

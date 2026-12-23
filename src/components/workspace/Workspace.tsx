@@ -616,13 +616,15 @@ const Workspace = ({ onSelectProject, onOpenNote, onNavigate, currentUser, users
           });
 
           if (!res.ok) {
-            throw new Error(`API returned ${res.status}`);
+            const data = await res.json().catch(() => null);
+            throw new Error(data?.message || "Failed to save GitHub installation.");
           }
 
           toast({ title: "GitHub Connected", description: "App installation verified successfully." });
           handleOpenCreateModal();
         } catch (error) {
           console.error("Failed to save installation ID", error);
+          toast({ title: "GitHub was not connected", description: (error as Error).message, variant: "destructive" });
         } finally {
           navigate(location.pathname, { replace: true });
         }

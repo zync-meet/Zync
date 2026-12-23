@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTaskUpdates } from '@/hooks/use-task-updates';
 import { auth } from '@/lib/firebase';
-import { normalizeStatus, TASK_COLUMNS, TaskItem, taskKey, TaskStatus } from '@/lib/tasks';
+import { hasOpenPullRequest, normalizeStatus, TASK_COLUMNS, TaskItem, taskKey, TaskStatus } from '@/lib/tasks';
 import { EditableText } from './EditableText';
 import { STATUS_DOT } from './TaskBadges';
 import { TaskComments } from './TaskComments';
@@ -72,9 +72,9 @@ export const TaskDialog = ({ task: openedTask, onClose, users = [], onChanged }:
   if (!task || !openedTask) {return null;}
 
   const isOwner = task.projectOwnerId === currentUid;
-  const hasPullRequest = Boolean(task.githubPrUrl || task.githubPrNumber) || task.status === 'PR Raised';
+  const hasPullRequest = hasOpenPullRequest(task) || task.status === 'PR Raised';
   const nameOf = (uid?: string) => users.find((user) => user.uid === uid)?.displayName;
-  const assigner = task.assignedBy && task.assignedBy !== task.assignedTo ? nameOf(task.assignedBy) : null;
+  const assigner = task.assignedTo && task.assignedBy && task.assignedBy !== task.assignedTo ? nameOf(task.assignedBy) : null;
 
   const remove = async () => {
     try {
@@ -168,7 +168,8 @@ export const TaskDialog = ({ task: openedTask, onClose, users = [], onChanged }:
             <AlertDialogTitle>Delete this task?</AlertDialogTitle>
             <AlertDialogDescription>
               “{task.title}” will be removed for everyone, with its comments and subtasks
-              {task.githubBranchName && task.githubRepoName ? ', and its branch on GitHub will be deleted' : ''}. This cannot be undone.
+              {task.githubBranchName && task.githubRepoName ? ', and its branch on GitHub will be deleted' : ''}.
+              {task.githubIssueNumber ? ` Issue #${task.githubIssueNumber} stays on GitHub.` : ''} This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

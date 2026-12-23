@@ -39,6 +39,15 @@ export interface TaskItem {
   githubBranchName?: string;
   githubPrUrl?: string;
   githubPrNumber?: number;
+  /** Empty on tasks whose pull request was linked before Zync saved this. */
+  githubPrState?: 'open' | 'closed' | 'merged' | null;
+  merged?: boolean;
+  commits?: { sha: string }[];
+  githubIssueNumber?: number;
+  githubIssueUrl?: string;
+  githubIssueError?: string | null;
+  /** The project keeps its tasks and GitHub Issues the same */
+  issueSync?: boolean;
   projectId: string;
   projectName: string;
   projectOwnerId?: string;
@@ -61,6 +70,10 @@ export const normalizeStatus = (status?: string): TaskStatus => {
   return LEGACY_STATUSES[status || ''] || 'Ready';
 };
 
+/** Only a task with an open pull request can be in PR Raised. */
+export const hasOpenPullRequest = (task: Pick<TaskItem, 'githubPrUrl' | 'githubPrNumber' | 'githubPrState' | 'merged'>) =>
+  Boolean(task.githubPrUrl || task.githubPrNumber) && !task.merged && (task.githubPrState || 'open') === 'open';
+
 export const taskKey = (task: { number?: number }) => (task.number ? `TASK-${task.number}` : null);
 
 /** Every task of the given projects, carrying the project and step it belongs to. */
@@ -79,6 +92,7 @@ export const flattenTasks = (projects: any[]): TaskItem[] =>
         stepName: step.title || step.name || 'General',
         githubRepoName: project.githubRepoName || undefined,
         githubRepoOwner: project.githubRepoOwner || undefined,
+        issueSync: Boolean(project.githubIssueSync),
       }))
     )
   );

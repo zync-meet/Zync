@@ -345,7 +345,8 @@ const sectionToPath: Record<string, string> = {
           });
 
           if (!res.ok) {
-            throw new Error(`API returned ${res.status}`);
+            const data = await res.json().catch(() => null);
+            throw new Error(data?.message || 'Failed to save GitHub installation.');
           }
 
           toast({
@@ -356,7 +357,7 @@ const sectionToPath: Record<string, string> = {
           console.error('Failed to save installation ID', error);
           toast({
             title: 'Connection Failed',
-            description: 'Failed to save GitHub installation.',
+            description: (error as Error).message,
             variant: 'destructive',
           });
         } finally {

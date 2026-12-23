@@ -125,14 +125,14 @@ jest.mock('../models/Step', () => ({
 jest.mock('../models/ProjectTask', () => ({
   insertMany: jest.fn((tasks) => Promise.resolve(tasks.map((t, idx) => ({ ...t, _id: `task_${idx}` })))),
 }));
-jest.mock('../services/kiloCodeGateway', () => ({
-  analyzeArchitectureWithKilo: jest.fn(() => Promise.resolve({ highLevel: 'Mocked Kilo Architecture' })),
-  generateArchitectureWithKilo: jest.fn(() => Promise.resolve({ highLevel: 'Mocked Kilo Architecture', frontend: {}, backend: {}, database: {}, integrations: [] })),
-}));
+jest.mock('../services/architectureService', () => ({ planFromIdea: jest.fn() }));
 jest.mock('../utils/projectHelper', () => ({
   getProjectWithSteps: jest.fn(() => Promise.resolve({ id: 'new-project-id', name: 'Test Project' })),
 }));
 
+const { planFromIdea } = require('../services/architectureService');
+const axios = require('axios');
+const Project = require('../models/Project');
 const generateProjectRoutes = require('../routes/generateProjectRoutes');
 
 const app = express();
@@ -149,12 +149,29 @@ describe('Generate Project Routes', () => {
     expect(res.body.message).toContain('No token provided');
   });
 
-  it('should return 201 if authenticated', async () => {
-    const res = await request(app)
+  const create = () =>
+    request(app)
       .post('/')
       .set('Authorization', 'Bearer valid-token')
       .send({ name: 'Test Project', description: 'Test Description' });
 
+  it('saves the plan and says it was made from the description', async () => {
+    planFromIdea.mockResolvedValue({ highLevel: 'A plan', frontend: {}, backend: {}, database: {}, integrations: [] });
+    const res = await create();
     expect(res.status).toBe(201);
+    expect(res.body.warning).toBeUndefined();
+    const saved = Project.updateOne.mock.calls[0][1].$set.architecture;
+    expect(saved).toMatchObject({ highLevel: 'A plan', source: { kind: 'idea' } });
+    expect(axios.put).toHaveBeenCalled();
+  });
+
+  it('never makes up a plan when the AI fails', async () => {
+    jest.clearAllMocks();
+    planFromIdea.mockRejectedValue(new Error('The AI did not answer.'));
+    const res = await create();
+    expect(res.status).toBe(201);
+    expect(res.body.warning).toMatch(/without an architecture plan. The AI did not answer/);
+    expect(Project.updateOne).not.toHaveBeenCalled();
+    expect(axios.put).not.toHaveBeenCalled();
   });
 });

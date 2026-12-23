@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import {
   ReactFlow,
@@ -18,16 +18,8 @@ import { Download, Upload, Sparkles } from 'lucide-react';
 import '@xyflow/react/dist/style.css';
 import { Button } from '@/components/ui/button';
 import LiquidGlassNode from './LiquidGlassNode';
-import type { ArchitectureNode, ArchitectureEdge, ArchitectureDiagram } from './mockArchitectureData';
+import { Diagram, fromFlow, generatedIds, loadDiagram, mergeDiagram, saveDiagram, toDiagram, toFlow } from '@/lib/architecture';
 import { useToast } from '@/hooks/use-toast';
-import { API_BASE_URL } from '@/lib/utils';
-
-const STORAGE_KEY = 'zync-zlam-diagram';
-
-const getStorageKey = (projectId?: string) => {
-  if (!projectId) {return STORAGE_KEY;}
-  return `${STORAGE_KEY}-${projectId}`;
-};
 
 const nodeTypes = {
   liquidGlass: LiquidGlassNode,
@@ -39,194 +31,6 @@ const nodePaletteItems = [
   { type: 'frontend', label: 'Frontend', icon: '🌐', color: '#8b5cf6' },
   { type: 'external', label: 'External', icon: '☁️', color: '#6b7280' },
 ];
-
-const splitTechStack = (raw: string): string[] => {
-  if (!raw) {return [];}
-  const parts: string[] = [];
-  let current = '';
-  let depth = 0;
-  for (let i = 0; i < raw.length; i++) {
-    const char = raw[i];
-    if (char === '(') {depth++;}
-    if (char === ')') {depth--;}
-    if (char === ',' && depth === 0) {
-      if (current.trim()) {parts.push(current.trim());}
-      current = '';
-    } else {
-      current += char;
-    }
-  }
-  if (current.trim()) {parts.push(current.trim());}
-  return parts;
-};
-
-const normalizeTechValue = (raw: string): string | null => {
-  const text = String(raw)
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(/[^a-zA-Z0-9+.# -]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!text || text.length < 2) {return null;}
-  if (/^(and|or|the|for|with|without|using|via|including|excluding|likely|potentially|complementing)$/i.test(text)) {return null;}
-  return text;
-};
-
-const convertBackendArchitectureToDiagram = (arch: any, projectName: string): ArchitectureDiagram => {
-  if (!arch || typeof arch !== 'object') {
-    return {
-      name: `${projectName} Architecture`,
-      description: 'Generated architecture diagram',
-      nodes: [],
-      edges: [],
-    };
-  }
-
-  const nodes: ArchitectureNode[] = [];
-  const edges: ArchitectureEdge[] = [];
-  let idCounter = 0;
-
-  const addNode = (label: string, type: ArchitectureNode['type'], sublabel?: string, status: ArchitectureNode['status'] = 'healthy', techStack?: string) => {
-    const id = `node-${idCounter++}`;
-    nodes.push({ id, type, label, sublabel, status, techStack });
-    return id;
-  };
-
-  const highLevel = (arch.highLevel || '').toString();
-
-  const frontendId = addNode('Frontend', 'frontend', arch.frontend?.structure || 'Client application', 'healthy', Array.isArray(arch.integrations) ? arch.integrations.map((i: string) => normalizeTechValue(i)).filter(Boolean).join(', ') : undefined);
-  const backendId = addNode('Backend', 'service', arch.backend?.structure || 'API server', 'healthy', Array.isArray(arch.backend?.services) ? arch.backend.services.map((s: string) => normalizeTechValue(s)).filter(Boolean).join(', ') : (Array.isArray(arch.integrations) ? arch.integrations.map((i: string) => normalizeTechValue(i)).filter(Boolean).join(', ') : undefined));
-  const databaseId = addNode('Database', 'database', arch.database?.design || 'Primary datastore', 'healthy', Array.isArray(arch.database?.collections) ? arch.database.collections.map((c: string) => normalizeTechValue(c)).filter(Boolean).join(', ') : undefined);
-
-  edges.push(
-    { id: `e-${idCounter++}`, source: frontendId, target: backendId, label: 'API calls', animated: true },
-    { id: `e-${idCounter++}`, source: backendId, target: databaseId, label: 'Data access', animated: false }
-  );
-
-  if (Array.isArray(arch.integrations)) {
-    arch.integrations.forEach((integration: string) => {
-      const raw = String(integration).trim();
-      const name = normalizeTechValue(raw);
-      if (!name) {return;}
-      const externalId = addNode(name, 'external', 'Integration', 'healthy', name);
-      edges.push({ id: `e-${idCounter++}`, source: backendId, target: externalId, label: 'Integration', animated: false });
-    });
-  }
-
-  if (Array.isArray(arch.backend?.services)) {
-    arch.backend.services.forEach((service: string) => {
-      const raw = String(service).trim();
-      const name = normalizeTechValue(raw);
-      if (!name || name.toLowerCase() === (arch.backend?.structure || '').toLowerCase()) {return;}
-      const serviceId = addNode(name, 'service', 'Backend service', 'healthy', name);
-      edges.push({ id: `e-${idCounter++}`, source: backendId, target: serviceId, label: 'Internal', animated: false });
-    });
-  }
-
-  if (Array.isArray(arch.database?.collections)) {
-    arch.database.collections.forEach((collection: string) => {
-      const raw = String(collection).trim();
-      const name = normalizeTechValue(raw);
-      if (!name) {return;}
-      const collectionId = addNode(name, 'database', 'Collection / table', 'healthy', name);
-      edges.push({ id: `e-${idCounter++}`, source: databaseId, target: collectionId, label: 'Stores', animated: false });
-    });
-  }
-
-  return {
-    name: `${projectName} Architecture`,
-    description: highLevel || 'Generated architecture diagram',
-    nodes,
-    edges,
-  };
-};
-
-type FlowPositionFn = (clientPos: { x: number; y: number }) => { x: number; y: number };
-
-const saveToStorage = (nodes: Node[], edges: Edge[], projectId?: string, projectName?: string) => {
-  try {
-    const safeNodes = (nodes || []).filter((node) => node && node.id);
-    if (safeNodes.length === 0) {
-      return;
-    }
-    const data: ArchitectureDiagram = {
-      name: `${projectName || 'Project'} Architecture`,
-      description: 'User-edited architecture diagram',
-      nodes: safeNodes.map((node) => {
-        const data = (node.data || {}) as any;
-        return {
-          id: node.id,
-          type: data?.type || 'service',
-          label: data?.label || node.id,
-          sublabel: data?.sublabel,
-          status: data?.status,
-          techStack: data?.techStack,
-          icon: data?.icon,
-          tasks: data?.tasks,
-          teamMembers: data?.teamMembers,
-        };
-      }),
-      edges: (edges || []).map((edge) => ({
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        label: typeof edge.label === 'string' ? edge.label : undefined,
-        animated: edge.animated,
-      })),
-    };
-    localStorage.setItem(getStorageKey(projectId), JSON.stringify(data));
-  } catch (e) {
-    console.error('Failed to save diagram:', e);
-  }
-};
-
-const loadFromStorage = (projectId?: string): ArchitectureDiagram | null => {
-  try {
-    const raw = localStorage.getItem(getStorageKey(projectId));
-    if (!raw) {return null;}
-    const parsed = JSON.parse(raw) as ArchitectureDiagram;
-    if (parsed && (parsed.name === 'Zync Platform Architecture' || parsed.description?.includes('Microservices architecture for the Zync collaboration platform'))) {
-      localStorage.removeItem(getStorageKey(projectId));
-      return null;
-    }
-    return parsed;
-  } catch (e) {
-    console.error('Failed to load diagram:', e);
-    return null;
-  }
-};
-
-const normalizeFlowNodes = (nodes: any[]): Node[] => {
-  return (nodes || [])
-    .filter((node) => node && node.id)
-    .map((node, index) => ({
-      id: node.id,
-      type: 'liquidGlass',
-      position: { x: (index % 4) * 320, y: Math.floor(index / 4) * 250 },
-      data: {
-        label: node.label || node.id,
-        sublabel: node.sublabel,
-        status: node.status || 'healthy',
-        techStack: node.techStack ? splitTechStack(node.techStack).map((t: string) => normalizeTechValue(t)).filter(Boolean).join(', ') : undefined,
-        icon: node.icon,
-        tasks: node.tasks,
-        teamMembers: node.teamMembers,
-        type: node.type || 'service',
-      },
-    }));
-};
-
-const normalizeFlowEdges = (edges: any[]): Edge[] => {
-  return (edges || [])
-    .filter((edge) => edge && edge.id && edge.source && edge.target)
-    .map((edge) => ({
-      id: edge.id,
-      source: edge.source,
-      target: edge.target,
-      label: typeof edge.label === 'string' ? edge.label : undefined,
-      animated: edge.animated,
-      type: 'smoothstep',
-    }));
-};
 
 const NodePalette: React.FC<{ onAddNode: (type: string) => void }> = ({ onAddNode }) => {
   const [dragType, setDragType] = useState<string | null>(null);
@@ -324,9 +128,10 @@ const SelectedNodePanel: React.FC<{
         <label className="text-[9px] text-muted-foreground">Status</label>
         <select
           className="text-xs bg-background/50 border border-border/50 rounded-lg px-2 py-1 text-foreground"
-          value={data.status || 'healthy'}
-          onChange={(e) => onUpdate(node.id, { status: e.target.value })}
+          value={data.status || ''}
+          onChange={(e) => onUpdate(node.id, { status: e.target.value || undefined })}
         >
+          <option value="">Not set</option>
           <option value="healthy">Healthy</option>
           <option value="degraded">Degraded</option>
           <option value="down">Down</option>
@@ -347,12 +152,11 @@ const SelectedNodePanel: React.FC<{
 const EdgePanel: React.FC<{
   edge: Edge | null;
   onClose: () => void;
-  onUpdate: (edgeId: string, data: Partial<Edge['data']>) => void;
+  onUpdate: (edgeId: string, data: { label: string }) => void;
   onDelete: (edgeId: string) => void;
 }> = ({ edge, onClose, onUpdate, onDelete }) => {
   if (!edge) {return null;}
 
-  const data = edge.data as any;
 
   return (
     <div className="w-56 p-3 bg-surface-glass-regular backdrop-blur-regular rounded-xl border border-border/50 shadow-md flex flex-col gap-2 shrink-0 overflow-y-auto">
@@ -368,7 +172,7 @@ const EdgePanel: React.FC<{
         <label className="text-[9px] text-muted-foreground">Label</label>
         <input
           className="text-xs bg-background/50 border border-border/50 rounded-lg px-2 py-1 text-foreground"
-          value={typeof data?.label === 'string' ? data.label : ''}
+          value={typeof edge.label === 'string' ? edge.label : ''}
           onChange={(e) => onUpdate(edge.id, { label: e.target.value })}
         />
       </div>
@@ -431,122 +235,27 @@ const SearchPanel: React.FC<{ value: string; onChange: (v: string) => void }> = 
   );
 };
 
-const ArchitectureMap: React.FC<{ project?: any }> = ({ project }) => {
+interface ArchitectureMapProps {
+  projectId: string;
+  project: any;
+  analyzing: boolean;
+  /** Missing when the project has no repository to read */
+  onAnalyze?: () => void;
+}
+
+const ArchitectureMap: React.FC<ArchitectureMapProps> = ({ projectId, project, analyzing, onAnalyze }) => {
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<Edge | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [analyzing, setAnalyzing] = useState(false);
   const { toast } = useToast();
   const flowInstanceRef = useReactFlow();
 
-  const projectId = project?._id || project?.id;
+  const { architecture } = project;
 
-  const initialData = useMemo(() => {
-    const saved = loadFromStorage(projectId);
-    if (saved && saved.nodes && saved.nodes.length > 0) {
-      return saved;
-    }
-    if (project?.architecture && project.architecture.highLevel) {
-      return convertBackendArchitectureToDiagram(project.architecture, project.name || 'Project');
-    }
-    return {
-      name: `${project?.name || 'Project'} Architecture`,
-      description: project?.description || 'Architecture blueprint',
-      nodes: [],
-      edges: [],
-    };
-  }, [project, projectId]);
-
-  const handleAnalyzeRepo = async () => {
-    if (!projectId) {return;}
-    setAnalyzing(true);
-    try {
-      const token = await (await import('@/lib/firebase')).auth.currentUser?.getIdToken?.();
-      if (!token) {throw new Error('No auth token');}
-      const provider = 'kilo';
-      const res = await fetch(`${API_BASE_URL}/api/projects/${projectId}/analyze-architecture?provider=${provider}&forceRefresh=true`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error || err?.message || `Analysis failed with status ${res.status}`);
-      }
-      const analyzedProject = await res.json();
-      const analyzedArch = analyzedProject?.architecture;
-      if (analyzedArch && analyzedArch.highLevel) {
-        const converted = convertBackendArchitectureToDiagram(analyzedArch, analyzedProject?.name || 'Project');
-        setNodesTyped(normalizeFlowNodes(converted.nodes));
-        setEdgesTyped(normalizeFlowEdges(converted.edges));
-        localStorage.setItem(getStorageKey(projectId), JSON.stringify(converted));
-        toast({ title: 'Analysis complete', description: 'Architecture diagram generated from repo analysis.' });
-      } else {
-        toast({ title: 'No architecture found', description: 'Analysis did not return architecture data.', variant: 'destructive' });
-      }
-    } catch (error: any) {
-      console.error('Architecture analysis failed:', error);
-      toast({ title: 'Analysis failed', description: error?.message || 'Could not analyze architecture.', variant: 'destructive' });
-    } finally {
-      setAnalyzing(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!projectId) {return;}
-
-    let cancelled = false;
-    const fetchProjectArchitecture = async () => {
-      setLoading(true);
-      try {
-        const token = await (await import('@/lib/firebase')).auth.currentUser?.getIdToken?.();
-        if (!token) {throw new Error('No auth token');}
-
-        const res = await fetch(`${API_BASE_URL}/api/projects/${projectId}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok) {throw new Error(`Failed to fetch project: ${res.status}`);}
-
-        const projectData = await res.json();
-        if (cancelled) {return;}
-
-        const architecture = projectData?.architecture;
-        if (architecture && architecture.highLevel) {
-          const converted = convertBackendArchitectureToDiagram(architecture, projectData?.name || 'Project');
-          setNodesTyped(normalizeFlowNodes(converted.nodes));
-          setEdgesTyped(normalizeFlowEdges(converted.edges));
-          localStorage.setItem(getStorageKey(projectId), JSON.stringify(converted));
-        }
-      } catch (error: any) {
-        if (!cancelled) {
-          console.error('Failed to load project architecture:', error);
-        }
-      } finally {
-        if (!cancelled) {setLoading(false);}
-      }
-    };
-
-    fetchProjectArchitecture();
-    return () => {
-      cancelled = true;
-    };
-  }, [projectId]);
-
-  const initialNodes = useMemo(
-    () => normalizeFlowNodes(initialData.nodes),
-    [initialData]
-  );
-
-  const initialEdges = useMemo(
-    () => normalizeFlowEdges(initialData.edges),
-    [initialData]
-  );
-
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+  const [initial] = useState(() => toFlow(loadDiagram(projectId, architecture)));
+  const [nodes, setNodes, onNodesChange] = useNodesState(initial.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(initial.edges);
+  const generated = useRef(generatedIds(toDiagram(architecture)));
 
   const setNodesTyped = useCallback((updater: any) => {
     setNodes(updater);
@@ -556,9 +265,22 @@ const ArchitectureMap: React.FC<{ project?: any }> = ({ project }) => {
     setEdges(updater);
   }, [setEdges]);
 
+  // A new architecture came in: from the code, or from the assistant.
   useEffect(() => {
-    saveToStorage(nodes, edges, projectId, project?.name);
-  }, [nodes, edges, projectId, project?.name]);
+    const next = toDiagram(architecture);
+    const before = generated.current;
+    generated.current = generatedIds(next);
+    if (before.join() === generated.current.join()) {return;}
+    const merged = mergeDiagram({ nodes, edges }, before, toFlow(next));
+    setNodes(merged.nodes);
+    setEdges(merged.edges);
+    const timer = setTimeout(() => flowInstanceRef.fitView({ padding: 0.3 }), 50);
+    return () => clearTimeout(timer);
+  }, [architecture]);
+
+  useEffect(() => {
+    saveDiagram(projectId, fromFlow(nodes, edges), generated.current);
+  }, [nodes, edges, projectId]);
 
   useEffect(() => {
     if (!searchTerm.trim()) {
@@ -622,11 +344,8 @@ const ArchitectureMap: React.FC<{ project?: any }> = ({ project }) => {
         data: {
           label: `${paletteItem?.label || type} Node`,
           sublabel: '',
-          status: 'healthy',
           techStack: '',
           icon: paletteItem?.icon || '📦',
-          tasks: 0,
-          teamMembers: [],
           type: type,
         },
       };
@@ -669,11 +388,8 @@ const ArchitectureMap: React.FC<{ project?: any }> = ({ project }) => {
         data: {
           label: `${paletteItem?.label || type} Node`,
           sublabel: '',
-          status: 'healthy',
           techStack: '',
           icon: paletteItem?.icon || '📦',
-          tasks: 0,
-          teamMembers: [],
           type: type,
         },
       };
@@ -724,28 +440,7 @@ const ArchitectureMap: React.FC<{ project?: any }> = ({ project }) => {
   );
 
   const handleExport = useCallback(() => {
-    const data: ArchitectureDiagram = {
-      name: 'Zync Platform Architecture',
-      description: 'Exported architecture diagram',
-      nodes: nodes.map((node) => ({
-        id: node.id,
-        type: (node.data as any).type || 'service',
-        label: (node.data as any).label || node.id,
-        sublabel: (node.data as any).sublabel,
-        status: (node.data as any).status,
-        techStack: (node.data as any).techStack,
-        icon: (node.data as any).icon,
-        tasks: (node.data as any).tasks,
-        teamMembers: (node.data as any).teamMembers,
-      })),
-      edges: edges.map((edge) => ({
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        label: typeof edge.label === 'string' ? edge.label : undefined,
-        animated: edge.animated,
-      })),
-    };
+    const data: Diagram = { name: `${project.name} architecture`, ...fromFlow(nodes, edges) };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -756,7 +451,7 @@ const ArchitectureMap: React.FC<{ project?: any }> = ({ project }) => {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     toast({ title: 'Exported', description: 'Architecture diagram exported successfully.' });
-  }, [nodes, edges, toast]);
+  }, [nodes, edges, project.name, toast]);
 
   const handleImport = useCallback(() => {
     const input = document.createElement('input');
@@ -768,14 +463,14 @@ const ArchitectureMap: React.FC<{ project?: any }> = ({ project }) => {
       const reader = new FileReader();
       reader.onload = (ev) => {
         try {
-          const raw = JSON.parse(ev.target?.result as string) as ArchitectureDiagram;
+          const raw = JSON.parse(ev.target?.result as string) as Diagram;
           if (!raw.nodes || !Array.isArray(raw.nodes)) {
             alert('Invalid architecture file');
             return;
           }
-          setNodesTyped(normalizeFlowNodes(raw.nodes));
-          setEdgesTyped(normalizeFlowEdges(raw.edges || []));
-          localStorage.setItem(getStorageKey(projectId), JSON.stringify(raw));
+          const imported = toFlow(raw);
+          setNodesTyped(imported.nodes);
+          setEdgesTyped(imported.edges);
           setSelectedNode(null);
           setSelectedEdge(null);
           toast({ title: 'Imported', description: 'Architecture diagram imported successfully.' });
@@ -790,19 +485,9 @@ const ArchitectureMap: React.FC<{ project?: any }> = ({ project }) => {
     document.body.removeChild(input);
   }, [setNodesTyped, setEdgesTyped]);
 
-  const nodeCount = nodes.length;
-  const edgeCount = edges.length;
 
   return (
     <div className="w-full h-full min-h-[600px] rounded-3xl border border-border/50 bg-transparent overflow-hidden flex relative">
-      {loading && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/50 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-3 text-sm text-muted-foreground">
-            <div className="h-8 w-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-            <span>Loading architecture...</span>
-          </div>
-        </div>
-      )}
       
       {/* Floating Node Palette */}
       <NodePalette onAddNode={handleAddNode} />
@@ -833,8 +518,8 @@ const ArchitectureMap: React.FC<{ project?: any }> = ({ project }) => {
             edge={selectedEdge}
             onClose={() => setSelectedEdge(null)}
             onUpdate={(edgeId, data) => {
-              setEdgesTyped((eds: Edge[]) => eds.map((e) => e.id === edgeId ? { ...e, data: { ...e.data, ...data } } : e));
-              setSelectedEdge((prev) => (prev && prev.id === edgeId ? { ...prev, data: { ...prev.data, ...data } } : prev));
+              setEdgesTyped((eds: Edge[]) => eds.map((e) => e.id === edgeId ? { ...e, ...data } : e));
+              setSelectedEdge((prev) => (prev && prev.id === edgeId ? { ...prev, ...data } : prev));
             }}
             onDelete={deleteSelectedEdge}
           />
@@ -842,28 +527,28 @@ const ArchitectureMap: React.FC<{ project?: any }> = ({ project }) => {
       )}
       
       {/* Empty State Overlay */}
-      {nodes.length === 0 && !loading && !analyzing && (
+      {nodes.length === 0 && !analyzing && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 p-4">
           <div className="max-w-md w-full bg-surface-glass-regular backdrop-blur-regular rounded-2xl border border-border/50 p-6 shadow-xl text-center pointer-events-auto flex flex-col items-center gap-4">
             <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary">
               <Sparkles className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-foreground">No Architecture Blueprint</h3>
+              <h3 className="text-base font-semibold text-foreground">No architecture yet</h3>
               <p className="text-xs text-muted-foreground mt-1">
-                {project?.githubRepoName
-                  ? `Generate an AI architecture blueprint for ${project.githubRepoOwner || ''}/${project.githubRepoName} or add custom nodes from the palette.`
+                {onAnalyze
+                  ? `Zync can read the main files of ${project.githubRepoOwner}/${project.githubRepoName} and draw how it is built. You can also add nodes yourself.`
                   : 'Start designing your architecture using the node palette in the top-left.'}
               </p>
             </div>
-            {project?.githubRepoName && (
+            {onAnalyze && (
               <Button
-                onClick={handleAnalyzeRepo}
+                onClick={onAnalyze}
                 size="sm"
                 className="gap-2 text-xs"
               >
                 <Sparkles className="w-4 h-4" />
-                Analyze Repository Architecture
+                Read my code
               </Button>
             )}
           </div>
@@ -875,7 +560,7 @@ const ArchitectureMap: React.FC<{ project?: any }> = ({ project }) => {
         <div className="absolute inset-0 bg-background/60 backdrop-blur-sm flex items-center justify-center z-50 pointer-events-auto">
           <div className="flex flex-col items-center gap-3 text-sm text-muted-foreground bg-surface-glass-regular backdrop-blur-regular border border-border/50 p-6 rounded-2xl shadow-xl">
             <div className="h-8 w-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-            <span className="font-medium text-foreground text-xs">Analyzing repository architecture...</span>
+            <span className="font-medium text-foreground text-xs">Reading your code. This can take a minute.</span>
           </div>
         </div>
       )}
@@ -923,7 +608,7 @@ const ArchitectureMap: React.FC<{ project?: any }> = ({ project }) => {
             zoomable
             pannable
           />
-          <Panel position="top-right">
+          <Panel position="top-center">
             <div className="flex gap-2 bg-surface-glass-regular backdrop-blur-regular rounded-xl border border-border/50 p-2 shadow-md">
               <button
                 onClick={handleExport}

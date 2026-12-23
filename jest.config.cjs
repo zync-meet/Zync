@@ -13,7 +13,6 @@ module.exports = {
     '/electron/',
     '/tests/',
     '/backend/utils/emailTemplates\\.test\\.js',
-    '/backend/utils/commitAnalysisService\\.test\\.js',
     '/backend/utils/encryption\\.test\\.js',
     '/backend/tests/generateProjectRoutes\\.test\\.js',
     '/backend/tests/note_security_logic\\.test\\.js',

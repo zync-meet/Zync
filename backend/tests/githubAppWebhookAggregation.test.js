@@ -83,10 +83,14 @@ const {
 jest.mock('../middleware/verifyGithub', () => (_req, _res, next) => next());
 jest.mock('../middleware/authMiddleware', () => (_req, _res, next) => next());
 
-const mockProjectFindOne = jest.fn();
+const mockProjectFind = jest.fn();
 const mockProjectUpdateOne = jest.fn();
+jest.mock('../services/githubTaskEvents', () => ({
+  handleCommits: jest.fn(async () => ({ tasks: 0, commits: 0 })),
+  handlePullRequest: jest.fn(),
+}));
 jest.mock('../models/Project', () => ({
-  findOne: (...args) => mockProjectFindOne(...args),
+  find: (...args) => mockProjectFind(...args),
   updateOne: (...args) => mockProjectUpdateOne(...args),
 }));
 
@@ -95,6 +99,7 @@ const buildPushPayload = (count) => ({
     id: 123,
     name: 'repo-a',
     full_name: 'owner-a/repo-a',
+    private: false,
   },
   sender: {
     login: 'octocat',
@@ -127,15 +132,15 @@ describe('GitHub webhook aggregation and fanout reduction', () => {
     const ioTo = jest.fn(() => ({ emit: ioEmit }));
     app.set('io', { emit: jest.fn(), to: ioTo });
 
-    mockProjectFindOne.mockReturnValue({
-      lean: jest.fn().mockResolvedValue({
+    mockProjectFind.mockReturnValue({
+      lean: jest.fn().mockResolvedValue([{
         _id: 'project-1',
         name: 'Project One',
         githubRepoOwner: 'owner-a',
         githubRepoName: 'repo-a',
         ownerUid: 'owner-uid',
         team: ['member-uid'],
-      }),
+      }]),
     });
     mockProjectUpdateOne.mockResolvedValue({ acknowledged: true, modifiedCount: 1 });
 

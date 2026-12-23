@@ -289,4 +289,4 @@ getInstallationOctokit(ownerUid):
 - [16-task-management.md](./16-task-management.md) — Task branch automation via Octokit
 - [22-github-webhook-handler.md](./22-github-webhook-handler.md) — GitHub App webhooks
 - [02-security-auth-architecture.md](./02-security-auth-architecture.md) — Token encryption
-- [09-user-profile-management.md](./09-user-profile-management.md) — /sync-github endpoint
+- [09-user-profile-management.md](./09-user-profile-management.md)

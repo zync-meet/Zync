@@ -62,7 +62,7 @@ Projects are the top-level organizational unit in Zync. Each project can be link
 │  POST   /tasks/:taskId/merge-pr → merge PR + delete     │
 │                                                         │
 │  Services used:                                         │
-│  ├─ kiloCodeGateway.js — AI architecture analysis       │
+│  ├─ aiClient.js — AI architecture analysis              │
 │  ├─ usageService.js — generation quota management       │
 │  ├─ githubInstallation.js — Octokit builder             │
 │  ├─ mailer.js — task assignment emails                  │
@@ -96,7 +96,6 @@ const { normalizeDoc, normalizeDocs } = require('../utils/normalize');
 const { paginateArray, setPaginationHeaders } = require('../utils/pagination');
 const { getProjectWithSteps, getProjectsWithSteps } = require('../utils/projectHelper');
 const cache = require('../utils/cache');
-const { analyzeArchitectureWithKilo } = require('../services/kiloCodeGateway');
 const { checkAndReserveGen, refundGen } = require('../services/usageService');
 const { getInstallationOctokit, invalidateInstallationCaches } = require('../utils/githubInstallation');
 ```

@@ -83,7 +83,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, Server, Layout, Database, Share2, FolderKanban } from 'lucide-react';
+import { ArrowLeft, Server, Layout, Database, Share2, FolderKanban, RefreshCw } from 'lucide-react';
 import { Github } from '@/components/ui/GithubIcon';;
 import { API_BASE_URL, SOCKET_BASE_URL, getFullUrl } from "@/lib/utils";
 import { auth } from "@/lib/firebase";
@@ -91,6 +91,9 @@ import { sendMessage as socketSendMessage } from "@/services/chatSocketService";
 import { useTaskUpdates } from "@/hooks/use-task-updates";
 import { createAuthedSocket } from "@/lib/authed-socket";
 import { toast } from "sonner";
+import type { Architecture } from "@/lib/architecture";
+import { analyzeArchitecture } from "@/api/project-ai";
+import { ArchitectureSource } from "@/components/zlam/ArchitectureSource";
 import { NewTaskDialog } from "@/components/tasks/NewTaskDialog";
 import { ProjectTasks } from "@/components/tasks/ProjectTasks";
 import { TaskLinkDialog } from "@/components/tasks/TaskLinkDialog";
@@ -110,29 +113,7 @@ interface Project {
   name: string;
   description: string;
   ownerUid?: string;
-  architecture: {
-    highLevel: string;
-    frontend: {
-      structure: string;
-      pages: string[];
-      components: string[];
-      routing: string;
-    };
-    backend: {
-      structure: string;
-      apis: string[];
-      controllers: string[];
-      services: string[];
-      authFlow: string;
-    };
-    database: {
-      design: string;
-      collections: string[];
-      relationships: string;
-    };
-    apiFlow: string;
-    integrations: string[];
-  };
+  architecture: Architecture;
   steps: Step[];
   ownerId: string;
   githubRepoName?: string;
@@ -235,57 +216,17 @@ const ProjectDetails = () => {
   // What: Async function to request an AI-driven architecture analysis for the project.
   // Why: Allows the user to dynamically generate or update the project's technical architecture based on its current state.
   const handleAnalyzeArchitecture = async () => {
-    // What: Guard clause ensuring both a project and an authenticated user exist.
-    // Why: Prevents execution if the required context is missing, avoiding runtime errors.
-    if (!project || !auth.currentUser) { return; }
-
-    // What: Sets the analyzing state to true.
-    // Why: Triggers the loading UI in the component.
+    if (!project) { return; }
     setIsAnalyzing(true);
     try {
-      // What: Retrieves the current user's Firebase ID token.
-      // Why: Needed to authenticate the API request on the backend.
-      const token = await auth.currentUser.getIdToken();
-
-      // What: Sends a POST request to the analyze-architecture endpoint.
-      // Why: Instructs the backend to perform the heavy lifting of analyzing the project.
-      const response = await fetch(`${API_BASE_URL}/api/projects/${project.id}/analyze-architecture?provider=kilo&forceRefresh=true`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      // What: Checks if the response status is not OK (e.g., 400 or 500).
-      // Why: Throws an error to be caught by the catch block below if the server request failed.
-      if (!response.ok) {
-        throw new Error('Analysis failed');
-      }
-
-      // What: Parses the JSON response to get the updated project data.
-      // Why: We need the newly analyzed architecture to display in the UI.
-      const updatedProject = await response.json();
-
-      // What: Updates the local project state.
-      // Why: Causes the component to re-render with the new architecture details.
-      setProject(updatedProject);
-
-      // What: Shows a success toast notification.
-      // Why: Provides positive feedback to the user that the analysis succeeded.
-      toast.success("Architecture analysis complete!");
+      setProject(await analyzeArchitecture(project.id));
+      toast.success("The architecture was written from your code.");
     } catch (error) {
-      // What: Logs the error to the console and shows an error toast.
-      // Why: Helps developers debug and informs the user that something went wrong.
-      console.error("Analysis Error:", error);
-      toast.error("Failed to analyze architecture. Please try again.");
+      toast.error((error as Error).message, { duration: 10000 });
     } finally {
-      // What: Resets the analyzing state to false, regardless of success or failure.
-      // Why: Ensures the UI returns to an interactive state after the operation finishes.
       setIsAnalyzing(false);
     }
   };
-
 
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [selectedShareUser, setSelectedShareUser] = useState<string | null>(null);
@@ -405,36 +346,11 @@ const ProjectDetails = () => {
       console.log('Connected to WebSocket');
     });
 
-    socket.on('taskUpdated', (data) => {
-      console.log('Task Updated Event:', data);
-      toast.success(`Task ${data.taskId} completed via commit!`);
-
-      setProject((prevProject) => {
-        if (!prevProject) { return null; }
-
-        const newSteps = prevProject.steps.map(step => {
-          const newTasks = step.tasks.map(task => {
-            if (task.id === data.taskId || task._id === data.taskId) {
-              return {
-                ...task,
-                status: data.status
-              };
-            }
-            return task;
-          });
-          return { ...step, tasks: newTasks };
-        });
-
-        return { ...prevProject, steps: newSteps };
-      });
-    });
-
-
     socket.on('projectUpdate', (data: any) => {
 
       if (data.projectId && (data.projectId === id)) {
-        console.log("Received live project update");
-        setProject(data.project);
+        // Some updates only say that something happened, such as a push.
+        if (data.project) { setProject(data.project); }
       }
     });
 
@@ -551,7 +467,7 @@ const ProjectDetails = () => {
               <Card>
                 <CardHeader>
                   <CardTitle>Architecture Analysis</CardTitle>
-                  <CardDescription>Generate a comprehensive architecture breakdown using AI.</CardDescription>
+                  <CardDescription>Zync reads the main files of your repository, and AI describes how the project is built.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <Button
@@ -559,7 +475,7 @@ const ProjectDetails = () => {
                     disabled={isAnalyzing}
                     className="w-full sm:w-auto"
                   >
-                    {isAnalyzing ? "Analyzing..." : (
+                    {isAnalyzing ? "Reading the code…" : (
                       <>
                         <Server className="mr-2 h-4 w-4" />
                         Generate Architecture with AI
@@ -576,7 +492,18 @@ const ProjectDetails = () => {
                 { }
                 <Card className="col-span-full">
                   <CardHeader>
-                    <CardTitle>High-Level Architecture</CardTitle>
+                    <div className="flex flex-wrap items-start gap-3">
+                      <div className="flex-1 space-y-1.5">
+                        <CardTitle>High-Level Architecture</CardTitle>
+                        <ArchitectureSource architecture={project.architecture} />
+                      </div>
+                      {isGitHubProject && (
+                        <Button variant="outline" size="sm" onClick={handleAnalyzeArchitecture} disabled={isAnalyzing}>
+                          <RefreshCw className={`mr-2 h-4 w-4 ${isAnalyzing ? "animate-spin" : ""}`} />
+                          {isAnalyzing ? "Reading the code…" : "Read the code again"}
+                        </Button>
+                      )}
+                    </div>
                   </CardHeader>
                   <CardContent>
                     <p className="text-muted-foreground">{project.architecture?.highLevel || "No high-level architecture generated."}</p>
@@ -676,7 +603,7 @@ const ProjectDetails = () => {
                     <Separator />
                     <div>
                       <h4 className="text-sm font-semibold mb-1">Relationships</h4>
-                      <p className="text-xs text-muted-foreground">{project.architecture?.database?.relationships || "N/A"}</p>
+                      <p className="text-xs text-muted-foreground">{[project.architecture?.database?.relationships].flat().filter(Boolean).join("; ") || "N/A"}</p>
                     </div>
                   </CardContent>
                 </Card>

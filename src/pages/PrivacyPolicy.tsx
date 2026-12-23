@@ -106,7 +106,16 @@ const PrivacyPolicy = () => {
             <p className="leading-7">
               User data such as name, email, and activity logs are used solely to
               provide authentication, workspace management, and collaboration features.
-              We do not sell, share, or distribute user data to third parties.
+              We do not sell user data.
+            </p>
+
+            <p className="leading-7">
+              Some features need another service. When you connect GitHub, tasks and Issues are
+              exchanged with your repository. When you use an AI feature, the project
+              description, architecture and task titles, your messages to the assistant and, for
+              an architecture, files of your repository are sent to an AI service (Groq, Kilo or
+              Google Gemini). Commit messages may be sent too, to link them to tasks. Code and commit
+              messages from private repositories are not sent to AI services that may keep them.
             </p>
 
             <p className="font-medium">

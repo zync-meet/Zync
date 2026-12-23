@@ -99,9 +99,9 @@ Every environment variable used across the Zync codebase, organized by subsystem
 
 | Variable | Required | Used By | Description |
 |---|---|---|---|
-| `GROQ_API_KEY` | Yes | `backend/utils/taskGenerator.js`, `backend/utils/commitAnalysisService.js` | Groq LPU API key |
-| `KILO_CODE_GATEWAY_URL` | Yes | `backend/services/kiloCodeGateway.js` | Kilo Code Gateway base URL |
-| `KILO_CODE_GATEWAY_API_KEY` | Yes | `backend/services/kiloCodeGateway.js` | Kilo Code Gateway API key |
+| `GROQ_API_KEY` | Yes | `backend/services/aiClient.js` | Groq LPU API key |
+| `KILO_CODE_GATEWAY_URL` | No | `backend/services/aiClient.js` | Kilo Code Gateway base URL |
+| `KILO_CODE_GATEWAY_API_KEY` | No | `backend/services/aiClient.js` | Kilo Code Gateway API key |
 
 ### Email (Nodemailer)
 

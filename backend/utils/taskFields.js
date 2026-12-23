@@ -66,4 +66,4 @@ const cleanTaskFields = (body = {}) => {
   return fields;
 };
 
-module.exports = { STATUSES, PRIORITIES, cleanTaskFields, isCalendarDay };
+module.exports = { MAX, STATUSES, PRIORITIES, cleanTaskFields, isCalendarDay };
