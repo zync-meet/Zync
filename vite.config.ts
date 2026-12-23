@@ -1,7 +1,44 @@
-import { defineConfig } from 'vite';
+import fs from 'node:fs';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import path from 'path';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const EXCALIDRAW_FONTS = path.resolve(__dirname, 'node_modules/@excalidraw/excalidraw/dist/prod/fonts');
+
+/** Serves the canvas fonts from our own server, at /excalidraw/fonts. */
+const excalidrawFonts = (): Plugin => ({
+  name: 'excalidraw-fonts',
+  configureServer(server) {
+    server.middlewares.use('/excalidraw/fonts', (req, res, next) => {
+      const file = path.join(EXCALIDRAW_FONTS, path.normalize(decodeURIComponent((req.url || '').split('?')[0])));
+      if (!file.startsWith(EXCALIDRAW_FONTS) || !file.endsWith('.woff2') || !fs.existsSync(file)) { next(); return; }
+      res.setHeader('Content-Type', 'font/woff2');
+      fs.createReadStream(file).pipe(res);
+    });
+  },
+  generateBundle() {
+    for (const name of fs.readdirSync(EXCALIDRAW_FONTS, { recursive: true }) as string[]) {
+      if (!name.endsWith('.woff2')) { continue; }
+      this.emitFile({
+        type: 'asset',
+        fileName: `excalidraw/fonts/${name.split(path.sep).join('/')}`,
+        source: fs.readFileSync(path.join(EXCALIDRAW_FONTS, name)),
+      });
+    }
+  },
+});
+
+/** The canvas and its many extras (fonts, languages, diagram import): big, and not needed by everybody. */
+const CANVAS_EXTRAS = [
+  'excalidraw/**',
+  'assets/CanvasEditor-*',
+  'assets/chunk-*',
+  'assets/*Diagram-*',
+  'assets/*-[A-Z][A-Z]-*', // languages, such as mr-IN-…
+  'assets/{cytoscape,katex,cose-bilkent,dagre}*',
+  'assets/{Assistant,Cascadia,ComicShanns,Excalifont,Liberation,Lilita,Nunito,Virgil,Xiaolai}*',
+];
 
 export default defineConfig(({ mode: _mode }) => ({
   define: {
@@ -65,6 +102,7 @@ export default defineConfig(({ mode: _mode }) => ({
   },
   plugins: [
     react(),
+    excalidrawFonts(),
     VitePWA({
       registerType: _mode === 'development' ? 'prompt' : 'autoUpdate',
       injectRegister: 'auto',
@@ -99,10 +137,20 @@ export default defineConfig(({ mode: _mode }) => ({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,json}'],
+        // The app itself, so it opens without a connection.
+        globPatterns: ['**/*.{js,css,html,ico,svg,webp,json,woff2}'],
+        // Loaded and kept when somebody uses them.
+        globIgnores: CANVAS_EXTRAS,
         navigateFallback: '/index.html',
-
-        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        navigateFallbackDenylist: [/^\/api\//, /^\/socket\.io\//],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        runtimeCaching: [
+          {
+            urlPattern: ({ sameOrigin, url }) => sameOrigin && /^\/(assets|excalidraw)\//.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'zync-assets', expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 60 } },
+          },
+        ],
       },
       devOptions: {
         enabled: true,

@@ -82,9 +82,12 @@ import {
   onTaskCreated, // Imports the onTaskCreated function, which sets up a listener for when a new task is created, triggering a callback with the task data.
   onTaskUpdated, // Imports the onTaskUpdated function, which sets up a listener for when a task is updated, triggering a callback with the updated task data.
   onTaskDeleted, // Imports the onTaskDeleted function, which sets up a listener for when a task is deleted, triggering a callback with the deleted task data.
+  onReconnected,
   onTaskAssigned, // Imports the onTaskAssigned function, which sets up a listener for when a task is assigned, triggering a callback with the assigned task data.
   TaskEvent, // Imports the TaskEvent type, which represents the data associated with a task event, such as creation, update, deletion, or assignment.
 } from '@/services/taskSocketService'; // Imports these functions and types from the taskSocketService module, which handles the underlying task socket connection and event listeners.
+
+import { onRefused, onSent } from '@/lib/outbox';
 
 interface UseTaskUpdatesOptions { // Defines the UseTaskUpdatesOptions interface, which specifies the shape of the options object passed to the useTaskUpdates hook.
   userId: string | undefined; // The userId property, which is either a string representing the user's ID or undefined if no user is logged in.
@@ -139,7 +142,19 @@ export function useTaskUpdates({ userId, projectIds, onTaskChange }: UseTaskUpda
       onTaskChangeRef.current?.('assigned', data); // Calls the onTaskChange callback function with the 'assigned' event type and task data, if it exists.
     });
 
+    // Changes made here without a connection, once they are sent or refused, and
+    // whatever others did while there was no connection.
+    const settled = (item: { kind: string; scope: string }) => {
+      if (item.kind === 'task') { onTaskChangeRef.current?.('updated', { projectId: item.scope }); }
+    };
+    const unsubSent = onSent((item, _result, awaited) => { if (!awaited) { settled(item); } });
+    const unsubRefused = onRefused(settled);
+    const unsubReconnected = onReconnected(() => onTaskChangeRef.current?.('updated', { projectId: '' }));
+
     return () => { // Returns a cleanup function that will be executed when the component unmounts or the userId changes.
+      unsubSent();
+      unsubRefused();
+      unsubReconnected();
       unsubCreated(); // Unsubscribes from the task created event listener.
       unsubUpdated(); // Unsubscribes from the task updated event listener.
       unsubDeleted(); // Unsubscribes from the task deleted event listener.

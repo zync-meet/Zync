@@ -84,7 +84,7 @@ import { Observable } from 'lib0/observable';
 const ACK_TIMEOUT_MS = 10000;
 const RETRY_DELAY_MS = 3000;
 /** The server refuses larger updates. */
-const MAX_UPDATE_BYTES = 900 * 1024;
+const MAX_UPDATE_BYTES = 4.5 * 1024 * 1024;
 
 export type NoteAccess = 'owner' | 'editor' | 'viewer';
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Project } from '@/api/projects';
+import { fetchProjects, type Project } from '@/api/projects';
 import { updateTask } from '@/api/tasks';
 import { useTaskUpdates } from '@/hooks/use-task-updates';
 import { apiRequest } from '@/lib/api-request';
@@ -37,7 +37,7 @@ export const useTaskBoard = (currentUser: any, users: any[] = []) => {
     const teamList = (path: string) => apiRequest<BoardTeam[]>(path).catch(() => []);
     try {
       const [fetchedProjects, owned, mine] = await Promise.all([
-        apiRequest<Project[]>('/api/projects'),
+        fetchProjects(),
         teamList('/api/teams/owned'),
         teamList('/api/teams/mine'),
       ]);

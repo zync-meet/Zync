@@ -6,6 +6,7 @@ import { addComment, deleteComment, fetchComments, TaskComment } from '@/api/tas
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { QUEUED } from '@/lib/outbox';
 import type { TaskItem } from '@/lib/tasks';
 import { getFullUrl } from '@/lib/utils';
 
@@ -37,7 +38,11 @@ export const TaskComments = ({ task, currentUid }: TaskCommentsProps) => {
     if (!text.trim() || sending) {return;}
     setSending(true);
     try {
-      const comment = await addComment(task, text);
+      const answer = await addComment(task, text);
+      const comment: TaskComment = answer === QUEUED
+        ? { id: crypto.randomUUID(), text, createdAt: new Date().toISOString(), authorId: '', authorName: 'You (waiting to be sent)', authorPhotoURL: null }
+        : answer as TaskComment;
+      setFailed(false);
       setText('');
       setComments((current) => [...(current || []).filter((item) => item.id !== comment.id), comment]);
     } catch (error) {

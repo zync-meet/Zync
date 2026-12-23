@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/api-request';
+import { forgetPerson } from '@/lib/outbox';
 import { signOutAndClearState } from '@/lib/auth-signout';
 import { auth } from '@/lib/firebase';
 
@@ -89,6 +90,8 @@ export function DeleteAccountCard() {
       if (!result.loginRemoved) {
         window.alert('Your data is deleted, but the login itself could not be removed. Please write to support so we can remove it.');
       }
+      const uid = auth.currentUser?.uid;
+      if (uid) {await forgetPerson(uid);}
       await signOutAndClearState(auth);
       window.location.href = '/';
     });

@@ -77,6 +77,7 @@ const express = require('express'); // Declares a constant variable named 'expre
 const router = express.Router(); // Declares a constant variable named 'router' and initializes it as an instance of an Express router, which is used to define modular, mountable route handlers for different API endpoints.
 const { sendInternalError } = require('../utils/errorResponses');
 const Note = require('../models/Note'); // Declares a constant variable named 'Note' and assigns it the Mongoose Note model, imported from the specified path, to interact with the 'notes' collection in the MongoDB database.
+const noteDocStore = require('../services/noteDocStore');
 const Folder = require('../models/Folder'); // Declares a constant variable named 'Folder' and assigns it the Mongoose Folder model, imported from the specified path, to interact with the 'folders' collection in the MongoDB database.
 const verifyToken = require('../middleware/authMiddleware'); // Declares a constant variable named 'verifyToken' and assigns it the authentication middleware function, imported from the specified path, which is used to protect routes by validating user tokens.
 const { normalizeDoc, normalizeDocs } = require('../utils/normalize'); // Declares constant variables 'normalizeDoc' and 'normalizeDocs' and assigns them functions imported from the 'normalize' utility file, which are used to transform Mongoose documents into a consistent, client-friendly format.
@@ -291,7 +292,7 @@ router.post('/folders/:id/unshare', verifyToken, async (req, res) => { // Define
 
 router.post('/', verifyToken, async (req, res) => { // Defines a POST route handler for the root '/' endpoint (for notes), which is used to create new notes, applying the 'verifyToken' middleware first to ensure the user is authenticated before executing the asynchronous callback function.
   try { // Starts a try block to encapsulate code that might throw an error, allowing for graceful error handling.
-    const { title, content, ownerId, folderId, projectId } = req.body; // Uses object destructuring to extract 'title', 'content', 'ownerId', 'folderId', and 'projectId' properties from the request body, which contain the data for the new note.
+    const { title, content, ownerId, folderId, projectId } = req.body;
 
     if (ownerId && ownerId !== req.user.uid) { // Checks if an 'ownerId' was provided in the request body and if it does not match the authenticated user's ID, which prevents a user from creating a note for someone else.
       return res // Returns from the function, preventing further execution of the route handler.
@@ -305,6 +306,7 @@ router.post('/', verifyToken, async (req, res) => { // Defines a POST route hand
     }
     const note = await Note.create({ // Declares a constant variable 'note' and asynchronously creates a new document in the 'notes' collection using the Mongoose 'Note.create' method, populating it with the provided data.
       title: title || 'Untitled', // Assigns the 'title' property from the request body to the new note document, or defaults to 'Untitled' if not provided.
+      kind: req.body.kind === 'canvas' ? 'canvas' : 'text',
       content: content || {}, // Assigns the 'content' property from the request body to the new note document, or defaults to an empty object if not provided, to ensure content is always an object.
       ownerId: finalOwnerId, // Assigns the determined 'finalOwnerId' to the new note document, linking it to the correct user.
       folderId: folderId || null, // Assigns the 'folderId' from the request body to the new note document, or 'null' if not provided, linking it to a parent folder if applicable.
@@ -388,6 +390,26 @@ router.get('/:id', verifyToken, async (req, res) => {
     const myAccess = await resolveNoteLevel(note, req.user.uid);
     if (!myAccess) return res.status(403).json({ error: 'Access denied' });
     res.json(noteFor(req.user.uid, note, { myAccess }));
+  } catch (error) {
+    sendInternalError(res, error);
+  }
+});
+
+/** A copy for the person who asks, in no folder and shared with nobody. */
+router.post('/:id/duplicate', verifyToken, async (req, res) => {
+  try {
+    const note = mongoose.isValidObjectId(req.params.id) && (await Note.findById(req.params.id).lean());
+    if (!note || !(await resolveNoteLevel(note, req.user.uid))) return res.status(404).json({ error: 'Note not found' });
+    const yjsState = await noteDocStore.snapshot(String(note._id));
+    const copy = await Note.create({
+      title: `${note.title || 'Untitled'} (Copy)`,
+      kind: note.kind,
+      content: note.content,
+      ownerId: req.user.uid,
+      ...(yjsState ? { yjsState, yjsVersion: 1 } : {}),
+    });
+    const { yjsState: _state, ...fields } = copy.toObject();
+    res.status(201).json(noteFor(req.user.uid, fields, { myAccess: 'owner' }));
   } catch (error) {
     sendInternalError(res, error);
   }

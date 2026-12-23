@@ -221,13 +221,22 @@ const loadRequester = async (uid) => (await User.findOne({ uid }).lean()) || { u
  * @param {object} fields  Output of cleanTaskFields; `title` is required.
  * @param {string} [assigneeUid]
  */
-const createTask = async ({ app, project, step, requesterUid, fields, assigneeUid = null, withCommitCode = false }) => {
+const createTask = async ({ app, project, step, requesterUid, id, fields, assigneeUid = null, withCommitCode = false }) => {
   if (!fields.title) throw new RequestError(400, 'Task title is required');
   if (fields.status === 'PR Raised') throw new RequestError(400, 'A new task has no pull request yet');
+  if (id) {
+    // Made without a connection and sent again: it exists already.
+    const earlier = await ProjectTask.findById(id).lean();
+    if (earlier) {
+      if (earlier.createdBy === requesterUid) return earlier;
+      throw new RequestError(409, 'This task exists already');
+    }
+  }
   const assignee = assigneeUid ? await resolveAssignee(project, requesterUid, assigneeUid) : null;
 
   const task = new ProjectTask({
     ...fields,
+    ...(id ? { _id: id } : {}),
     order: fields.order ?? Date.now(),
     number: await reserveTaskNumbers(project._id),
     createdBy: requesterUid,

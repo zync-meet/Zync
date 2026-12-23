@@ -92,58 +92,60 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 // Imports motion components and AnimatePresence from framer-motion to enable page transition animations.
 import { motion, AnimatePresence } from "framer-motion";
 // Imports lazy and Suspense from React to enable code splitting, loading components only when they are needed.
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { lazyView } from "@/lib/lazy-view";
 // Imports a custom hook to detect if the user's viewport matches a mobile device breakpoint for responsive rendering.
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ConfirmProvider } from "@/hooks/use-confirm";
 
 // Dynamically imports the Index page component to split the bundle and load the landing page on demand.
-const Index = lazy(() => import("./pages/Index"));
+const Index = lazyView(() => import("./pages/Index"));
 // Dynamically imports the Login page component to load user authentication views only when navigating to /login.
-const Login = lazy(() => import("./pages/Login"));
+const Login = lazyView(() => import("./pages/Login"));
 // Dynamically imports the Signup page component to load account creation views on demand.
-const Signup = lazy(() => import("./pages/Signup"));
+const Signup = lazyView(() => import("./pages/Signup"));
 // Dynamically imports the NotFound page component to handle 404 errors gracefully without bloating the main bundle.
-const NotFound = lazy(() => import("./pages/NotFound"));
+const NotFound = lazyView(() => import("./pages/NotFound"));
 // Dynamically imports the main Dashboard page component for authenticated users.
-const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Dashboard = lazyView(() => import("./pages/Dashboard"));
 // Dynamically imports the NewProject page component for creating new projects within the dashboard.
-const NewProject = lazy(() => import("./pages/NewProject"));
+const NewProject = lazyView(() => import("./pages/NewProject"));
 // Dynamically imports the ProjectDetails page component to view and manage specific project configurations.
-const ProjectDetails = lazy(() => import("./pages/ProjectDetails"));
+const ProjectDetails = lazyView(() => import("./pages/ProjectDetails"));
 // Dynamically imports the PrivacyPolicy page component to serve legal text when requested.
-const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const PrivacyPolicy = lazyView(() => import("./pages/PrivacyPolicy"));
 // Dynamically imports the Privacy page component as a potential alternative or nested privacy view.
-const Privacy = lazy(() => import("./pages/Privacy"));
+const Privacy = lazyView(() => import("./pages/Privacy"));
 // Dynamically imports the Terms page component to serve Terms of Service content when requested.
-const Terms = lazy(() => import("./pages/Terms"));
+const Terms = lazyView(() => import("./pages/Terms"));
 // Dynamically imports the WelcomeToZync onboarding page component for first-time users.
-const WelcomeToZync = lazy(() => import("./pages/WelcomeToZync"));
+const WelcomeToZync = lazyView(() => import("./pages/WelcomeToZync"));
 // Dynamically imports the mobile-specific Index page component for responsive layout splitting.
-const IndexMobile = lazy(() => import("./mobile/pages/IndexMobile"));
+const IndexMobile = lazyView(() => import("./mobile/pages/IndexMobile"));
 // Dynamically imports the mobile-specific Login page component for optimized mobile authentication.
-const LoginMobile = lazy(() => import("./mobile/pages/LoginMobile"));
+const LoginMobile = lazyView(() => import("./mobile/pages/LoginMobile"));
 // Dynamically imports the mobile-specific Signup page component.
-const SignupMobile = lazy(() => import("./mobile/pages/SignupMobile"));
+const SignupMobile = lazyView(() => import("./mobile/pages/SignupMobile"));
 // Dynamically imports the mobile-specific NotFound page component.
-const NotFoundMobile = lazy(() => import("./mobile/pages/NotFoundMobile"));
+const NotFoundMobile = lazyView(() => import("./mobile/pages/NotFoundMobile"));
 // Dynamically imports the mobile-specific Dashboard page component tailored for smaller viewports.
-const DashboardMobile = lazy(() => import("./mobile/pages/DashboardMobile"));
+const DashboardMobile = lazyView(() => import("./mobile/pages/DashboardMobile"));
 // Dynamically imports the mobile-specific NewProject page component.
-const NewProjectMobile = lazy(() => import("./mobile/pages/NewProjectMobile"));
+const NewProjectMobile = lazyView(() => import("./mobile/pages/NewProjectMobile"));
 // Dynamically imports the mobile-specific ProjectDetails page component.
-const ProjectDetailsMobile = lazy(() => import("./mobile/pages/ProjectDetailsMobile"));
+const ProjectDetailsMobile = lazyView(() => import("./mobile/pages/ProjectDetailsMobile"));
 // Dynamically imports the mobile-specific PrivacyPolicy page component.
-const PrivacyPolicyMobile = lazy(() => import("./mobile/pages/PrivacyPolicyMobile"));
+const PrivacyPolicyMobile = lazyView(() => import("./mobile/pages/PrivacyPolicyMobile"));
 // Dynamically imports the mobile-specific Privacy page component.
-const PrivacyMobile = lazy(() => import("./mobile/pages/PrivacyMobile"));
+const PrivacyMobile = lazyView(() => import("./mobile/pages/PrivacyMobile"));
 // Dynamically imports the mobile-specific Terms page component.
-const TermsMobile = lazy(() => import("./mobile/pages/TermsMobile"));
+const TermsMobile = lazyView(() => import("./mobile/pages/TermsMobile"));
 // Dynamically imports the mobile-specific Welcome onboarding page component.
-const WelcomeToZyncMobile = lazy(() => import("./mobile/pages/WelcomeToZyncMobile"));
+const WelcomeToZyncMobile = lazyView(() => import("./mobile/pages/WelcomeToZyncMobile"));
 // Imports a custom hook to monitor user presence and activity levels within the application.
 import { useActivityTracker } from "./hooks/use-activity-tracker";
 // Imports a custom hook to listen for incoming chat messages and dispatch global toast notifications.
+import { OfflineBar } from "@/components/OfflineBar";
 import { useChatNotifications } from "./hooks/use-chat-notifications";
 // Imports a custom hook to keep the local user profile state in sync with the remote database.
 import { useUserSync } from "./hooks/use-user-sync";
@@ -186,6 +188,7 @@ const AppContent = () => {
       {/* Renders the WakeUpService component silently in the DOM to send initial ping requests to sleeping backend servers. */}
       <WakeUpService />
       {/* Wraps the page content in AnimatePresence with mode='wait' to ensure the current page fully finishes its exit animation before the new page mounts. */}
+      <OfflineBar />
       <AnimatePresence mode="wait">
         {/* Uses a framer-motion div to apply smooth enter/exit CSS transform and opacity animations to the current route component. */}
         <motion.div

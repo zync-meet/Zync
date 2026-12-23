@@ -74,6 +74,9 @@
  * ============================================================================
  */
 import { API_BASE_URL } from '../lib/utils';
+import { cachedRequest } from '../lib/cached-request';
+import { withWaitingChanges } from '../lib/offline-tasks';
+import { waitingItems } from '../lib/outbox';
 import { getAuthHeaders } from '../lib/auth-headers';
 const API_URL = `${API_BASE_URL}/api/projects`;
 
@@ -104,27 +107,20 @@ export interface TaskSearchResult {
     stepName: string;
 }
 
+/** All projects of the person, with changes that still wait on this device. */
 export const fetchProjects = async (): Promise<Project[]> => {
-    const headers = await getAuthHeaders();
-    const response = await fetch(API_URL, { headers });
-    if (!response.ok) {return [];}
-    return response.json();
+    const projects = await cachedRequest<Project[]>('projects', '/api/projects');
+    return withWaitingChanges(projects, await waitingItems());
+};
+
+export const fetchProject = async (projectId: string): Promise<Project> => {
+    const project = await cachedRequest<Project>(`project:${projectId}`, `/api/projects/${projectId}`);
+    return withWaitingChanges([project], await waitingItems())[0];
 };
 
 export const searchTasks = async (query: string, userId: string): Promise<TaskSearchResult[]> => {
     const headers = await getAuthHeaders();
     const response = await fetch(`${API_URL}/tasks/search?query=${encodeURIComponent(query)}&userId=${userId}`, { headers });
     if (!response.ok) {return [];}
-    return response.json();
-};
-
-export const createQuickTask = async (projectId: string, title: string, description?: string) => {
-    const headers = await getAuthHeaders();
-    const response = await fetch(`${API_URL}/${projectId}/quick-task`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ title, description })
-    });
-    if (!response.ok) {throw new Error('Failed to create task');}
     return response.json();
 };

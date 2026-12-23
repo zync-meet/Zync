@@ -73,147 +73,103 @@
  * @license AGPL-3.0-only
  * ============================================================================
  */
-import { Socket } from 'socket.io-client';
-import { SOCKET_BASE_URL } from '@/lib/utils';
+import type { Socket } from 'socket.io-client';
 import { createAuthedSocket } from '@/lib/authed-socket';
+import { addMessage, type ChatMessage } from '@/lib/chat';
+import { flushOutbox, onSent } from '@/lib/outbox';
+import { queryClient } from '@/lib/query-client';
+import { SOCKET_BASE_URL } from '@/lib/utils';
 
-export interface ChatMessage {
-  id: string;
+export interface TypingEvent {
   chatId: string;
-  text: string | null;
-  senderId: string;
-  senderName: string;
-  senderPhotoURL?: string | null;
-  receiverId: string;
-  type: 'text' | 'image' | 'file' | 'project-invite' | 'request';
-  fileUrl?: string | null;
-  fileName?: string | null;
-  fileSize?: number | null;
-  projectId?: string | null;
-  projectName?: string | null;
-  projectOwnerId?: string | null;
-  seen: boolean;
-  seenAt?: string | null;
-  delivered: boolean;
-  deliveredAt?: string | null;
-  createdAt: string;
+  userId: string;
+  name: string;
+  isTyping: boolean;
 }
 
-type MessageCallback = (msg: ChatMessage) => void;
-type DeliveredCallback = (data: { messageId?: string; messageIds?: string[] }) => void;
-type SeenCallback = (data: { messageIds: string[] }) => void;
-type ClearedCallback = (data: { chatId: string }) => void;
-type TypingCallback = (data: { chatId: string; userId: string; isTyping: boolean }) => void;
+export const CHATS_KEY = ['chats'];
+export const historyKey = (chatId: string) => ['chat', 'history', chatId];
 
 let socket: Socket | null = null;
-const messageListeners = new Set<MessageCallback>();
-const deliveredListeners = new Set<DeliveredCallback>();
-const seenListeners = new Set<SeenCallback>();
-const clearedListeners = new Set<ClearedCallback>();
-const typingListeners = new Set<TypingCallback>();
+let users = 0;
+let listTimer: ReturnType<typeof setTimeout> | undefined;
+const typingListeners = new Set<(event: TypingEvent) => void>();
+const messageListeners = new Set<(message: ChatMessage) => void>();
 
-/**
- * Connect to the /chat namespace. Safe to call multiple times —
- * only one connection per userId will be maintained.
- */
-export function connectChat(userId: string): Socket {
-  // The socket connects asynchronously once its ID token resolves, so check
-  // `active` (not `connected`) to avoid creating duplicates while pending.
-  if (socket?.active) { return socket; }
+/** Many messages at once reload the list of chats only once. */
+const refreshChats = () => {
+  clearTimeout(listTimer);
+  listTimer = setTimeout(() => queryClient.invalidateQueries({ queryKey: CHATS_KEY }), 250);
+};
+const changeHistory = (chatId: string, change: (messages: ChatMessage[]) => ChatMessage[]) =>
+  queryClient.setQueryData<ChatMessage[]>(historyKey(chatId), (messages) => messages && change(messages));
 
-  const socketUrl = SOCKET_BASE_URL;
+const changeEverywhere = (ids: string[], fields: Partial<ChatMessage>) => {
+  const wanted = new Set(ids);
+  queryClient.setQueriesData<ChatMessage[]>({ queryKey: ['chat', 'history'] }, (messages) =>
+    messages?.some((message) => wanted.has(message.id))
+      ? messages.map((message) => (wanted.has(message.id) ? { ...message, ...fields } : message))
+      : messages
+  );
+};
 
-  // Authenticated connection: the server verifies the Firebase ID token in
-  // the handshake and derives identity from it (the query userId is ignored
-  // server-side). See src/lib/authed-socket.ts.
-  socket = createAuthedSocket(`${socketUrl}/chat`, { query: { userId } });
+export const applyMessage = (message: ChatMessage) => {
+  changeHistory(message.chatId, (messages) => addMessage(messages, message));
+  refreshChats();
+};
+export const applyChange = (message: ChatMessage) => {
+  changeHistory(message.chatId, (messages) => messages.map((known) => (known.id === message.id ? message : known)));
+  refreshChats();
+};
 
-  socket.on('new-message', (msg: ChatMessage) => {
-    messageListeners.forEach((cb) => cb(msg));
-  });
+onSent((item, result) => {
+  if (item.kind === 'message') {applyMessage(result);}
+});
 
-  socket.on('message-delivered', (data: { messageId?: string; messageIds?: string[] }) => {
-    deliveredListeners.forEach((cb) => cb(data));
-  });
+/** Keeps chats up to date while at least one screen needs it. Returns a function that stops it. */
+export const connectChat = () => {
+  users += 1;
+  if (!socket) {
+    socket = createAuthedSocket(`${SOCKET_BASE_URL}/chat`);
+    socket.on('connect', () => {
+      // Whatever happened while there was no connection.
+      queryClient.invalidateQueries({ queryKey: ['chat', 'history'] });
+      refreshChats();
+      flushOutbox();
+    });
+    socket.on('new-message', (message: ChatMessage) => {
+      applyMessage(message);
+      messageListeners.forEach((listener) => listener(message));
+    });
+    socket.on('message-changed', applyChange);
+    socket.on('message-delivered', ({ messageIds }: { messageIds: string[] }) => changeEverywhere(messageIds, { delivered: true }));
+    socket.on('message-seen', ({ messageIds }: { messageIds: string[] }) => changeEverywhere(messageIds, { delivered: true, seen: true }));
+    socket.on('messages-cleared', ({ chatId }: { chatId: string }) => {
+      changeHistory(chatId, () => []);
+      refreshChats();
+    });
+    socket.on('chat-read', refreshChats);
+    socket.on('chats-changed', refreshChats);
+    socket.on('user-typing', (event: TypingEvent) => typingListeners.forEach((listener) => listener(event)));
+  }
+  return () => {
+    users -= 1;
+    if (users === 0) {
+      socket?.disconnect();
+      socket = null;
+    }
+  };
+};
 
-  socket.on('message-seen', (data: { messageIds: string[] }) => {
-    seenListeners.forEach((cb) => cb(data));
-  });
+export const emitTyping = (chatId: string, isTyping: boolean, name: string) => {
+  if (socket?.connected) {socket.emit('typing', { chatId, isTyping, name });}
+};
 
-  socket.on('messages-cleared', (data: { chatId: string }) => {
-    clearedListeners.forEach((cb) => cb(data));
-  });
-
-  socket.on('user-typing', (data: { chatId: string; userId: string; isTyping: boolean }) => {
-    typingListeners.forEach((cb) => cb(data));
-  });
-
-  return socket;
-}
-
-export function disconnectChat() {
-  socket?.disconnect();
-  socket = null;
-}
-
-export function getSocket(): Socket | null {
-  return socket;
-}
-
-
-
-export function sendMessage(payload: {
-  chatId: string;
-  text: string;
-  receiverId: string;
-  senderName: string;
-  senderPhotoURL?: string;
-  type?: string;
-  fileUrl?: string;
-  fileName?: string;
-  fileSize?: number;
-  projectId?: string;
-  projectName?: string;
-  projectOwnerId?: string;
-}) {
-  socket?.emit('send-message', payload);
-}
-
-export function markSeen(messageIds: string[], senderId: string) {
-  socket?.emit('mark-seen', { messageIds, senderId });
-}
-
-export function emitTyping(chatId: string, receiverId: string, isTyping: boolean) {
-  socket?.emit('typing', { chatId, receiverId, isTyping });
-}
-
-export function clearChat(chatId: string, otherUserId: string) {
-  socket?.emit('clear-chat', { chatId, otherUserId });
-}
-
-
-
-export function onMessage(cb: MessageCallback) {
-  messageListeners.add(cb);
-  return () => { messageListeners.delete(cb); };
-}
-
-export function onDelivered(cb: DeliveredCallback) {
-  deliveredListeners.add(cb);
-  return () => { deliveredListeners.delete(cb); };
-}
-
-export function onSeen(cb: SeenCallback) {
-  seenListeners.add(cb);
-  return () => { seenListeners.delete(cb); };
-}
-
-export function onCleared(cb: ClearedCallback) {
-  clearedListeners.add(cb);
-  return () => { clearedListeners.delete(cb); };
-}
-
-export function onTyping(cb: TypingCallback) {
-  typingListeners.add(cb);
-  return () => { typingListeners.delete(cb); };
-}
+const listenTo = <T>(listeners: Set<(value: T) => void>) => (listener: (value: T) => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+export const onTyping = listenTo(typingListeners);
+export const onMessage = listenTo(messageListeners);

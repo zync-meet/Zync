@@ -78,10 +78,16 @@ import { signOut, type Auth } from "firebase/auth";
 // Imports the globally instantiated queryClient which holds the active runtime cache of all fetched data.
 import { queryClient } from "@/lib/query-client";
 // Imports the custom clearQueryCache utility function that wipes the persisted cache from local storage.
+import { prepareSignOut } from "@/lib/outbox";
 import { clearQueryCache } from "@/lib/query-persister";
 
 /** Clears TanStack Query memory + persisted localStorage cache, then signs out. */
 export async function signOutAndClearState(auth: Auth): Promise<void> {
+  try {
+    await prepareSignOut(auth?.currentUser?.uid);
+  } catch (e) {
+    console.warn("Failed to clear what is kept on this device:", e);
+  }
   try {
     queryClient.clear();
   } catch (e) {

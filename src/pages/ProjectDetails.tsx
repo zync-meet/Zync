@@ -87,7 +87,9 @@ import { ArrowLeft, Server, Layout, Database, Share2, FolderKanban, RefreshCw } 
 import { Github } from '@/components/ui/GithubIcon';;
 import { API_BASE_URL, SOCKET_BASE_URL, getFullUrl } from "@/lib/utils";
 import { auth } from "@/lib/firebase";
-import { sendMessage as socketSendMessage } from "@/services/chatSocketService";
+import { fetchProject as loadProject } from "@/api/projects";
+import { directChatId } from "@/lib/chat";
+import { QUEUED, sendLater } from "@/lib/outbox";
 import { useTaskUpdates } from "@/hooks/use-task-updates";
 import { createAuthedSocket } from "@/lib/authed-socket";
 import { toast } from "sonner";
@@ -239,21 +241,22 @@ const ProjectDetails = () => {
       const receiver = users.find(u => u.uid === selectedShareUser);
       if (!receiver) { throw new Error("User not found"); }
 
-      const chatId = [auth.currentUser.uid, receiver.uid].sort().join("_");
-      socketSendMessage({
-        chatId,
-        receiverId: receiver.uid,
-        senderName: auth.currentUser.displayName || "Unknown",
-        senderPhotoURL: auth.currentUser.photoURL || undefined,
-        text: `Start collaborating on project "${project.name}"`,
-        type: 'project-invite',
-        projectId: project.id,
-        projectName: project.name,
-        projectOwnerId: project.ownerId,
+      const result = await sendLater({
+        kind: 'message',
+        scope: directChatId(auth.currentUser.uid, receiver.uid),
+        method: 'POST',
+        path: `/api/chat/${directChatId(auth.currentUser.uid, receiver.uid)}/messages`,
+        label: `Invitation to ${project.name}`,
+        body: {
+          clientId: crypto.randomUUID(),
+          type: 'project-invite',
+          projectId: project.id,
+          text: `Start collaborating on project "${project.name}"`,
+        },
       });
 
       setIsShareDialogOpen(false);
-      toast.success(`Invite sent to ${receiver.displayName}`);
+      toast.success(result === QUEUED ? 'You are offline. The invitation is sent when you are back.' : `Invite sent to ${receiver.displayName}`);
 
 
       const event = new CustomEvent('ZYNC-open-chat', { detail: receiver });
@@ -296,14 +299,7 @@ const ProjectDetails = () => {
     try {
 
 
-      const options: any = {};
-      if (currentUser) {
-        const token = await currentUser.getIdToken();
-        options.headers = { Authorization: `Bearer ${token}` };
-      }
-      const response = await fetch(`${API_BASE_URL}/api/projects/${id}`, options);
-      if (!response.ok) { throw new Error("Project not found"); }
-      const data = await response.json();
+      const data: any = await loadProject(id as string);
       setProject(data);
 
 

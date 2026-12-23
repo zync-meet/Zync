@@ -76,6 +76,8 @@
 import { getAuthHeaders } from '@/lib/auth-headers';
 import { API_BASE_URL } from '@/lib/utils';
 import { apiRequest } from '@/lib/api-request';
+import { cachedRequest } from '@/lib/cached-request';
+import { sendLater } from '@/lib/outbox';
 
 export type ShareRole = 'viewer' | 'editor';
 
@@ -102,6 +104,7 @@ export interface Note {
     id: string;
     _id?: string;
     title: string;
+    kind?: 'text' | 'canvas';
     content: any;
     ownerId: string;
     folderId: string | null;
@@ -140,13 +143,8 @@ export const subscribeToFolders = (userId: string, callback: (folders: Folder[])
 
     const fetchFolders = async () => {
         try {
-            const h = await getAuthHeaders();
-            const res = await fetch(`${API_BASE_URL}/api/notes/folders`, { headers: h });
-            if (res.ok && !cancelled) {
-                const data = await res.json();
-                const mapped = data.map((f: any) => ({ ...f, id: f.id || f._id, _id: f.id || f._id }));
-                callback(mapped);
-            }
+            const items = await cachedRequest<any[]>('folders', '/api/notes/folders');
+            if (!cancelled) {callback(items.map((item) => ({ ...item, id: item.id || item._id, _id: item.id || item._id })));}
         } catch (err) {
             console.error('[notesService] fetchFolders error:', err);
         }
@@ -165,13 +163,8 @@ export const subscribeToNotes = (userId: string, sharedFolderIds: string[], call
 
     const fetchNotes = async () => {
         try {
-            const h = await getAuthHeaders();
-            const res = await fetch(`${API_BASE_URL}/api/notes`, { headers: h });
-            if (res.ok && !cancelled) {
-                const data = await res.json();
-                const mapped = data.map((n: any) => ({ ...n, id: n.id || n._id, _id: n.id || n._id }));
-                callback(mapped);
-            }
+            const items = await cachedRequest<any[]>('notes', '/api/notes');
+            if (!cancelled) {callback(items.map((item) => ({ ...item, id: item.id || item._id, _id: item.id || item._id })));}
         } catch (err) {
             console.error('[notesService] fetchNotes error:', err);
         }
@@ -218,16 +211,17 @@ export const createNote = async (data: Partial<Omit<Note, 'id' | '_id' | 'create
 };
 
 /** `fromLiveDoc`: the content is a copy of the live document; without it the server refuses to replace one. */
-export const updateNote = async (id: string, data: Partial<Note> & { fromLiveDoc?: boolean }) => {
-    const h = await getAuthHeaders();
-    const res = await fetch(`${API_BASE_URL}/api/notes/${id}`, {
+/** Also works without a connection: the newest value is kept on this device and sent later. */
+export const updateNote = (id: string, data: Partial<Note> & { fromLiveDoc?: boolean }) =>
+    sendLater({
+        kind: 'note',
+        scope: id,
         method: 'PUT',
-        headers: h,
-        body: JSON.stringify(data)
+        path: `/api/notes/${id}`,
+        body: data,
+        key: `note:${id}:${Object.keys(data).sort().join(',')}`,
+        label: data.title || 'Note',
     });
-    if (!res.ok) {throw new Error('Failed to update note');}
-    return res.json();
-};
 
 export const deleteNote = async (id: string) => {
     const h = await getAuthHeaders();
@@ -284,16 +278,9 @@ export const getNote = async (id: string): Promise<Note | null> => {
     }
 };
 
-export const duplicateNote = async (originalNoteId: string, targetFolderId: string | null, userId: string) => {
-    const originalNote = await getNote(originalNoteId);
-    if (!originalNote) { throw new Error("Note not found"); }
-
-    return await createNote({
-        title: `${originalNote.title} (Copy)`,
-        content: originalNote.content,
-        ownerId: userId,
-        folderId: targetFolderId
-    });
+export const duplicateNote = async (id: string): Promise<Note> => {
+    const copy = await apiRequest(`/api/notes/${id}/duplicate`, { method: 'POST' });
+    return { ...copy, id: copy.id || copy._id };
 };
 
 type ShareTarget = { kind: 'note' | 'folder'; id: string };

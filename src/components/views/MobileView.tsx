@@ -73,7 +73,9 @@
  * @license AGPL-3.0-only
  * ============================================================================
  */
-import { useState, useEffect } from "react";
+import { lazyView } from '@/lib/lazy-view';
+import { ViewLoading } from '@/loading/ViewLoading';
+import { useState, useEffect, Suspense } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
@@ -101,19 +103,23 @@ import { WifiOff, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import MobileActivityLogView from "@/components/views/mobile/MobileActivityLogView";
-import MobileDashboardView from "@/components/views/mobile/MobileDashboardView";
-import MobileTeamView from "@/components/views/mobile/MobileTeamView";
-import MobileWorkspace from "@/components/views/mobile/MobileWorkspace";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { TaskLinkDialog } from "@/components/tasks/TaskLinkDialog";
-import MobileTasks from "@/components/views/mobile/MobileTasks";
-import MobileCalendar from "@/components/views/mobile/MobileCalendar";
-import MobileNotes from "@/components/views/mobile/MobileNotes";
-import MobileMeet from "@/components/views/mobile/MobileMeet";
-import MobileSettings from "@/components/views/mobile/MobileSettings";
-import MobileMessages from "@/components/views/mobile/MobileMessages";
-import MyProjectsView from "./MyProjectsView";
+import { usePresence } from "@/hooks/usePresence";
+import { useUnreadChats } from "@/hooks/useChats";
+import { directChatId } from "@/lib/chat";
+
+const MobileActivityLogView = lazyView(() => import('@/components/views/mobile/MobileActivityLogView'));
+const MobileDashboardView = lazyView(() => import('@/components/views/mobile/MobileDashboardView'));
+const MobileTeamView = lazyView(() => import('@/components/views/mobile/MobileTeamView'));
+const MobileWorkspace = lazyView(() => import('@/components/views/mobile/MobileWorkspace'));
+const MobileTasks = lazyView(() => import('@/components/views/mobile/MobileTasks'));
+const MobileCalendar = lazyView(() => import('@/components/views/mobile/MobileCalendar'));
+const MobileNotes = lazyView(() => import('@/components/views/mobile/MobileNotes'));
+const MobileMeet = lazyView(() => import('@/components/views/mobile/MobileMeet'));
+const MobileSettings = lazyView(() => import('@/components/views/mobile/MobileSettings'));
+const ChatScreen = lazyView(() => import('@/components/chat/ChatScreen').then((module) => ({ default: module.ChatScreen })));
+const MyProjectsView = lazyView(() => import('./MyProjectsView'));
 
 /** The address of each tab, so that links and the back button work. */
 const TAB_PATHS: Record<string, string> = {
@@ -139,7 +145,8 @@ const MobileView = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const { isError: userMeError, refetch: refetchMe } = useMe();
   const [usersList, setUsersList] = useState<any[]>([]);
-  const [selectedChatUser, setSelectedChatUser] = useState<any>(null);
+  const userStatuses = usePresence(currentUser?.uid);
+  const [openChatId, setOpenChatId] = useState<string | null>(null);
   const [activityLogs, setActivityLogs] = useState<any[]>([]);
   const [leaderTasks, setLeaderTasks] = useState<any[]>([]);
   const [teamTasks, setTeamTasks] = useState<any[]>([]);
@@ -182,10 +189,12 @@ const MobileView = () => {
   const params = new URLSearchParams(location.search);
   const linkedNoteId = params.get('note');
   const chatWith = params.get('with');
+  const chatLink = params.get('chat');
+  const unreadChats = useUnreadChats(!!currentUser);
   useEffect(() => {
-    const person = chatWith && usersList.find((user) => user.uid === chatWith);
-    if (person) { setSelectedChatUser(person); }
-  }, [chatWith, usersList]);
+    const target = chatLink || (chatWith && currentUser ? directChatId(currentUser.uid, chatWith) : null);
+    if (target) { setOpenChatId(target); }
+  }, [chatWith, chatLink, currentUser]);
 
   const handleNavigate = (path: string) => {
     if (path === "New Project") {
@@ -452,20 +461,22 @@ const MobileView = () => {
           <MobileTeamView
             currentUser={currentUser}
             onChat={(user) => {
-              setSelectedChatUser(user);
+              setOpenChatId(currentUser ? directChatId(currentUser.uid, user.uid) : null);
               setActiveTab("Messages");
             }}
           />
         );
       case "Messages":
-        return (
-          <MobileMessages
-            users={usersList}
+        return currentUser ? (
+          <ChatScreen
+            mobile
             currentUser={currentUser}
-            userStatuses={{}}
-            initialSelectedUser={selectedChatUser}
+            users={usersList}
+            userStatuses={userStatuses}
+            chatId={openChatId}
+            onOpenChat={setOpenChatId}
           />
-        );
+        ) : null;
       case "Calendar":
         return <MobileCalendar currentUser={currentUser} />;
       case "Notes":
@@ -494,6 +505,11 @@ const MobileView = () => {
           >
             <item.icon className="h-5 w-5" />
             {item.label}
+            {item.id === 'Messages' && unreadChats > 0 && (
+              <span aria-label={`${unreadChats} unread messages`} className="ml-auto rounded-full bg-foreground px-1.5 text-[10px] font-semibold leading-5 text-background">
+                {unreadChats > 99 ? '99+' : unreadChats}
+              </span>
+            )}
           </Button>
         ))}
 
@@ -563,7 +579,7 @@ const MobileView = () => {
           </Alert>
         </div>
       )}
-      {renderContent()}
+      <Suspense fallback={<ViewLoading />}>{renderContent()}</Suspense>
       <TaskLinkDialog currentUser={currentUser} users={usersList} />
     </MobileLayout>
   );

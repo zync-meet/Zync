@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import type { Project } from '@/api/projects';
-import { apiRequest } from '@/lib/api-request';
+import { fetchProjects } from '@/api/projects';
 import { flattenTasks, TaskItem } from '@/lib/tasks';
 import { TaskDialog } from './TaskDialog';
 
@@ -24,7 +23,7 @@ export const TaskLinkDialog = ({ currentUser, users }: { currentUser: any; users
   useEffect(() => {
     if (!taskId || !uid) {return;}
     let cancelled = false;
-    apiRequest<Project[]>('/api/projects')
+    fetchProjects()
       .then((projects) => {
         if (cancelled) {return;}
         const found = flattenTasks(projects).find((item) => item.id === taskId);

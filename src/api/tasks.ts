@@ -1,4 +1,6 @@
 import { apiRequest } from '@/lib/api-request';
+import { newId } from '@/lib/offline-tasks';
+import { QUEUED, sendLater } from '@/lib/outbox';
 import type { TaskItem } from '@/lib/tasks';
 
 export interface Assignee {
@@ -30,17 +32,55 @@ const stepTaskPath = ({ projectId, stepId, id }: TaskRef) => `/api/projects/${pr
 export const fetchAssignees = (projectId: string) => apiRequest<Assignee[]>(`/api/projects/${projectId}/assignees`);
 
 /** Without a step, the server puts the task in the project's backlog. */
-export const createTask = (projectId: string, stepId: string | null, fields: TaskChanges) =>
-  apiRequest(`/api/projects/${projectId}/${stepId ? `steps/${stepId}/tasks` : 'quick-task'}`, { method: 'POST', body: fields });
-
-export const updateTask = (task: TaskRef, changes: TaskChanges) =>
-  apiRequest(stepTaskPath(task), { method: 'PUT', body: changes });
-
-export const deleteTask = (task: TaskRef) => apiRequest(stepTaskPath(task), { method: 'DELETE' });
-
+/*
+ * These four also work without a connection: the change is kept on this device
+ * and sent later. They then answer QUEUED (see lib/outbox).
+ */
+export const createTask = (projectId: string, stepId: string | null, fields: TaskChanges) => {
+  const id = newId();
+  return sendLater({
+    kind: 'task',
+    scope: projectId,
+    method: 'POST',
+    path: `/api/projects/${projectId}/${stepId ? `steps/${stepId}/tasks` : 'quick-task'}`,
+    body: { ...fields, id },
+    label: fields.title || 'New task',
+    task: { action: 'create', id, stepId },
+  });
+};
+export const updateTask = (task: TaskRef & { title?: string }, changes: TaskChanges) =>
+  sendLater({
+    kind: 'task',
+    scope: task.projectId,
+    method: 'PUT',
+    path: stepTaskPath(task),
+    body: changes,
+    label: task.title || 'Task',
+    task: { action: 'update', id: task.id },
+  });
+export const deleteTask = (task: TaskRef & { title?: string }) =>
+  sendLater({
+    kind: 'task',
+    scope: task.projectId,
+    method: 'DELETE',
+    path: stepTaskPath(task),
+    body: {},
+    label: task.title || 'Task',
+    task: { action: 'delete', id: task.id },
+  });
+export const addComment = (task: TaskRef, text: string): Promise<TaskComment | typeof QUEUED> => {
+  const id = newId();
+  return sendLater({
+    kind: 'task',
+    scope: task.projectId,
+    method: 'POST',
+    path: `${taskPath(task)}/comments`,
+    body: { id, text },
+    label: 'Comment',
+    task: { action: 'comment', id: task.id },
+  });
+};
 export const fetchComments = (task: TaskRef) => apiRequest<TaskComment[]>(`${taskPath(task)}/comments`);
-export const addComment = (task: TaskRef, text: string) =>
-  apiRequest<TaskComment>(`${taskPath(task)}/comments`, { method: 'POST', body: { text } });
 export const deleteComment = (task: TaskRef, commentId: string) =>
   apiRequest(`${taskPath(task)}/comments/${commentId}`, { method: 'DELETE' });
 

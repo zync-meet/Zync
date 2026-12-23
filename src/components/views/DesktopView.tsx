@@ -73,7 +73,9 @@
  * @license AGPL-3.0-only
  * ============================================================================
  */
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { lazyView } from '@/lib/lazy-view';
+import { ViewLoading } from '@/loading/ViewLoading';
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { API_BASE_URL } from '@/lib/utils';
 import { apiRequest } from '@/lib/api-request';
@@ -106,14 +108,8 @@ import {
 } from 'lucide-react';
 import { Github } from '@/components/ui/GithubIcon';
 import { getUserName, getUserInitials, pickUserForDisplay } from '@/lib/utils';
-import { NotesView } from '@/components/notes/NotesView';
-import TasksView from './TasksView';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { TaskLinkDialog } from '@/components/tasks/TaskLinkDialog';
-import AssignedTasksView from './AssignedTasksView';
-import TaskBoardView from './TaskBoardView';
-import ActivityLogView from './ActivityLogView';
-import Workspace from '@/components/workspace/Workspace';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -147,22 +143,9 @@ import {
 } from '@/components/ui/dialog';
 
 import { Switch } from '@/components/ui/switch';
-import { connectChat, disconnectChat } from '@/services/chatSocketService';
-import ChatView from './ChatView';
-import SettingsView from './SettingsView';
-import DesignView from './DesignView';
-import MyProjectsView from './MyProjectsView';
-import CalendarView from './CalendarView';
-import DashboardView from './DashboardView';
-import DashboardHome from './DashboardHome';
-import PeopleView from './PeopleView';
-import ChatLayout from './ChatLayout';
-import MessagesPage from './MessagesPage';
-import CreateProject from '@/components/dashboard/CreateProject';
-import ProjectDetails from '@/pages/ProjectDetails';
+import { useUnreadChats } from '@/hooks/useChats';
+import { directChatId } from '@/lib/chat';
 import TeamGateway from './TeamGateway';
-import MeetView from './MeetView';
-import ArchitectureView from '@/components/zlam/ArchitectureView';
 import { usePresence } from '@/hooks/usePresence';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -170,6 +153,24 @@ import { useSectionTransitionLoader } from '@/loading/useSectionTransitionLoader
 
 import { useMe } from '@/hooks/useMe';
 import { useTaskUpdates } from '@/hooks/use-task-updates';
+
+const NotesView = lazyView(() => import('@/components/notes/NotesView').then((module) => ({ default: module.NotesView })));
+const TasksView = lazyView(() => import('./TasksView'));
+const AssignedTasksView = lazyView(() => import('./AssignedTasksView'));
+const TaskBoardView = lazyView(() => import('./TaskBoardView'));
+const ActivityLogView = lazyView(() => import('./ActivityLogView'));
+const Workspace = lazyView(() => import('@/components/workspace/Workspace'));
+const SettingsView = lazyView(() => import('./SettingsView'));
+const DesignView = lazyView(() => import('./DesignView'));
+const MyProjectsView = lazyView(() => import('./MyProjectsView'));
+const CalendarView = lazyView(() => import('./CalendarView'));
+const DashboardView = lazyView(() => import('./DashboardView'));
+const PeopleView = lazyView(() => import('./PeopleView'));
+const ChatScreen = lazyView(() => import('@/components/chat/ChatScreen').then((module) => ({ default: module.ChatScreen })));
+const CreateProject = lazyView(() => import('@/components/dashboard/CreateProject'));
+const ProjectDetails = lazyView(() => import('@/pages/ProjectDetails'));
+const MeetView = lazyView(() => import('./MeetView'));
+const ArchitectureView = lazyView(() => import('@/components/zlam/ArchitectureView'));
 
 const DesktopView = ({ isPreview = false }: { isPreview?: boolean }) => {
   const { resolvedTheme } = useTheme();
@@ -247,7 +248,8 @@ const DesktopView = ({ isPreview = false }: { isPreview?: boolean }) => {
     }
   }, [currentUser]);
 
-  const [selectedChatUser, setSelectedChatUser] = useState<any>(null);
+  const [openChatId, setOpenChatId] = useState<string | null>(null);
+  const unreadChats = useUnreadChats(!!currentUser && !isPreview);
 
   useEffect(() => {
     const handleOpenChat = (e: Event) => {
@@ -263,14 +265,14 @@ const DesktopView = ({ isPreview = false }: { isPreview?: boolean }) => {
         navigate('/dashboard/chat');
       }
 
-      if (customEvent.detail) {
-        setSelectedChatUser(customEvent.detail);
+      if (customEvent.detail?.uid && currentUser) {
+        setOpenChatId(directChatId(currentUser.uid, customEvent.detail.uid));
       }
     };
 
     window.addEventListener('ZYNC-open-chat', handleOpenChat);
     return () => window.removeEventListener('ZYNC-open-chat', handleOpenChat);
-  }, [activeSection, beginTransition, location.pathname, navigate]);
+  }, [activeSection, beginTransition, currentUser, location.pathname, navigate]);
 
 const pathToSection: Record<string, string> = {
     '/dashboard': 'Dashboard',
@@ -389,26 +391,16 @@ const sectionToPath: Record<string, string> = {
     }
   }, [location.pathname, location.search, navigate]);
 
-  // A chat link (/dashboard/chat?with=<uid>), as notifications have.
-  const chatWith = new URLSearchParams(location.search).get('with');
+  // Links to one chat, as notifications have: ?with=<uid> or ?chat=<chat id>.
   useEffect(() => {
-    if (!chatWith || !currentUser) {
-      return;
+    const link = new URLSearchParams(location.search);
+    const person = link.get('with');
+    const target = link.get('chat') || (person && currentUser ? directChatId(currentUser.uid, person) : null);
+    if (target && currentUser) {
+      setOpenChatId(target);
+      navigate('/dashboard/chat', { replace: true });
     }
-    let cancelled = false;
-    apiRequest<any[]>('/api/users')
-      .then((people) => {
-        const person = people.find((user) => user.uid === chatWith);
-        if (!cancelled && person) {
-          setSelectedChatUser(person);
-        }
-      })
-      .catch((error) => console.error('Failed to open the chat', error))
-      .finally(() => !cancelled && navigate('/dashboard/chat', { replace: true }));
-    return () => {
-      cancelled = true;
-    };
-  }, [chatWith, currentUser, navigate]);
+  }, [location.search, currentUser, navigate]);
 
   const userStatuses = usePresence(currentUser?.uid);
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
@@ -714,17 +706,6 @@ const sectionToPath: Record<string, string> = {
   };
 
 
-  useEffect(() => {
-    if (!currentUser || isPreview) {
-      return;
-    }
-
-    connectChat(currentUser.uid);
-
-    return () => {
-      disconnectChat();
-    };
-  }, [currentUser, isPreview]);
 
 
   useTaskUpdates({
@@ -870,7 +851,7 @@ const sectionToPath: Record<string, string> = {
     : usersList.filter((user) => user.uid !== currentUser?.uid);
 
   const handleChat = (user: any) => {
-    setSelectedChatUser(user);
+    setOpenChatId(currentUser ? directChatId(currentUser.uid, user.uid) : null);
     handleSectionChange('Chat');
   };
 
@@ -910,44 +891,28 @@ const sectionToPath: Record<string, string> = {
         return <CalendarView currentUser={currentUser} />;
 
       case 'Chat':
-        /*
-        if (userData && !userData.teamId) {
-          return <TeamGateway title="Team Chat Locked" description="Join a team to start chatting with your colleagues." />;
-        }
-        */
-        return (
-          <ChatLayout
+        return currentUser ? (
+          <ChatScreen
+            currentUser={currentUser}
             users={displayUsers}
-            selectedUser={selectedChatUser}
             userStatuses={userStatuses}
-            onSelectUser={setSelectedChatUser}
-            isPreview={isPreview}
-            currentUserData={userData}
+            chatId={openChatId}
+            onOpenChat={setOpenChatId}
           />
-        );
+        ) : null;
 
       case 'People':
         return (
           <PeopleView
             userStatuses={userStatuses}
             onChat={handleChat}
-            onMessages={() => handleSectionChange('Messages')}
+            onMessages={() => handleSectionChange('Chat')}
             isPreview={isPreview}
           />
         );
 
       case 'New Project':
         return <CreateProject onProjectCreated={(data) => handleSectionChange('My Workspace')} />;
-
-      case 'Messages':
-        return (
-          <MessagesPage
-            users={displayUsers}
-            currentUser={currentUser}
-            userStatuses={userStatuses}
-            onNavigateBack={() => handleSectionChange('People')}
-          />
-        );
 
       case 'Activity log':
         return (
@@ -1115,6 +1080,11 @@ const sectionToPath: Record<string, string> = {
                       )}
                     />
                     {!isCollapsed && <span className="text-sm font-medium">{item.label}</span>}
+                    {item.label === 'Chat' && unreadChats > 0 && (
+                      <span aria-label={`${unreadChats} unread messages`} className={cn('rounded-full bg-foreground px-1.5 text-[10px] font-semibold leading-5 text-background', !isCollapsed && 'ml-auto')}>
+                        {unreadChats > 99 ? '99+' : unreadChats}
+                      </span>
+                    )}
                   </Button>
                 </div>
               ))}
@@ -1338,7 +1308,7 @@ const sectionToPath: Record<string, string> = {
                       transition={{ duration: 0.16 }}
                       className="h-full w-full"
                     >
-                      {renderActiveView()}
+                      <Suspense fallback={<ViewLoading />}>{renderActiveView()}</Suspense>
                     </motion.div>
                   )}
                 </AnimatePresence>

@@ -1,7 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { fetchProjects } from '@/api/projects';
-import { auth } from '@/lib/firebase';
-import { API_BASE_URL } from '@/lib/utils';
+import { deleteTask } from '@/api/tasks';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -90,24 +89,11 @@ const AssignedTasksView = ({ currentUser, users }: Props) => {
 
     setDeleteDialog({ ...deleteDialog, loading: true });
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch(`${API_BASE_URL}/api/projects/${task.projectId}/steps/${task.stepId}/tasks/${task._id}`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (res.ok) {
-        toast.success('Task deleted successfully');
-        loadTasks();
-      } else {
-        const body = await res.json().catch(() => ({}));
-        toast.error(body.message || 'Failed to delete task');
-      }
+      await deleteTask(task);
+      toast.success('Task deleted');
+      loadTasks();
     } catch (error) {
-      console.error('Delete error', error);
-      toast.error('Error deleting task');
+      toast.error((error as Error).message);
     } finally {
       setDeleteDialog({ open: false, task: null, step: 1, loading: false });
     }

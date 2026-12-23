@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { Plus, FileText, ArrowLeft, Search, Trash2, Pin, Loader2, Share2 } from 'lucide-react';
+import { Plus, FileText, PencilRuler, ArrowLeft, Search, Trash2, Pin, Loader2, Share2 } from 'lucide-react';
 import { format } from 'date-fns';
 import {
   Note, createNote, subscribeToNotes, deleteNote, updateNote,
@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useConfirm } from '@/hooks/use-confirm';
 import { cn } from '@/lib/utils';
 import { ShareDialog } from '@/components/notes/ShareDialog';
-import NoteEditor from '@/components/notes/NoteEditor';
+import { OpenNote } from '@/components/notes/OpenNote';
 
 interface MobileNotesProps {
   user: { uid: string; displayName?: string; email?: string; photoURL?: string } | null;
@@ -58,16 +58,17 @@ const MobileNotes = ({ user, users = [], initialNoteId }: MobileNotesProps) => {
   const pinnedNotes = filteredNotes.filter(n => n.isPinned);
   const otherNotes = filteredNotes.filter(n => !n.isPinned);
 
-  const handleCreateNote = async () => {
+  const handleCreateNote = async (kind: Note['kind'] = 'text') => {
     setIsCreating(true);
     try {
       const newNote = await createNote({
-        title: 'Untitled',
+        title: kind === 'canvas' ? 'Untitled canvas' : 'Untitled',
+        kind,
         content: [],
         ownerId: user?.uid || '',
       });
       setSelectedNote({ ...newNote, id: newNote.id || newNote._id } as Note);
-      toast({ title: 'Note created' });
+      toast({ title: kind === 'canvas' ? 'Canvas created' : 'Note created' });
     } catch {
       toast({ title: 'Error', description: 'Failed to create note.', variant: 'destructive' });
     } finally {
@@ -131,7 +132,7 @@ const MobileNotes = ({ user, users = [], initialNoteId }: MobileNotesProps) => {
           />
         </div>
         <div className="flex-1 min-h-0">
-          <NoteEditor
+          <OpenNote
             key={selectedNote.id}
             note={selectedNote}
             user={user}
@@ -158,9 +159,12 @@ const MobileNotes = ({ user, users = [], initialNoteId }: MobileNotesProps) => {
             className="pl-8 h-9 text-sm"
           />
         </div>
-        <Button size="sm" className="gap-2 shrink-0" disabled={isCreating} onClick={handleCreateNote}>
+        <Button size="sm" className="gap-2 shrink-0" disabled={isCreating} onClick={() => handleCreateNote()}>
           {isCreating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
           New
+        </Button>
+        <Button size="icon" variant="outline" className="h-9 w-9 shrink-0" aria-label="New canvas" disabled={isCreating} onClick={() => handleCreateNote('canvas')}>
+          <PencilRuler className="w-4 h-4" />
         </Button>
       </div>
 
@@ -176,7 +180,7 @@ const MobileNotes = ({ user, users = [], initialNoteId }: MobileNotesProps) => {
             </div>
             <h3 className="font-semibold mb-1">No notes yet</h3>
             <p className="text-sm text-muted-foreground mb-4">Create your first note to get started.</p>
-            <Button size="sm" onClick={handleCreateNote}>
+            <Button size="sm" onClick={() => handleCreateNote()}>
               <Plus className="w-4 h-4 mr-1" /> Create Note
             </Button>
           </div>

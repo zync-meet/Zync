@@ -195,7 +195,7 @@ const TeamOnboarding = ({ onSuccess }: TeamOnboardingProps) => {
                 throw new Error(data.message || "Failed to join team");
             }
 
-            toast.success("Joined team successfully!");
+            toast.success(`Request sent. You are in ${data.name} as soon as the owner or an admin accepts.`);
             onSuccess();
         } catch (error: any) {
             console.error("Error joining team:", error);
