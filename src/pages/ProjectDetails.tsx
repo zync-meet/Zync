@@ -264,7 +264,7 @@ const ProjectDetails = () => {
 
     } catch (error) {
       console.error("Share failed", error);
-      toast.error("Failed to share project");
+      toast.error((error as Error).message || "Failed to share project");
     } finally {
       setIsSharing(false);
     }

@@ -7,7 +7,7 @@ import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 import { useLiveNote, type LiveNoteKind, type LiveNoteView } from '@/hooks/useLiveNote';
 import {
-  canvasText, elementsOf, emptyCanvas, filesOf, LOCAL, pushElements, pushFiles, settingsOf, tidy, type CanvasElement, type CanvasFile,
+  canvasText, elementsOf, emptyCanvas, filesOf, keepVersions, LOCAL, pushElements, pushFiles, settingsOf, tidy, type CanvasElement, type CanvasFile,
 } from '@/lib/canvas-sync';
 import { updateNote, type Note } from '@/services/notesService';
 
@@ -94,12 +94,17 @@ const Board = ({ note, user, onUpdate, doc, provider, isEditable, notice }: Canv
     if (!api) {return;}
     const draw = (_events: unknown, transaction: { origin: unknown }) => {
       if (transaction.origin === LOCAL) {return;}
+      const local = api.getSceneElementsIncludingDeleted();
+      if (editableRef.current) {pushElements(doc, local as never);}
       const remote = restoreElements([...elementsOf(doc).values()] as never, null);
-      const elements = reconcileElements(api.getSceneElementsIncludingDeleted() as never, remote as never, api.getAppState());
+      const elements = reconcileElements(local as never, remote as never, api.getAppState());
+      keepVersions(doc, elements as never);
       const viewBackgroundColor = (settingsOf(doc).get('background') as string) || '#ffffff';
       api.addFiles([...filesOf(doc).values()] as never);
       api.updateScene({ elements, appState: { viewBackgroundColor }, captureUpdate: CaptureUpdateAction.NEVER });
     };
+    // Text is measured when it is typed, so its font must be there by then.
+    document.fonts?.load('20px Excalifont').catch(() => {});
     const maps = [elementsOf(doc), filesOf(doc), settingsOf(doc)];
     maps.forEach((map) => map.observe(draw as never));
     // Something may have arrived while the board was loading.

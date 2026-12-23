@@ -183,4 +183,10 @@ export const prepareSignOut = async (uid?: string) => {
 };
 
 /** After an account is deleted nothing of it stays on this device. */
-export const forgetPerson = (uid: string) => db.outbox.where({ uid }).delete();
+export const forgetPerson = async (uid: string) => {
+  await db.outbox.where({ uid }).delete();
+  const known = (await indexedDB.databases?.()) || [];
+  known.forEach(({ name }) => {
+    if (name?.startsWith('zync-note-')) {indexedDB.deleteDatabase(name);}
+  });
+};

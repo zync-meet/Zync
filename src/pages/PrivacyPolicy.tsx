@@ -118,6 +118,19 @@ const PrivacyPolicy = () => {
               messages from private repositories are not sent to AI services that may keep them.
             </p>
 
+            <p className="leading-7">
+              Chat messages and files are stored on our server and shown only to members of the chat.
+              So Zync works offline, your browser keeps copies of your projects, tasks and the notes
+              you opened. Signing out removes the lists; notes you opened and changes that are not
+              sent yet stay in that browser until you clear its site data.
+            </p>
+
+            <p className="leading-7">
+              You can delete your account in Settings, under Security. Your personal data is removed.
+              Projects and teams with other members get a new owner. Your messages in group and
+              project chats and your task comments stay, without your name.
+            </p>
+
             <p className="font-medium">
               This application is intended for internal or personal organizational use only.
             </p>

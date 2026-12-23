@@ -56,6 +56,22 @@ export const pushElements = (doc: Y.Doc, elements: readonly CanvasElement[]): nu
   return changed.length;
 };
 
+/**
+ * Joining two drawings can give elements a new place in the order, which counts
+ * as a change. Every device works that out alike, so it must not be sent: two
+ * devices would answer each other's correction for ever.
+ * Changes in place, because an element may be in the middle of being drawn.
+ */
+export const keepVersions = (doc: Y.Doc, joined: readonly CanvasElement[]) => {
+  const shared = elementsOf(doc);
+  joined.forEach((element) => {
+    const known = shared.get(element.id);
+    if (known && element.version > known.version) {
+      Object.assign(element, { version: known.version, versionNonce: known.versionNonce });
+    }
+  });
+};
+
 /** Saves new images. @returns the ids of images that are too large */
 export const pushFiles = (doc: Y.Doc, files: Record<string, CanvasFile>, used: Set<string>): string[] => {
   const shared = filesOf(doc);

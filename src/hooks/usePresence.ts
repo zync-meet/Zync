@@ -74,7 +74,6 @@
  * ============================================================================
  */
 import { useEffect, useState } from 'react';
-import { Socket } from 'socket.io-client';
 import { SOCKET_BASE_URL } from '@/lib/utils';
 import { createAuthedSocket } from '@/lib/authed-socket';
 
@@ -83,47 +82,24 @@ export interface UserStatus {
     lastSeen: Date | string;
 }
 
+/** Who is online. Also tells the others that this person is. */
 export const usePresence = (userId: string | undefined) => {
     const [statuses, setStatuses] = useState<Record<string, UserStatus>>({});
 
     useEffect(() => {
         if (!userId) { return; }
+        const socket = createAuthedSocket(`${SOCKET_BASE_URL}/presence`, { query: { userId } });
+        const set = (uid: string, status: UserStatus['status'], lastSeen: Date | string) =>
+            setStatuses((known) => ({ ...known, [uid]: { status, lastSeen } }));
 
-        const socketUrl = SOCKET_BASE_URL;
-
-        // Authenticated connection: the server verifies the Firebase ID token
-        // in the handshake (the query userId is ignored server-side).
-        const socket = createAuthedSocket(`${socketUrl}/presence`, {
-            query: { userId },
-            reconnectionAttempts: 3,
+        socket.on('initial-status', (users: ({ uid: string } & UserStatus)[]) => {
+            users.forEach((user) => set(user.uid, user.status, user.lastSeen));
+            // The list can be older than our own arrival.
+            set(userId, 'online', new Date());
         });
+        socket.on('user-status-changed', (change: { userId: string } & UserStatus) => set(change.userId, change.status, change.lastSeen));
 
-        socket.on('connect', () => {
-
-        });
-
-        socket.on('initial-status', (users: any[]) => {
-            const statusMap: Record<string, UserStatus> = {};
-            users.forEach(u => {
-                statusMap[u.uid] = {
-                    status: u.status,
-                    lastSeen: u.lastSeen
-                };
-            });
-            setStatuses(prev => ({ ...prev, ...statusMap }));
-        });
-
-        socket.on('user-status-changed', ({ userId: changedUserId, status, lastSeen }: { userId: string, status: 'online' | 'offline' | 'away', lastSeen: Date }) => {
-
-            setStatuses(prev => ({
-                ...prev,
-                [changedUserId]: { status, lastSeen }
-            }));
-        });
-
-        return () => {
-            socket.disconnect();
-        };
+        return () => { socket.disconnect(); };
     }, [userId]);
 
     return statuses;

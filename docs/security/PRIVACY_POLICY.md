@@ -45,7 +45,9 @@ Zync's ingestion, internal transfer, and processing of information received from
 - **At Rest**: Third-party OAuth refresh tokens and session credentials are encrypted prior to database persistence using AES-256-CBC with a random IV.
 
 ### Lifecycle & Purging
-- **Local Browser Caches**: Collaborative scratch buffers cached in browser `IndexedDB` are wiped upon explicit user sign-out or session expiration.
+- **Copies on your device**: So Zync works offline, your browser keeps copies of your projects, tasks and the notes you opened, and changes that are not sent yet. Signing out removes the lists. Notes you opened and unsent changes stay in that browser, so nothing is lost; clear the browser's site data to remove them.
+- **Chat**: Messages and files are stored on our server and shown only to members of the chat.
+- **Account deletion**: Settings → Security deletes your account and personal data. Projects and teams with other members get a new owner. Messages in group and project chats and task comments stay, without your name.
 - **Account Revocation**: Users may revoke Zync's OAuth access at any time via [Google Account Security Settings](https://myaccount.google.com/permissions). Upon webhook notification or API revocation detection, Zync permanently purges associated cached calendar entries from MongoDB.
 
 ---
