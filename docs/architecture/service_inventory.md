@@ -11,7 +11,7 @@ Comprehensive reference of every cloud service, hosting provider, third-party AP
 | **Vercel** | Web Hosting (CDN / Edge) | Free / Hobby | Serves the Vite React single-page app (SPA). Handles client routing, asset caching, security headers (`vercel.json`), and custom domain `zync-meet.vercel.app`. | Frontend SPA (`/`) |
 | **Render** | Application Hosting | Free Tier (512 MB RAM limit) | Hosts the Node.js / Express API server and WebSocket instance (`zync-backend`). Uses active load-shedding to stay under RAM limits. | Backend API (`/api/*`, Socket.IO) |
 | **MongoDB Atlas** | Managed Database | Shared / Free Cluster | Primary application storage. Mongoose & Prisma access this same Mongo instance for relational and document queries. | `MONGO_URI` |
-| **Firebase (Google Cloud)** | Auth / Realtime Sync / Storage | Spark (Free) | User authentication (JWT tokens), Firestore document backup/sync, Firebase Storage (assets), Push Notifications (FCM / VAPID). | Client SDK & Firebase Admin SDK |
+| **Firebase (Google Cloud)** | Auth / Push | Spark (Free) | User authentication (JWT tokens), Push Notifications (FCM / VAPID). | Client SDK & Firebase Admin SDK |
 | **Cloudinary** | Media CDN | Free Tier | Stores and transforms user avatars and image attachments. Uses `cloudinaryService.js` for uploads/deletions via upload streams. | `CLOUDINARY_*` |
 | **Redis** | In-Memory Cache & Pub/Sub | Self-hosted / Managed | Stores rate-limiting counters, architecture quota tokens, socket pub/sub state, and session cache. Fails open gracefully if offline. | `REDIS_URL` |
 

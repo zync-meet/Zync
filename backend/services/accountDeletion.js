@@ -23,7 +23,6 @@ const User = require('../models/User');
 const chatFiles = require('./chatFiles');
 const chatService = require('./chatService');
 const googleCalendar = require('./googleCalendar');
-const teamSync = require('./teamFirebaseSync');
 const { deleteCloudinaryAsset } = require('./cloudinaryService');
 const { deleteMeeting } = require('./meetingService');
 const { getFirestoreAdmin } = require('./firebaseAdmin');
@@ -106,12 +105,10 @@ const handOver = async (uid, name) => {
       await Team.deleteOne({ _id: team._id });
       await Activity.deleteMany({ teamId: String(team._id) });
       if (team.logoId) await deleteCloudinaryAsset(team.logoId);
-      await attempt('Removing the team copy', () => teamSync.deleteTeamSnapshot(String(team._id), team.members, uid));
       continue;
     }
     await Team.updateOne({ _id: team._id }, { $set: { ownerId: heir }, $pull: { admins: heir } });
     await recordActivity(team._id, uid, 'owner-changed', { targetId: heir });
-    await attempt('Updating the team copy', () => teamSync.transferTeamOwnership(String(team._id), uid, heir));
     notify({
       userIds: [heir],
       type: 'team-joined',
@@ -126,9 +123,6 @@ const handOver = async (uid, name) => {
 const leaveSharedPlaces = async (uid) => {
   const teams = await Team.find({ $or: [{ members: uid }, { admins: uid }, { pendingMembers: uid }] }).select('_id members').lean();
   await Team.updateMany({}, { $pull: { members: uid, admins: uid, pendingMembers: uid } });
-  for (const team of teams) {
-    await attempt('Updating the team copy', () => teamSync.removeMemberFromTeam(String(team._id), uid));
-  }
 
   const projects = await Project.find({ team: uid }).select('ownerUid team').lean();
   await Project.updateMany({ team: uid }, { $pull: { team: uid } });

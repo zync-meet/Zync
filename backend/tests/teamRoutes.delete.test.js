@@ -102,14 +102,6 @@ jest.mock("../models/Team", () => ({
 }));
 jest.mock("../models/Activity", () => ({ deleteMany: jest.fn(async () => ({})) }));
 
-jest.mock("../services/teamFirebaseSync", () => ({
-  upsertTeamSnapshot: jest.fn(),
-  addMemberToTeam: jest.fn(),
-  removeMemberFromTeam: jest.fn(),
-  transferTeamOwnership: jest.fn(),
-  deleteTeamSnapshot: jest.fn(),
-}));
-
 jest.mock("../utils/cache", () => ({
   invalidate: jest.fn(),
 }));
@@ -117,7 +109,6 @@ jest.mock("../utils/cache", () => ({
 const User = jest.requireMock("../models/User");
 const Team = jest.requireMock("../models/Team");
 const cache = jest.requireMock("../utils/cache");
-const { deleteTeamSnapshot } = jest.requireMock("../services/teamFirebaseSync");
 
 const teamRoutes = require("../routes/teamRoutes");
 
@@ -163,7 +154,6 @@ describe("Team delete route", () => {
     });
     User.updateMany.mockResolvedValue({ acknowledged: true });
     cache.invalidate.mockResolvedValue();
-    deleteTeamSnapshot.mockResolvedValue();
 
     const res = await request(app)
       .delete(`/api/teams/${teamId}`)
@@ -175,7 +165,6 @@ describe("Team delete route", () => {
 
     expect(User.updateMany).toHaveBeenCalledWith({ teamMemberships: teamId }, { $pull: { teamMemberships: teamId } });
     expect(Team.deleteOne).toHaveBeenCalledWith({ _id: teamId, ownerId: ownerUid });
-    expect(deleteTeamSnapshot).toHaveBeenCalledWith(teamId, [ownerUid, memberUid], ownerUid);
     expect(cache.invalidate).toHaveBeenCalledWith(
       "user:me:owner_uid",
       "user:me:member_uid"

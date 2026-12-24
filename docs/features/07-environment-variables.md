@@ -12,7 +12,7 @@ Every environment variable used across the Zync codebase, organized by subsystem
 
 ## Environment Variable Index
 
-### Firebase (Auth + FCM + Firestore)
+### Firebase (Auth + FCM)
 
 | Variable | Required | Used By | Description |
 |---|---|---|---|

@@ -135,7 +135,7 @@ const pollWhileVisible = (fetchNow: () => void) => {
 };
 
 /**
- * Replaces Firestore onSnapshot subscription with a one-shot fetch + polling.
+ * A one-shot fetch + polling.
  * Returns an unsubscribe function to cancel the interval.
  */
 export const subscribeToFolders = (userId: string, callback: (folders: Folder[]) => void) => {

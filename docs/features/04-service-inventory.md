@@ -17,7 +17,7 @@ Complete inventory of every cloud service, hosting provider, third-party API, an
 | **Vercel** | Web Hosting (CDN/Edge) | Free/Hobby | Serves Vite React SPA, handles routing, security headers, custom domain `zync-meet.vercel.app` | `vercel.json` |
 | **Render** | App Hosting | Free (512MB RAM) | Node.js/Express API server + Socket.IO instance | `render.yaml` |
 | **MongoDB Atlas** | Managed Database | Shared/Free | Primary DB — Mongoose + Prisma access same instance | `MONGO_URI` |
-| **Firebase** | Auth/Realtime/Storage | Spark (Free) | JWT auth, Firestore backup, FCM push notifications, Firebase Storage | `VITE_FIREBASE_*` / `FIREBASE_*` |
+| **Firebase** | Auth/Push | Spark (Free) | JWT auth, FCM push notifications | `VITE_FIREBASE_*` / `FIREBASE_*` |
 | **Cloudinary** | Media CDN | Free Tier | Avatar uploads, image transformations via upload streams | `CLOUDINARY_*` |
 | **Redis** | Cache & Pub/Sub | Self-hosted | Rate-limit counters, architecture quota, socket pub/sub, session cache | `REDIS_URL` |
 
@@ -60,7 +60,7 @@ Complete inventory of every cloud service, hosting provider, third-party API, an
 | Render | 512MB RAM, 750h/month | OOM crash | Load shedding, lazy imports, health check |
 | MongoDB Atlas | 512MB storage | Data cap | Mongoose lean queries, index optimization |
 | Vercel | 100GB bandwidth, 100h build | Build timeout | Vite build optimization |
-| Firebase Spark | 10k auth/day, 1GB Firestore | Auth rate limit | JWT caching on client |
+| Firebase Spark | 10k auth/day | Auth rate limit | JWT caching on client |
 | Cloudinary | 25 credits/month | Upload cap | Image compression before upload |
 | Redis (self-hosted) | RAM dependent | Connection failure | Fail-open pattern |
 

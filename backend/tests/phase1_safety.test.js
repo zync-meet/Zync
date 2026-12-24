@@ -30,7 +30,6 @@ jest.mock('../sockets/socketAccess', () => ({ canAccessProject: jest.fn(async (u
 jest.mock('../services/mailer', () => ({ sendZyncEmail: jest.fn(async () => ({ id: 'mail' })) }));
 jest.mock('../services/sheetLogger', () => ({ appendRow: jest.fn(async () => {}) }));
 jest.mock('../services/geoService', () => ({ resolveIp: jest.fn(async () => null) }));
-jest.mock('../services/teamFirebaseSync', () => ({ upsertTeamSnapshot: jest.fn() }));
 jest.mock('../services/usageService', () => ({ chatThrottle: jest.fn(async () => 0), getUserQuota: jest.fn() }));
 jest.mock('../services/googleMeet', () => ({ createInstantMeet: jest.fn(async () => 'https://meet/x') }));
 jest.mock('../utils/cache', () => ({
