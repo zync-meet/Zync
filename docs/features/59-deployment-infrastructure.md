@@ -56,9 +56,9 @@ services:
   - type: web
     name: zync-backend
     env: node
-    buildCommand: npm install
+    buildCommand: npm ci
     startCommand: node index.js
-    healthCheckPath: /api/health
+    healthCheckPath: /livez
     envVars:
       - key: NODE_ENV
         value: production
@@ -91,7 +91,7 @@ services:
 1. `npm install` — install dependencies
 2. No build step (Node.js runs directly)
 3. `node index.js` — start server
-4. Health check: `GET /api/health` → `{ status: "ok" }`
+4. Health check: `GET /livez` → `{ status: "alive" }`
 
 ### Frontend
 1. `npm install` — install dependencies
@@ -101,26 +101,9 @@ services:
 
 ---
 
-## Health Check Endpoint
+## Health checks
 
-### GET /api/health
-```js
-router.get('/health', (req, res) => {
-  const dbStatus = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
-  const redisStatus = isAvailable() ? 'connected' : 'disconnected';
-  
-  res.json({
-    status: 'ok',
-    database: dbStatus,
-    redis: redisStatus,
-    uptime: process.uptime(),
-    timestamp: new Date().toISOString(),
-  });
-});
-```
-- Render checks this endpoint for service health
-- Returns DB and Redis connection status
-- No auth required (public endpoint)
+`GET /health` answers 503 when people cannot use Zync, and `GET /livez` only says that the program runs. See [Keeping Zync awake and watched](../guides/UPTIME.md).
 
 ---
 

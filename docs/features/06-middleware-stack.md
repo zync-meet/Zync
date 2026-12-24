@@ -93,8 +93,8 @@ app.get('/favicon.ico', (req, res) => res.status(204).end());
 |---|---|---|
 | `default-src` | `['self']` | Default allowlist |
 | `script-src` | `['self', 'unsafe-inline', 'unsafe-eval', 'blob:', 'https://apis.google.com', 'https://www.googleapis.com', 'https://www.gstatic.com', 'https://www.google.com']` | Script sources |
-| `connect-src` | `['self', 'https://github.com', 'https://api.github.com', 'http://localhost:*', 'ws://localhost:*', 'wss://*.glitch.me', 'https://*.googleapis.com', 'https://www.google.com', 'https://www.gstatic.com', 'https://*.firebaseio.com', 'https://*.firebase.google.com']` | XHR/fetch/WebSocket targets |
-| `img-src` | `['self', 'data:', 'https://avatars.githubusercontent.com', 'https://*.githubusercontent.com', 'https://*.googleusercontent.com', 'https://*.google.com', 'blob:', 'https://ui-avatars.com', 'https://res.cloudinary.com']` | Image sources |
+| `connect-src` | `['self', 'https://github.com', 'https://api.github.com', 'http://localhost:*', 'ws://localhost:*', 'https://*.googleapis.com', 'https://www.google.com', 'https://www.gstatic.com', 'https://*.firebaseio.com', 'https://*.firebase.google.com', 'https://api.pwnedpasswords.com']` | XHR/fetch/WebSocket targets |
+| `img-src` | `['self', 'data:', 'https://avatars.githubusercontent.com', 'https://*.githubusercontent.com', 'https://*.googleusercontent.com', 'https://*.google.com', 'blob:', 'https://ui-avatars.com', 'https://res.cloudinary.com']` and the picture hosts of the Design page | Image sources |
 | `style-src` | `['self', 'unsafe-inline', 'https://fonts.googleapis.com']` | CSS sources |
 | `worker-src` | `['self', 'blob:']` | Service workers |
 | `frame-src` | `['self', 'https://github.com', 'https://*.firebaseapp.com', 'https://*.google.com']` | Iframe sources |
@@ -276,10 +276,10 @@ app.use(express.json());
 ---
 
 ## Health Check Endpoint
-**File:** `backend/index.js:313-340`
+**File:** `backend/routes/healthRoutes.js`
 - `GET /health` — no auth required
 - Returns: status, timestamp, uptime, memory (heapUsed, heapTotal, rss)
-- Status: `healthy` (<80% of 512MB), `degraded` (>80%), `critical` (>95%)
+- Status: `healthy` (<80% of 512MB), `degraded` (>80%), `critical` (>95%), `unavailable` (no database; 503)
 
 ---
 
