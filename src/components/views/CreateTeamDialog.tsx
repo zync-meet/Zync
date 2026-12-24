@@ -98,7 +98,6 @@ import {
 } from '@/components/ui/dialog';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTeamPersistence } from '@/hooks/useTeamPersistence';
 import ProfilePhotoCropper from '@/components/ProfilePhotoCropper';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
@@ -130,7 +129,6 @@ export const CreateTeamDialog = ({ open, onOpenChange, onSuccess }: CreateTeamDi
   const [invites, setInvites] = useState<{ email: string }[]>([]);
   const [currentInvite, setCurrentInvite] = useState('');
 
-  const { createTeamSync } = useTeamPersistence(auth.currentUser?.uid);
   const queryClient = useQueryClient();
 
   const createTeamMutation = useMutation({
@@ -180,18 +178,6 @@ export const CreateTeamDialog = ({ open, onOpenChange, onSuccess }: CreateTeamDi
       if (data?.failedInvites?.length) {
         toast.error(`Could not email: ${data.failedInvites.join(', ')}. Share the invite code with them instead.`);
       }
-
-
-      if (data && auth.currentUser) {
-        createTeamSync(
-          data.id || data._id,
-          data.name,
-          auth.currentUser.uid,
-          data.inviteCode,
-          data.logoId || ''
-        );
-      }
-
 
       queryClient.invalidateQueries({ queryKey: ['me', auth.currentUser?.uid] });
       queryClient.invalidateQueries({ queryKey: ['myTeams', auth.currentUser?.uid] });

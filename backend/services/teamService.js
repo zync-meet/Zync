@@ -3,7 +3,6 @@ const mongoose = require('mongoose');
 const Activity = require('../models/Activity');
 const Team = require('../models/Team');
 const User = require('../models/User');
-const teamSync = require('./teamFirebaseSync');
 const { deleteCloudinaryAsset } = require('./cloudinaryService');
 const { sendZyncEmail } = require('./mailer');
 const { notify } = require('./notificationService');
@@ -26,14 +25,6 @@ const { canManageTeam, isTeamMember } = require('../utils/teamAccess');
 const TEAM_LINK = '/dashboard/people';
 const AFTER = { returnDocument: 'after', lean: true };
 
-/** The Firestore copy only helps the app update live; the action stands without it. */
-const sync = async (label, action) => {
-  try {
-    await action();
-  } catch (error) {
-    console.error(`[TeamSync] ${label} failed:`, error?.message || error);
-  }
-};
 const refreshPeople = (...uids) => cache.invalidate(...new Set(uids.flat().map((uid) => `user:me:${uid}`)));
 
 const find = async (teamId) => {
@@ -116,7 +107,6 @@ const create = async (uid, { name, type, initialInvites }) => {
   const team = normalizeDoc(saved.toObject());
   await User.updateOne({ uid }, { $addToSet: { teamMemberships: team.id } });
   await refreshPeople(uid);
-  await sync('create', () => teamSync.upsertTeamSnapshot(team));
   await recordActivity(team.id, uid, 'team-created');
 
   const emails = Array.isArray(initialInvites)
@@ -157,7 +147,6 @@ const acceptMember = async (teamId, uid, value) => {
   if (!team) throw new RequestError(400, 'User is not in pending requests');
   await User.updateOne({ uid: member }, { $addToSet: { teamMemberships: String(teamId) } });
   await refreshPeople(member);
-  await sync('accept', () => teamSync.upsertTeamSnapshot(team));
   await recordActivity(teamId, uid, 'member-accepted', { targetId: member });
   notify({ userIds: [member], type: 'team-joined', title: `You are now in ${team.name}`, link: TEAM_LINK, actorId: uid });
   return normalizeDoc(team);
@@ -172,7 +161,6 @@ const declineMember = async (teamId, uid, value) => {
     AFTER
   );
   if (!team) throw new RequestError(400, 'User is not in pending requests');
-  await sync('decline', () => teamSync.upsertTeamSnapshot(team));
   await recordActivity(teamId, uid, 'request-declined', { targetId: member });
   notify({
     userIds: [member],
@@ -187,8 +175,6 @@ const declineMember = async (teamId, uid, value) => {
 const dropMember = async (team, member) => {
   await User.updateOne({ uid: member }, { $pull: { teamMemberships: String(team._id) } });
   await refreshPeople(member, team.members);
-  await sync('remove', () => teamSync.removeMemberFromTeam(String(team._id), member));
-  await sync('remove', () => teamSync.upsertTeamSnapshot(team));
 };
 
 const removeMember = async (teamId, uid, member) => {
@@ -259,7 +245,6 @@ const rename = async (teamId, uid, value) => {
   const name = cleanName(value);
   await asAdmin(teamId, uid);
   const team = await change({ _id: teamId }, { $set: { name } });
-  await sync('rename', () => teamSync.upsertTeamSnapshot(team));
   await recordActivity(teamId, uid, 'team-renamed', { detail: name });
   return normalizeDoc(team);
 };
@@ -275,7 +260,6 @@ const setAdmin = async (teamId, uid, value, isAdmin) => {
     isAdmin ? { $addToSet: { admins: member } } : { $pull: { admins: member } }
   );
   await refreshPeople(after.members);
-  await sync('admins', () => teamSync.upsertTeamSnapshot(after));
   await recordActivity(teamId, uid, isAdmin ? 'admin-added' : 'admin-removed', { targetId: member });
   notify({
     userIds: [member],
@@ -296,8 +280,6 @@ const transfer = async (teamId, uid, { newOwnerId, pin }) => {
   await checkPin(uid, pin);
   const admins = [...new Set([...(team.admins || []), uid])].filter((admin) => admin !== member);
   const after = await change({ _id: teamId, ownerId: uid, members: member }, { $set: { ownerId: member, admins } });
-  await sync('transfer', () => teamSync.transferTeamOwnership(String(teamId), uid, member));
-  await sync('transfer', () => teamSync.upsertTeamSnapshot(after));
   await refreshPeople(after.members);
   await recordActivity(teamId, uid, 'owner-changed', { targetId: member });
   notify({ userIds: [member], type: 'team-joined', title: `You now own the team ${team.name}`, link: TEAM_LINK, actorId: uid });
@@ -311,7 +293,6 @@ const remove = async (teamId, uid, pin) => {
   await User.updateMany({ teamMemberships: String(teamId) }, { $pull: { teamMemberships: String(teamId) } });
   await Activity.deleteMany({ teamId: String(teamId) });
   if (team.logoId) await deleteCloudinaryAsset(team.logoId);
-  await sync('delete', () => teamSync.deleteTeamSnapshot(String(teamId), team.members, uid));
   await refreshPeople(team.members, uid);
 };
 

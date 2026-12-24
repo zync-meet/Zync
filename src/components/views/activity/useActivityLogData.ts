@@ -1,5 +1,5 @@
 /** Central data hook for the Activity Log page.
- *  Owns all derived state (useMemo) and the two persistence side effects, so
+ *  Owns all derived state (useMemo), so
  *  the presentational components stay pure. */
 
 import { formatDueDate, parseDay } from '@/lib/tasks';
@@ -12,8 +12,6 @@ import {
   subMonths,
 } from 'date-fns';
 import { ListTodo, PlayCircle, CheckSquare, Calendar } from 'lucide-react';
-import { useTaskPersistence } from '@/hooks/useTaskPersistence';
-import { useTeamPersistence } from '@/hooks/useTeamPersistence';
 import { getLogoById, getDeterministicLogoId } from '@/lib/team-logos';
 import { ActivityLog, ActivityLogViewProps, FeedItem } from './activityTypes';
 import {
@@ -21,6 +19,8 @@ import {
   normalizeUid,
   extractOwnerUid,
   isCompletedTask,
+  isInProgressTask,
+  isOverdueTask,
   secondsForLogsInRange,
   formatHoursMinutes,
   formatSecondsToHoursMinutes,
@@ -46,26 +46,7 @@ export function useActivityLogData(props: ActivityLogViewProps) {
     currentUserEmail,
   } = props;
 
-  const {
-    myTeams: myTeamsFromHook,
-    loading: teamsLoading,
-    syncTeamsFromApi,
-  } = useTeamPersistence(currentUserId);
   const normalizedCurrentUserId = useMemo(() => normalizeUid(currentUserId), [currentUserId]);
-
-  useEffect(() => {
-    if (!normalizedCurrentUserId) {
-      return;
-    }
-
-    syncTeamsFromApi(
-      [
-        ...(Array.isArray(ownedTeams) ? ownedTeams : []),
-        ...(Array.isArray(myTeamsFromApi) ? myTeamsFromApi : []),
-      ],
-      normalizedCurrentUserId
-    );
-  }, [syncTeamsFromApi, normalizedCurrentUserId, ownedTeams, myTeamsFromApi]);
 
   const mergedOwnedTeams = useMemo(() => {
     const map = new Map<string, any>();
@@ -87,10 +68,7 @@ export function useActivityLogData(props: ActivityLogViewProps) {
 
   const mergedMyTeams = useMemo(() => {
     const map = new Map<string, any>();
-    [
-      ...(Array.isArray(myTeamsFromApi) ? myTeamsFromApi : []),
-      ...(Array.isArray(myTeamsFromHook) ? myTeamsFromHook : []),
-    ].forEach((t: any) => {
+    (Array.isArray(myTeamsFromApi) ? myTeamsFromApi : []).forEach((t: any) => {
       const id = t?.id || t?._id;
       if (!id) {
         return;
@@ -99,7 +77,7 @@ export function useActivityLogData(props: ActivityLogViewProps) {
       map.set(id, { ...prev, ...t, id });
     });
     return Array.from(map.values());
-  }, [myTeamsFromApi, myTeamsFromHook]);
+  }, [myTeamsFromApi]);
 
   const allTeams = useMemo(() => {
     const map = new Map<string, any>();
@@ -286,10 +264,6 @@ export function useActivityLogData(props: ActivityLogViewProps) {
       setSelectedUserId(currentUserId || 'all');
     }
   }, [selectedTeamId, normalizedTeamFilterOptions, currentUserId]);
-
-  const { stats: persistedStats, saveStats } = useTaskPersistence(
-    selectedUserId === 'all' ? undefined : selectedUserId
-  );
 
   const activeUser = useMemo(() => {
     if (selectedUserId === 'all') {
@@ -496,28 +470,21 @@ export function useActivityLogData(props: ActivityLogViewProps) {
   }, [selectedUserId, selectedTeamId, teamSessions, users, allTeams]);
 
   const taskStats = useMemo(() => {
-    if (selectedUserId !== 'all' && selectedUserId !== currentUserId && persistedStats) {
-      return persistedStats;
-    }
-
     const total = taskList.length;
     const completedCount = taskList.filter(isCompletedTask).length;
 
-    const hasAnyCommit = taskList.some((t) =>
-      Boolean((t as any).commitUrl || (t as any).commitMessage || (t as any).commitInfo?.message)
-    );
-    const inProgress = hasAnyCommit ? 1 : 0;
+    const inProgress = taskList.filter(isInProgressTask).length;
     const efficiency = total ? Math.round((completedCount / total) * 100) : 0;
 
     return {
       total,
       inProgress,
       completed: completedCount,
-      overdue: persistedStats?.overdue || 0,
+      overdue: taskList.filter(isOverdueTask).length,
       efficiency,
       dailyActiveAvg: dailyStats.avgMins,
     };
-  }, [taskList, persistedStats, selectedUserId, currentUserId, dailyStats.avgMins]);
+  }, [taskList, dailyStats.avgMins]);
 
   const totalActiveSeconds = useMemo(() => {
     const list =
@@ -545,27 +512,6 @@ export function useActivityLogData(props: ActivityLogViewProps) {
     }
     return total;
   }, [selectedUserId, selectedTeamId, teamSessions, users, allTeams, currentUserId, elapsedTime]);
-
-  useEffect(() => {
-    if (selectedUserId !== 'all' && selectedUserId === currentUserId) {
-      saveStats({
-        total: taskStats.total,
-        inProgress: taskStats.inProgress,
-        completed: taskStats.completed,
-        overdue: taskStats.overdue,
-        efficiency: taskStats.efficiency,
-        dailyActiveAvg: taskStats.dailyActiveAvg,
-      });
-    }
-  }, [
-    taskStats.total,
-    taskStats.inProgress,
-    taskStats.completed,
-    taskStats.efficiency,
-    taskStats.dailyActiveAvg,
-    selectedUserId,
-    currentUserId,
-  ]);
 
   const totalTasksDelta = useMemo(() => {
     const w = 7 * 24 * 60 * 60 * 1000;

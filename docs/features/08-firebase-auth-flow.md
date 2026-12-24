@@ -61,8 +61,6 @@ Zync uses Firebase Authentication as its identity provider. Users can sign in vi
 3. **App Check** (lines 127-135): `initializeAppCheck` with `ReCaptchaV3Provider` if valid key exists
 4. **Exports** (lines 138-152):
    - `auth` — `getAuth(app)` for all auth operations
-   - `storage` — `getStorage(app)` for file uploads
-   - `db` — `getFirestore(app)` for real-time sync
    - `messaging` — `getMessaging(app)` for FCM (wrapped in try/catch)
 
 ### Login Page

@@ -133,7 +133,6 @@ This document serves as the **master index** for all 62 feature architecture doc
 | # | Document | Scope |
 |---|---|---|
 | 41 | [41-team-crud-and-invites.md](./41-team-crud-and-invites.md) | Team CRUD, invite codes, member management |
-| 42 | [42-team-firebase-sync.md](./42-team-firebase-sync.md) | Firestore sync, real-time team updates, member presence |
 | 43 | [43-team-onboarding-flow.md](./43-team-onboarding-flow.md) | CreateTeamDialog, JoinTeamDialog, TeamOnboarding |
 | 44 | [44-team-settings-enhancements.md](./44-team-settings-enhancements.md) | Team settings, quick chat, type categorization |
 
