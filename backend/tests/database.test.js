@@ -1,5 +1,5 @@
 /**
- * gatewayDb.test.js
+ * database.test.js
  *
  * The Kilo gateway used to call process.exit(1) when MongoDB refused its
  * connection, so Render restarted it in a loop and the AI proxy was down
@@ -15,10 +15,10 @@ jest.mock('mongoose', () => {
 
 const mongoose = require('mongoose');
 
-function loadGatewayDb() {
+function loadDatabase() {
   let mod;
   jest.isolateModules(() => {
-    mod = require('../utils/gatewayDb');
+    mod = require('../utils/database');
   });
   return mod;
 }
@@ -33,7 +33,7 @@ function mockRes() {
   return res;
 }
 
-describe('gatewayDb', () => {
+describe('database connection', () => {
   let exitSpy;
 
   beforeEach(() => {
@@ -51,30 +51,50 @@ describe('gatewayDb', () => {
     exitSpy.mockRestore();
   });
 
-  test('requireDb answers 503 while MongoDB is down', () => {
-    const { requireDb } = loadGatewayDb();
+  test('requireDb answers 503 while MongoDB is down', async () => {
+    const { connectWithRetry, requireDb } = loadDatabase();
+    connectWithRetry(undefined, { log: silentLog });
     const res = mockRes();
     const next = jest.fn();
 
-    requireDb({}, res, next);
+    await requireDb({}, res, next);
 
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(503);
     expect(res.set).toHaveBeenCalledWith('Retry-After', '30');
   });
 
-  test('requireDb passes through once MongoDB is connected', () => {
-    const { requireDb } = loadGatewayDb();
+  test('requireDb passes through once MongoDB is connected', async () => {
+    const { requireDb } = loadDatabase();
     mongoose.connection.readyState = 1;
     const next = jest.fn();
 
-    requireDb({}, mockRes(), next);
+    await requireDb({}, mockRes(), next);
 
     expect(next).toHaveBeenCalled();
   });
 
+  test('a request waits a moment for a server that is just starting', async () => {
+    const db = loadDatabase();
+    mongoose.connect.mockReturnValue(new Promise(() => {}));
+    db.connectWithRetry('mongodb://example.invalid/zync', { log: silentLog });
+
+    const early = db.waitForDb();
+    mongoose.connection.readyState = 1;
+    mongoose.connection.emit('connected');
+    expect(await early).toBe(true);
+
+    // It is lost and stays away: only the first ones wait for it.
+    mongoose.connection.readyState = 0;
+    const lost = db.waitForDb();
+    jest.advanceTimersByTime(5000);
+    expect(await lost).toBe(false);
+    expect(await db.waitForDb()).toBe(false);
+    db.stopRetrying();
+  });
+
   test('a failed connection retries with backoff instead of exiting', async () => {
-    const db = loadGatewayDb();
+    const db = loadDatabase();
     mongoose.connect
       .mockRejectedValueOnce(new Error('connection closed'))
       .mockRejectedValueOnce(new Error('connection closed'))
@@ -101,7 +121,7 @@ describe('gatewayDb', () => {
   });
 
   test('a connection error event does not crash the process', () => {
-    const db = loadGatewayDb();
+    const db = loadDatabase();
     mongoose.connect.mockReturnValue(new Promise(() => {}));
     db.connectWithRetry('mongodb://example.invalid/zync', { log: silentLog });
 
@@ -110,7 +130,7 @@ describe('gatewayDb', () => {
   });
 
   test('a missing MONGO_URI warns and keeps running', () => {
-    const db = loadGatewayDb();
+    const db = loadDatabase();
 
     db.connectWithRetry(undefined, { log: silentLog });
 
@@ -120,7 +140,7 @@ describe('gatewayDb', () => {
   });
 
   test('backoff grows and is capped at 60s', () => {
-    const { backoffDelay } = loadGatewayDb();
+    const { backoffDelay } = loadDatabase();
     for (let i = 0; i < 50; i += 1) {
       expect(backoffDelay(1)).toBeLessThanOrEqual(2000);
       expect(backoffDelay(10)).toBeLessThanOrEqual(60000);

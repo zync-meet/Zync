@@ -84,6 +84,8 @@ const { Server } = require('socket.io');
 const { createRateLimiters } = require('./config/rateLimit');
 require('dotenv').config();
 const { loadSheddingMiddleware } = require('./middleware/loadShedding');
+const { connectWithRetry, requireDb, stopRetrying } = require('./utils/database');
+const { drain } = require('./utils/shutdown');
 
 // Every outbound axios call (GitHub, Google, LinkedIn, ...) gets a default
 // timeout so a slow upstream can never hang a request indefinitely. Individual
@@ -198,6 +200,12 @@ app.use(express.json());
 // auth-gated + quota'd; profile photos go through Cloudinary. If a file needs
 // to be fetched, expose an authenticated download endpoint instead.
 
+// These work without the database: the list is a file, and AI needs only its service.
+const WITHOUT_DATABASE = ['/design', '/inspiration', '/architecture-agent'];
+app.use('/api', (req, res, next) =>
+  WITHOUT_DATABASE.some((prefix) => req.path.startsWith(prefix)) ? next() : requireDb(req, res, next)
+);
+
 app.use('/api/projects', projectRoutes);
 app.use('/api/generate-project', generationRoutes);
 app.use('/api/github', githubRoutes);
@@ -242,42 +250,7 @@ app.use(['/api', '/internal'], (req, res) => {
 
 const distPath = path.join(__dirname, '..', 'dist');
 const distIndexHtml = path.join(distPath, 'index.html');
-// Health check endpoint with memory monitoring
-app.get('/health', (req, res) => {
-  const memoryUsage = process.memoryUsage();
-  const heapUsedMB = Math.round(memoryUsage.heapUsed / 1024 / 1024);
-  const heapTotalMB = Math.round(memoryUsage.heapTotal / 1024 / 1024);
-  const rssMB = Math.round(memoryUsage.rss / 1024 / 1024);
-
-  // Determine health status based on memory usage
-  const memoryLimit = 512; // 512 MB for Render free tier
-  const memoryPercent = (heapUsedMB / memoryLimit) * 100;
-
-  let status = 'healthy';
-  if (memoryPercent > 80) status = 'degraded';
-  if (memoryPercent > 95) status = 'critical';
-
-  const healthData = {
-    status,
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime(),
-    memory: {
-      heapUsed: `${heapUsedMB}MB`,
-      heapTotal: `${heapTotalMB}MB`,
-      rss: `${rssMB}MB`,
-      limit: `${memoryLimit}MB`,
-      percent: `${Math.round(memoryPercent)}%`
-    },
-    system: {
-      platform: process.platform,
-      nodeVersion: process.version,
-      arch: process.arch
-    }
-  };
-
-  const statusCode = status === 'healthy' ? 200 : (status === 'degraded' ? 200 : 503);
-  res.status(statusCode).json(healthData);
-});
+app.use(require('./routes/healthRoutes'));
 if (fs.existsSync(distIndexHtml)) {
   app.use(express.static(distPath));
 
@@ -312,50 +285,10 @@ const MONGO_OPTIONS = {
   autoIndex: false,
 };
 
-const MAX_RETRIES = 5;
-const RETRY_DELAY_MS = 5000;
-
-async function connectWithRetry(attempt = 1) {
-  const mongoUri =
-    process.env.MONGO_URI && String(process.env.MONGO_URI).trim();
-  if (!mongoUri) {
-    console.warn(
-      '⚠️  MONGO_URI not set — skipping database connection (API will run without MongoDB).'
-    );
-    return;
-  }
-  const isLocalMongo = mongoUri.includes('127.0.0.1') || mongoUri.includes('localhost');
-  const mongoOpts = {
-    ...MONGO_OPTIONS,
-    tls: isLocalMongo ? false : true,
-    ...(isLocalMongo ? {} : { dbName: 'ZYNC_USER' }),
-  };
-  if (isLocalMongo) {
-    delete mongoOpts.dbName;
-  }
-  try {
-    const conn = await mongoose.connect(mongoUri, mongoOpts);
-    console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
-    console.log(`   Database Name: ${conn.connection.name}`);
-  } catch (err) {
-    console.error(
-      `❌ MongoDB Connection Error (attempt ${attempt}/${MAX_RETRIES}): ${err.message}`
-    );
-    if (attempt < MAX_RETRIES) {
-      console.log(`   Retrying in ${RETRY_DELAY_MS / 1000}s...`);
-      await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
-      return connectWithRetry(attempt + 1);
-    }
-    console.error(
-      '⚠️  All DB connection attempts failed — server continues without DB.'
-    );
-  }
-}
-
-connectWithRetry().catch((err) => {
-  console.error('[MongoDB] Unexpected connection bootstrap error:', err);
-});
-
+const mongoUri = String(process.env.MONGO_URI || '').trim();
+const isLocalMongo = mongoUri.includes('127.0.0.1') || mongoUri.includes('localhost');
+const { tls: _tls, dbName: _dbName, ...localOptions } = MONGO_OPTIONS;
+connectWithRetry(mongoUri, { connectOptions: isLocalMongo ? localOptions : MONGO_OPTIONS });
 
 const { connectRedis } = require('./utils/redisClient');
 connectRedis();
@@ -408,9 +341,9 @@ const shutdown = async (signal) => {
   const force = setTimeout(() => process.exit(1), 15000);
   force.unref();
   try {
-    await new Promise((resolve) => server.close(resolve));
-    io.close();
-    await require('./services/noteDocStore').flushAll();
+    stopRetrying();
+    await drain({ io, server, save: require('./services/noteDocStore').flushAll });
+    console.log('[Shutdown] Everything is saved');
     await mongoose.disconnect().catch(() => {});
   } finally {
     process.exit(0);
