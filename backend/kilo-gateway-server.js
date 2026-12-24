@@ -42,7 +42,7 @@ const cors       = require('cors');
 const helmet     = require('helmet');
 const rateLimit  = require('express-rate-limit');
 const mongoose   = require('mongoose');
-const { connectWithRetry, requireDb, dbStatus } = require('./utils/gatewayDb');
+const { connectWithRetry, requireDb, dbStatus } = require('./utils/database');
 
 // Fail fast instead of buffering queries for 10s while MongoDB is down. Set
 // before the routes load their models.
@@ -142,7 +142,7 @@ app.use((err, req, res, _next) => {
 // Connects in the background with backoff. A Mongo outage must not stop the
 // AI proxy, so nothing here exits the process.
 if (require.main === module) {
-  connectWithRetry(process.env.MONGO_URI);
+  connectWithRetry(process.env.MONGO_URI, { label: 'kilo-gateway' });
 }
 
 // ─── Start ────────────────────────────────────────────────────────────────────

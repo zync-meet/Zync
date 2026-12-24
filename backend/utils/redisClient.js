@@ -98,20 +98,18 @@ function createRedisClient({ reconnectStrategy, ...options } = {}) {
   });
 }
 
-const giveUpAfterTwenty = (retries) => {
-  if (retries > 20) {
-    console.error('[Redis] Max reconnection attempts reached');
-    return new Error('Max reconnection attempts');
-  }
-  const delay = Math.min(retries * 100, 3000);
-  console.warn(`[Redis] Reconnecting in ${delay}ms (attempt ${retries})`);
+/** Never gives up on a Redis that is set up: it is used again as soon as it is back. */
+const keepTrying = (retries) => {
+  if (!process.env.REDIS_URL && retries > 3) return new Error('There is no Redis on this computer');
+  const delay = Math.min(1000 * 2 ** retries, 60000);
+  console.warn(`[Redis] Reconnecting in ${delay / 1000}s (attempt ${retries + 1})`);
   return delay;
 };
 
 /** The shared connection of this server. */
 function getRedisClient() {
   if (!client) {
-    client = createRedisClient({ reconnectStrategy: giveUpAfterTwenty });
+    client = createRedisClient({ reconnectStrategy: keepTrying });
 
     client.on('ready', () => { // WHAT: Listen for ready event. WHY: Track successful connection state.
       ready = true; // WHAT: Update flag. WHY: Mark client as usable.
