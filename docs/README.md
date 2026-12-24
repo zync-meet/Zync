@@ -44,6 +44,8 @@ Organized navigation for all documentation in this repository. All docs are Mark
 | [Contributor Onboarding](guides/COLLABORATOR_ONBOARDING.md) | GitHub-driven contributor signup flow. |
 | [Contribution Workflow](guides/contribution_workflow.md) | Day-to-day git branching, commit conventions, PR process. |
 | [Design Inspiration Guide](guides/DESIGN_INSPIRATION_GUIDE.md) | Server-side Puppeteer scraping for design gallery aggregation. |
+| [Database](guides/DATABASE.md) | MongoDB Atlas: setting it up, moving the data, backups, closing the old Firebase copy. |
+| [Keeping Zync awake and watched](guides/UPTIME.md) | Health addresses, uptime monitor, one server on Render's free plan. |
 | [LinkedIn OAuth Integration](guides/LINKEDIN_LOGIN_GUIDE.md) | Backend-managed Authorization Code Flow → Firebase Custom Tokens. |
 | [Oracle Cloud VM Setup](guides/ORACLE_VM_SETUP.md) | Provisioning ARM instances, PM2, Nginx, Cloudflare Tunnel, SSL. |
 | [FCM Backend Setup](guides/feature-fcm-backend-setup.md) | Firebase Admin Messaging initialization. |
@@ -121,7 +123,7 @@ Organized navigation for all documentation in this repository. All docs are Mark
 | `render.yaml` | Backend deployment config |
 | `deploy.sh` | Oracle Cloud deploy script |
 | `firebase.json` | Firebase hosting config |
-| `firestore.rules` / `storage.rules` | Ownership-scoped security rules |
+| `firestore.rules` / `storage.rules` | Deny everything: Zync uses neither Firestore nor Firebase Storage |
 
 ---
 

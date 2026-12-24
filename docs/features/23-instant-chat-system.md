@@ -28,6 +28,6 @@ Messages are sent over REST. Each carries a `clientId`, so sending one again aft
 
 Files are kept in the database and are only given to members of the chat. All files together may use `CHAT_STORAGE_LIMIT_MB` (300 when not set); above that, uploads are refused with a clear message.
 
-## After an update
+## Indexes
 
-Run `node backend/scripts/ops/ensure-indexes.js` once. Production does not build database indexes by itself.
+The server builds missing database indexes when it starts: see [the database guide](../guides/DATABASE.md#indexes).

@@ -24,11 +24,7 @@ After you add a permission, **every person who already installed the App has to 
 
 ## 2. Database index
 
-The Issues sync needs a new index. Run this once after the deploy:
-
-```bash
-node backend/scripts/ops/ensure-indexes.js
-```
+Nothing to do: the server builds the index that the Issues sync needs when it starts ([more](DATABASE.md#indexes)).
 
 ## 3. AI services
 
