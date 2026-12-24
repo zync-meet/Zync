@@ -92,7 +92,8 @@ function createRedisClient({ reconnectStrategy, ...options } = {}) {
       keepAlive: true,
       keepAliveInitialDelay: 10000,
       tls: useTls,
-      rejectUnauthorized: useTls ? on(process.env.REDIS_TLS_REJECT_UNAUTHORIZED || '') : undefined,
+      // Off only on purpose, for a Redis whose certificate nobody signed.
+      rejectUnauthorized: useTls ? on(process.env.REDIS_TLS_REJECT_UNAUTHORIZED?.trim() || 'true') : undefined,
       reconnectStrategy,
     },
   });
@@ -118,7 +119,8 @@ function getRedisClient() {
 
     client.on('error', (err) => { // WHAT: Listen for error events. WHY: Handle connection failures.
       ready = false; // WHAT: Mark not ready. WHY: Prevent use of broken connection.
-      console.error('[Redis] Client error:', err.message); // WHAT: Log error message. WHY: Diagnostic info.
+      const untrusted = /certificate|CERT_/i.test(`${err.message} ${err.code}`);
+      console.error('[Redis] Client error:', err.message, untrusted ? '(only if you trust this Redis anyway: REDIS_TLS_REJECT_UNAUTHORIZED=false)' : '');
     });
 
     client.on('end', () => { // WHAT: Listen for end event. WHY: Detect closed connections.
