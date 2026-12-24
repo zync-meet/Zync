@@ -231,18 +231,8 @@ router.post('/sync', verifyToken, async (req, res) => {
       { uid },
       {
         $set: updateData,
-        $setOnInsert: {
-          uid,
-          displayName: finalDisplayName || 'User',
-          firstName: firstName || null,
-          lastName: lastName || null,
-          photoURL: photoURL || null,
-          phoneNumber: phoneNumber || null,
-          status: 'online',
-          lastSeen: new Date(),
-          createdAt: new Date(),
-          welcomeNotificationSent: true,
-        },
+        // Nothing that is also in $set: MongoDB refuses the whole update then.
+        $setOnInsert: { welcomeNotificationSent: true },
       },
       {
         upsert: true,
