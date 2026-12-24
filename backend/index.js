@@ -86,6 +86,8 @@ require('dotenv').config();
 const { loadSheddingMiddleware } = require('./middleware/loadShedding');
 const { connectWithRetry, requireDb, stopRetrying } = require('./utils/database');
 const { drain } = require('./utils/shutdown');
+const { connectOptions } = require('./config/mongo');
+const { buildIndexes } = require('./utils/indexes');
 
 // Every outbound axios call (GitHub, Google, LinkedIn, ...) gets a default
 // timeout so a slow upstream can never hang a request indefinitely. Individual
@@ -271,24 +273,15 @@ if (fs.existsSync(distIndexHtml)) {
 }
 
 
-const MONGO_OPTIONS = {
-  dbName: 'ZYNC_USER',
-  retryWrites: false,
-  tls: true,
-  // tlsAllowInvalidCertificates intentionally removed: disabling certificate
-  // validation on production TLS is a MITM vector. Use a trusted CA for the
-  // database instead of disabling validation.
-  serverSelectionTimeoutMS: 30000,
-  socketTimeoutMS: 60000,
-  connectTimeoutMS: 30000,
-  autoCreate: false,
-  autoIndex: false,
-};
-
 const mongoUri = String(process.env.MONGO_URI || '').trim();
-const isLocalMongo = mongoUri.includes('127.0.0.1') || mongoUri.includes('localhost');
-const { tls: _tls, dbName: _dbName, ...localOptions } = MONGO_OPTIONS;
-connectWithRetry(mongoUri, { connectOptions: isLocalMongo ? localOptions : MONGO_OPTIONS });
+connectWithRetry(mongoUri, { connectOptions: connectOptions(mongoUri) });
+mongoose.connection.once('connected', async () => {
+  const { built, problems } = await buildIndexes();
+  console.log(`[MongoDB] ${built} indexes are in place`);
+  for (const { collection, fields, message } of problems) {
+    console.error(`[MongoDB] Index not built: ${collection} (${fields}): ${message}`);
+  }
+});
 
 const { connectRedis } = require('./utils/redisClient');
 connectRedis();

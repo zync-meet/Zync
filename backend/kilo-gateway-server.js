@@ -142,7 +142,8 @@ app.use((err, req, res, _next) => {
 // Connects in the background with backoff. A Mongo outage must not stop the
 // AI proxy, so nothing here exits the process.
 if (require.main === module) {
-  connectWithRetry(process.env.MONGO_URI, { label: 'kilo-gateway' });
+  const uri = process.env.MONGO_URI;
+  connectWithRetry(uri, { label: 'kilo-gateway', connectOptions: uri && require('./config/mongo').connectOptions(uri) });
 }
 
 // ─── Start ────────────────────────────────────────────────────────────────────

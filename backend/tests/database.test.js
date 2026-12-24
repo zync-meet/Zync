@@ -148,3 +148,12 @@ describe('database connection', () => {
     }
   });
 });
+
+it('connects with TLS and the right settings for each kind of database', () => {
+  const { connectOptions } = require('../config/mongo');
+  expect(connectOptions('mongodb://127.0.0.1:27017/zync')).not.toHaveProperty('tls');
+  const atlas = connectOptions('mongodb+srv://a:b@cluster0.abc.mongodb.net');
+  expect(atlas).toMatchObject({ tls: true, dbName: 'ZYNC_USER' });
+  expect(atlas).not.toHaveProperty('retryWrites');
+  expect(connectOptions('mongodb://a:b@x.adb.eu-1.oraclecloudapps.com:27017').retryWrites).toBe(false);
+});
