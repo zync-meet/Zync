@@ -16,6 +16,8 @@ type Listener = (item: OutboxItem, result: any, awaited: boolean) => void;
 const RETRY_MS = [3000, 10000, 30000, 60000];
 /** After this many "server error" answers the item itself is probably the problem. */
 const MAX_SERVER_ERRORS = 5;
+/** The server or its database is away. That can take hours, so changes wait for as long as it takes. */
+const UNREACHABLE = [502, 503, 504];
 
 const sentListeners = new Set<Listener>();
 const refusedListeners = new Set<Listener>();
@@ -71,7 +73,7 @@ const sendAll = async (uid: string) => {
       sentListeners.forEach((listener) => listener(item!, result, awaited));
       settle(item, 'resolve', result);
     } catch (error) {
-      const attempts = item.attempts + (error instanceof ApiError && error.status >= 500 ? 1 : 0);
+      const attempts = item.attempts + (error instanceof ApiError && error.status >= 500 && !UNREACHABLE.includes(error.status) ? 1 : 0);
       if (isTemporary(error) && attempts < MAX_SERVER_ERRORS) {
         await db.outbox.update(item.id!, { attempts });
         throw error;

@@ -72,6 +72,17 @@ describe('outbox', () => {
     expect((await waitingItems())[0]).toMatchObject({ label: 'hello', error: 'No' });
   });
 
+  it('gives up on a change that breaks the server, but never because the server is away', async () => {
+    apiRequest.mockRejectedValue(refuse(503));
+    expect(await sendLater(item('a'))).toBe(QUEUED);
+    for (let i = 0; i < 10; i += 1) {await flushOutbox();}
+    expect(await waitingItems()).toHaveLength(1);
+
+    apiRequest.mockRejectedValue(refuse(500));
+    for (let i = 0; i < 5; i += 1) {await flushOutbox();}
+    expect(await waitingItems()).toEqual([]);
+  });
+
   it('does not mind deleting something that is already gone', async () => {
     apiRequest.mockRejectedValue(refuse(404));
     expect(await sendLater(item('gone', { method: 'DELETE' }))).toBeNull();
