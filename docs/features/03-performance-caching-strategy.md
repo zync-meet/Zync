@@ -80,9 +80,9 @@ Zync uses a multi-tier caching and performance strategy: Redis for server-side c
 - Allowlist: `/api/auth`, `/api/sessions`, `/api/chat` (always served)
 
 ### Health Check with Memory Monitoring
-**File:** `backend/index.js:313-340`
+**File:** `backend/routes/healthRoutes.js`
 - `/health` endpoint reports heapUsed, heapTotal, rss
-- Status: `healthy` (<80%), `degraded` (>80%), `critical` (>95%)
+- Status: `healthy` (<80%), `degraded` (>80%), `critical` (>95%), `unavailable` (no database; 503)
 - Memory limit: 512MB (Render free tier)
 
 ### Database Connection Pooling

@@ -6,6 +6,6 @@
 - When all fail it throws an `AiError` with a message for the person. Callers must show it and never make up an answer.
 - `privateData: true` keeps private code away from services that may keep what they are sent (free Kilo models and Gemini).
 
-`kilo-gateway-server.js` runs the same routes as a separate service.
+The main server does all of this. `kilo-gateway-server.js`, the former separate service, is no longer used by the web app.
 
 Setup: [GitHub App and AI setup](../guides/GITHUB_APP_AND_AI_SETUP.md)

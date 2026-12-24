@@ -141,7 +141,7 @@ Take full control of your data. Zync is designed to be easily deployed on your o
 ### Managed Cloud (Vercel & Render)
 Zync includes out-of-the-box configuration files for one-click deployments:
 - **Frontend**: Deploy instantly via `vercel.json` on [Vercel](https://vercel.com).
-- **Backend**: Deploy as a Web Service via `render.yaml` on [Render](https://render.com).
+- **Backend**: Deploy as a Web Service via `render.yaml` on [Render](https://render.com). Then [keep it awake and watched](docs/guides/UPTIME.md).
 
 ### Oracle Cloud / Terraform
 For enterprise scale, we provide complete Terraform scripts to provision a highly-available Zync cluster on Oracle Cloud Infrastructure (OCI). See our [Oracle VM Setup Guide](docs/guides/ORACLE_VM_SETUP.md).

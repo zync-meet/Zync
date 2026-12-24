@@ -1,0 +1,41 @@
+name: Keep the server awake
+
+# A backup for the uptime monitor in docs/guides/UPTIME.md. GitHub often starts
+# scheduled runs late, so this alone does not keep a free server awake.
+# It only opens a web address: no AI, no tokens.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+    - cron: '23 5,17 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keep-awake-${{ github.event.schedule }}
+
+jobs:
+  ping:
+    if: github.repository == 'zync-meet/Zync'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the server how it is
+        env:
+          SERVER_URL: ${{ vars.SERVER_URL || 'https://zync-jo30.onrender.com' }}
+          # Only these runs fail, and GitHub mails about failures: two mails a day, not a hundred.
+          REPORT: ${{ github.event.schedule != '*/10 * * * *' }}
+        run: |
+          code=000
+          for try in 1 2 3; do
+            code=$(curl -s -o answer.json -m 90 -w '%{http_code}' "$SERVER_URL/health" || true)
+            [ "$code" = 200 ] && break
+            sleep 10
+          done
+          echo "Answer: $code"
+          head -c 600 answer.json 2>/dev/null || true
+          if [ "$code" != 200 ]; then
+            echo "::warning::Zync does not work right now (answer $code)"
+            [ "$REPORT" = false ] || exit 1
+          fi
