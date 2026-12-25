@@ -264,6 +264,11 @@ const Privacy = () => {
                 synchronization, Cloudinary for profile photos) or as required
                 by law.
               </p>
+              <p>
+                When something in Zync breaks, we may send an error report to Sentry:
+                the error, the place in our code and which page was open. It does not
+                hold your name, your email address or anything you wrote.
+              </p>
             </section>
 
             <section className="space-y-4">

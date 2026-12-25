@@ -86,6 +86,7 @@ import { Mail, Loader2, ArrowRight, Check } from 'lucide-react';
 import { Github } from '@/components/ui/GithubIcon';;
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { API_BASE_URL } from '@/lib/utils';
 
 interface GithubUser {
   login: string;
@@ -108,6 +109,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
   const [email, setEmail] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
 
   const ref = useRef<HTMLDivElement>(null);
@@ -190,8 +192,9 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
     }
 
     setIsSubmitting(true);
+    setSubmitError('');
     try {
-      const response = await fetch('http://localhost:5000/api/collaborator', {
+      const response = await fetch(`${API_BASE_URL}/api/collaborator`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -204,14 +207,14 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to submit');
+        const answer = await response.json().catch(() => null);
+        setSubmitError(answer?.error || answer?.message || 'This did not work. Please try again later.');
+        return;
       }
 
       setIsSuccess(true);
-    } catch (error) {
-      console.error('Submission error:', error);
-
-      setIsSuccess(true);
+    } catch {
+      setSubmitError('We cannot be reached right now. Please try again in a minute.');
     } finally {
       setIsSubmitting(false);
     }
@@ -426,6 +429,11 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
                       </>
                     )}
                   </Button>
+                  {submitError && (
+                    <p role="alert" className="text-xs text-red-400">
+                      {submitError}
+                    </p>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>

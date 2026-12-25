@@ -74,6 +74,7 @@
  * ============================================================================
  */
 import { lazyView } from '@/lib/lazy-view';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ViewLoading } from '@/loading/ViewLoading';
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -1308,7 +1309,9 @@ const sectionToPath: Record<string, string> = {
                       transition={{ duration: 0.16 }}
                       className="h-full w-full"
                     >
-                      <Suspense fallback={<ViewLoading />}>{renderActiveView()}</Suspense>
+                      <ErrorBoundary where={activeSection} page={location.pathname + activeSection}>
+                        <Suspense fallback={<ViewLoading />}>{renderActiveView()}</Suspense>
+                      </ErrorBoundary>
                     </motion.div>
                   )}
                 </AnimatePresence>

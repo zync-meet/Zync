@@ -145,6 +145,7 @@ const WelcomeToZyncMobile = lazyView(() => import("./mobile/pages/WelcomeToZyncM
 // Imports a custom hook to monitor user presence and activity levels within the application.
 import { useActivityTracker } from "./hooks/use-activity-tracker";
 // Imports a custom hook to listen for incoming chat messages and dispatch global toast notifications.
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { OfflineBar } from "@/components/OfflineBar";
 import { useChatNotifications } from "./hooks/use-chat-notifications";
 // Imports a custom hook to keep the local user profile state in sync with the remote database.
@@ -206,6 +207,7 @@ const AppContent = () => {
           className="h-full w-full"
         >
           {/* Wraps the routing layer in a Suspense boundary to catch lazy-loaded components. Uses clean background fallback to prevent dual loading text artifacts. */}
+          <ErrorBoundary where="page" page={location.pathname} fullScreen>
           <Suspense fallback={<div className="min-h-screen w-full bg-background" />}>
             {/* Initializes the React Router Routes container and binds it to the current location object to determine which Route to render. */}
             <Routes location={location}>
@@ -264,6 +266,7 @@ const AppContent = () => {
               <Route path="*" element={isMobile ? <NotFoundMobile /> : <NotFound />} />
             </Routes>
           </Suspense>
+          </ErrorBoundary>
         </motion.div>
       </AnimatePresence>
     </>

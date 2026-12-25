@@ -107,7 +107,8 @@ This document is a comprehensive reference for all environment variables used ac
 | `PORT` | No | 5000 | Backend server port |
 | `FRONTEND_URL` | Yes | http://localhost:3000 | Frontend URL for CORS |
 | `NODE_ENV` | No | development | Environment mode |
-| `LOG_LEVEL` | No | info | Logging level |
+| `LOG_LEVEL` | No | info | How much is logged: debug, info, warn or error |
+| `SENTRY_DSN` | No | — | Error reports of the server, see `docs/guides/ERROR_REPORTS.md` |
 | `DEBUG_WEBHOOKS` | No | false | Enable webhook debug logging |
 
 ### Frontend (Vite)
@@ -118,6 +119,7 @@ This document is a comprehensive reference for all environment variables used ac
 | `VITE_FIREBASE_AUTH_DOMAIN` | Yes | — | Firebase auth domain |
 | `VITE_FIREBASE_PROJECT_ID` | Yes | — | Firebase project ID |
 | `VITE_FIREBASE_APP_ID` | Yes | — | Firebase app ID |
+| `VITE_SENTRY_DSN` | No | — | Error reports of the web app, see `docs/guides/ERROR_REPORTS.md` |
 
 ---
 

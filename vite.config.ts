@@ -29,8 +29,8 @@ const excalidrawFonts = (): Plugin => ({
   },
 });
 
-/** Files that not everybody needs: the canvas with its diagram import, and the editor in other languages. */
-const isExtra = (moduleId: string) => /\/CanvasEditor\.tsx$|@blocknote\/core\/dist\/(?!en-)[a-z]{2}(-[a-z]+)?-[\w-]+\.js$/.test(moduleId);
+/** Files that not everybody needs: the canvas with its diagram import, the editor in other languages, and the error reports. */
+const isExtra = (moduleId: string) => /\/CanvasEditor\.tsx$|@sentry\/browser\/|@blocknote\/core\/dist\/(?!en-)[a-z]{2}(-[a-z]+)?-[\w-]+\.js$/.test(moduleId);
 
 /**
  * The files of the app itself, kept on the device so it opens without a connection.
@@ -95,6 +95,8 @@ export default defineConfig(({ mode: _mode }) => ({
     },
   },
   build: {
+    // The code is public anyway, and with these an error report names the real file and line.
+    sourcemap: Boolean(process.env.VITE_SENTRY_DSN),
     rollupOptions: {
       input: {
         main: path.resolve(import.meta.dirname, 'index.html'),
