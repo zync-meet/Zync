@@ -300,6 +300,6 @@ Key fields for profile management:
 - [10-account-deletion-flow.md](./10-account-deletion-flow.md) — Account deletion deep dive
 - [12-haveibeenpwned-integration.md](./12-haveibeenpwned-integration.md) — Password breach check
 - [22-github-oauth-integration.md](./22-github-oauth-integration.md) — GitHub token sync
-- [30-chat-request-flow.md](./30-chat-request-flow.md) — Chat request deep dive
+- [23-instant-chat-system.md](./23-instant-chat-system.md) — Chat request deep dive
 - [48-cloudinary-upload-service.md](./48-cloudinary-upload-service.md) — Avatar upload pipeline
 - [49-profile-photo-cropper.md](./49-profile-photo-cropper.md) — Photo cropper component

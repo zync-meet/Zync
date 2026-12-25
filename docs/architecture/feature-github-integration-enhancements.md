@@ -4,7 +4,7 @@
 This document outlines the recent enhancements made to the **My Projects** view and the **Workspace** dashboard, heavily focusing on deepening the GitHub integration within the Zync platform.
 
 ## 1. My Projects: Repository Settings Management
-To allow developers to manage their linked GitHub repositories without ever leaving the Zync platform, we introduced native repository settings management directly inside the `MyProjectsView`.
+To allow developers to manage their linked GitHub repositories without ever leaving the Zync platform, we introduced native repository settings management directly inside the `RepositoriesView`.
 
 ### Features
 - **Contextual Editing**: Repositories now feature an **"Edit Settings"** button, which dynamically appears only if the currently authenticated user is the repository owner.

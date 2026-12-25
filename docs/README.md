@@ -24,7 +24,6 @@ Organized navigation for all documentation in this repository. All docs are Mark
 | [Kanban Board & GitHub Sync](architecture/kanban_github_sync.md) | Webhook ingestion → Groq commit analysis → Socket.IO broadcast pipeline. |
 | [Instant Chat Messaging System](architecture/instant_chat_system.md) | Multi-tab socket registry, offline catchup delivery, read receipts. |
 | [Real-Time Notes Editor](architecture/realtime_notes_editor.md) | Yjs CRDT binary relay over Socket.IO `/notes` namespace, IndexedDB persistence. |
-| [Design Inspiration Service](architecture/design_inspiration_service.md) | Puppeteer Extra Stealth singleton, request interception, Redis caching. |
 
 ---
 
@@ -43,7 +42,8 @@ Organized navigation for all documentation in this repository. All docs are Mark
 |---|---|
 | [Contributor Onboarding](guides/COLLABORATOR_ONBOARDING.md) | GitHub-driven contributor signup flow. |
 | [Contribution Workflow](guides/contribution_workflow.md) | Day-to-day git branching, commit conventions, PR process. |
-| [Design Inspiration Guide](guides/DESIGN_INSPIRATION_GUIDE.md) | Server-side Puppeteer scraping for design gallery aggregation. |
+| [Design](features/43-design-inspiration-system.md) | The saved collection of designs and how to renew it. |
+| [Check the outside services](guides/CHECK_SERVICES.md) | One command that tries every service with your keys. |
 | [Database](guides/DATABASE.md) | MongoDB Atlas: setting it up, moving the data, backups, closing the old Firebase copy. |
 | [Keeping Zync awake and watched](guides/UPTIME.md) | Health addresses, uptime monitor, one server on Render's free plan. |
 | [LinkedIn OAuth Integration](guides/LINKEDIN_LOGIN_GUIDE.md) | Backend-managed Authorization Code Flow → Firebase Custom Tokens. |

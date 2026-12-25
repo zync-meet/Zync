@@ -87,8 +87,8 @@ require('dotenv').config({
 });
 
 const mongoose = require('mongoose');
-const Project = require('../models/Project');
-const User = require('../models/User');
+const Project = require('../../models/Project');
+const User = require('../../models/User');
 
 async function backfill() {
   if (!process.env.MONGODB_URI) {

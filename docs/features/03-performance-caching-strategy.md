@@ -41,7 +41,6 @@ Zync uses a multi-tier caching and performance strategy: Redis for server-side c
 │  └─ GitHub repo metadata cache                       │
 │                                                      │
 │  Tier 2: In-process Memory                           │
-│  ├─ Puppeteer singleton (reuse browser)              │
 │  └─ Mongoose connection pool                         │
 │                                                      │
 │  Load Shedding (active memory management)            │
@@ -61,7 +60,6 @@ Zync uses a multi-tier caching and performance strategy: Redis for server-side c
 - Fails open gracefully if Redis is offline
 - Used by:
   - `backend/utils/cache.js` — get/set/delete with TTL
-  - `backend/services/scraperService.js` — inspiration result caching
   - Socket.IO adapter for multi-instance scaling
 
 ### Cache Utility
@@ -75,7 +73,7 @@ Zync uses a multi-tier caching and performance strategy: Redis for server-side c
 **File:** `backend/middleware/loadShedding.js:103-126`
 - Checks `process.memoryUsage().heapUsed` on every heavy request
 - `HEAP_LIMIT_MB` default 400 (configurable via `LOAD_SHED_HEAP_LIMIT_MB`)
-- Heavy paths: `/api/github-app/webhook`, `/api/webhooks/github`, `/api/generate-project`, `/api/design`, `/api/inspiration`
+- Heavy paths: `/api/github-app/webhook`, `/api/webhooks/github`, `/api/generate-project`, `/api/inspiration`
 - Allowlist: `/api/auth`, `/api/sessions`, `/api/chat` (always served)
 
 ### Health Check with Memory Monitoring
@@ -129,4 +127,4 @@ Zync uses a multi-tier caching and performance strategy: Redis for server-side c
 
 - [06-middleware-stack.md](./06-middleware-stack.md) — Middleware chain including load shedding
 - [31-realtime-notes-editor.md](./31-realtime-notes-editor.md) — Yjs + IndexedDB offline
-- [45-design-inspiration-service.md](./45-design-inspiration-service.md) — Redis caching for scraper
+- [43-design-inspiration-system.md](./43-design-inspiration-system.md) — Redis caching for scraper

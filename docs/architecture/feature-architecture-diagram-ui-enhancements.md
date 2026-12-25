@@ -206,7 +206,7 @@ None - uses existing dependencies
 - [Architecture Overview](./ARCHITECTURE.md)
 - [Agentic Liquid Glass UI](./agentic_liquid_glass_ui.md)
 - [AI Project Architect](./ai_project_architect.md)
-- [Design Inspiration Service](./design_inspiration_service.md)
+- [Design](../features/43-design-inspiration-system.md)
 
 ## Changelog
 

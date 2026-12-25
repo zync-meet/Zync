@@ -53,7 +53,6 @@ Complete breakdown of every technology, framework, library, and SDK used across 
 │ Image:     sharp 0.35                                  │
 │                                                        │
 │ AI:        Kilo, Groq and Gemini (REST)                │
-│ Scrape:    puppeteer 26 + puppeteer-extra-stealth      │
 │                                                        │
 │ Integrations:                                          │
 │   GitHub:   octokit 5                                  │
@@ -198,9 +197,6 @@ Complete breakdown of every technology, framework, library, and SDK used across 
 ### AI & Scraping
 | Package | Version | Purpose |
 |---|---|---|
-| `puppeteer` | ^25.6.0 | Headless browser |
-| `puppeteer-extra` | ^3.3.6 | Puppeteer plugins |
-| `puppeteer-extra-plugin-stealth` | ^2.10.4 | Stealth evasion |
 
 ### Integrations
 | Package | Version | Purpose |
