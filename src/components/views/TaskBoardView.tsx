@@ -18,17 +18,19 @@
  * any collaborator anywhere are reflected live without a manual refresh.
  */
 import { useState } from 'react';
-import { Plus, RefreshCw, User as UserIcon, Users as UsersIcon } from 'lucide-react';
+import { FolderKanban, Plus, RefreshCw, User as UserIcon, Users as UsersIcon } from 'lucide-react';
+import { LoadFailed } from '@/components/LoadFailed';
 import { NewTaskDialog } from '@/components/tasks/NewTaskDialog';
+import { NoTasks } from '@/components/tasks/NoTasks';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Github as GithubIcon } from '@/components/ui/GithubIcon';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { TeamLogoDisplay } from '@/components/ui/TeamLogoDisplay';
 import KanbanBoard from '@/components/workspace/KanbanBoard';
 import { PivotMode, useTaskBoard } from '@/hooks/use-task-board';
 import type { TaskStatus } from '@/lib/tasks';
 import { cn, getFullUrl, getUserInitials } from '@/lib/utils';
+import { ViewLoading } from '@/loading/ViewLoading';
 
 interface TaskBoardViewProps {
   currentUser: any;
@@ -36,26 +38,22 @@ interface TaskBoardViewProps {
 }
 
 const PIVOTS: { mode: PivotMode; label: string; icon: typeof UserIcon }[] = [
-  { mode: 'user', label: 'By User', icon: UserIcon },
-  { mode: 'repo', label: 'By Project', icon: GithubIcon as any },
-  { mode: 'team', label: 'By Team', icon: UsersIcon },
+  { mode: 'user', label: 'By person', icon: UserIcon },
+  { mode: 'repo', label: 'By project', icon: FolderKanban },
+  { mode: 'team', label: 'By team', icon: UsersIcon },
 ];
 
 const TaskBoardView = ({ currentUser, users = [] }: TaskBoardViewProps) => {
   const board = useTaskBoard(currentUser, users);
   const {
-    loading, reload, projects, teams, tasks, userOptions, moveTask, pivotMode, setPivotMode,
+    loading, error, busy, reload, projects, teams, tasks, userOptions, moveTask, pivotMode, setPivotMode,
     selectedUserId, setSelectedUserId, selectedProjectId, setSelectedProjectId, selectedTeamId, setSelectedTeamId,
   } = board;
   const [newTaskStatus, setNewTaskStatus] = useState<TaskStatus | null>(null);
 
-  if (loading) {
-    return (
-      <div className="p-6 text-sm text-muted-foreground flex items-center justify-center h-full">
-        Loading task board...
-      </div>
-    );
-  }
+  if (loading) {return <ViewLoading />;}
+  if (error) {return <LoadFailed error={error} busy={busy} onRetry={reload} />;}
+  if (!projects.length) {return <NoTasks hasProjects={false} title="" hint="" />;}
 
   return (
     <div className="w-full h-full flex flex-col overflow-hidden bg-transparent">
@@ -84,7 +82,7 @@ const TaskBoardView = ({ currentUser, users = [] }: TaskBoardViewProps) => {
         {pivotMode === 'user' && (
           <Select value={selectedUserId} onValueChange={setSelectedUserId}>
             <SelectTrigger className="w-[220px] h-9 text-xs bg-card/50 border-border/10 backdrop-blur-md">
-              <SelectValue placeholder="Select a user" />
+              <SelectValue placeholder="Choose a person" />
             </SelectTrigger>
             <SelectContent>
               {userOptions.map((u) => (
@@ -107,12 +105,12 @@ const TaskBoardView = ({ currentUser, users = [] }: TaskBoardViewProps) => {
         {pivotMode === 'repo' && (
           <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
             <SelectTrigger className="w-[240px] h-9 text-xs bg-card/50 border-border/10 backdrop-blur-md">
-              <SelectValue placeholder="Select a project" />
+              <SelectValue placeholder="Choose a project" />
             </SelectTrigger>
             <SelectContent>
               {projects.map((p) => (
                 <SelectItem key={p._id || p.id} value={p.id || p._id}>
-                  {p.githubRepoName ? `${p.githubRepoOwner}/${p.githubRepoName}` : p.name}
+                  {p.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -122,7 +120,7 @@ const TaskBoardView = ({ currentUser, users = [] }: TaskBoardViewProps) => {
         {pivotMode === 'team' && (
           <Select value={selectedTeamId} onValueChange={setSelectedTeamId}>
             <SelectTrigger className="w-[220px] h-9 text-xs bg-card/50 border-border/10 backdrop-blur-md">
-              <SelectValue placeholder="Select a team" />
+              <SelectValue placeholder="Choose a team" />
             </SelectTrigger>
             <SelectContent>
               {teams.map((t) => (

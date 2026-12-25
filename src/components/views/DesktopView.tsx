@@ -159,7 +159,6 @@ import { useTaskUpdates } from '@/hooks/use-task-updates';
 
 const NotesView = lazyView(() => import('@/components/notes/NotesView').then((module) => ({ default: module.NotesView })));
 const TasksView = lazyView(() => import('./TasksView'));
-const AssignedTasksView = lazyView(() => import('./AssignedTasksView'));
 const TaskBoardView = lazyView(() => import('./TaskBoardView'));
 const ActivityLogView = lazyView(() => import('./ActivityLogView'));
 const Workspace = lazyView(() => import('@/components/workspace/Workspace'));
@@ -909,7 +908,7 @@ const sectionToPath: Record<string, string> = {
         return tasksSubView === 'Task Board' ? (
           <TaskBoardView currentUser={currentUser} users={usersList} />
         ) : tasksSubView === 'Assigned Tasks' ? (
-          <AssignedTasksView currentUser={currentUser} users={usersList} />
+          <TasksView given currentUser={currentUser} users={usersList} />
         ) : (
           <TasksView currentUser={currentUser} users={usersList} />
         );

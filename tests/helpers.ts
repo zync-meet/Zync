@@ -62,13 +62,16 @@ export const logIn = async (page: Page, person: { email: string }, password = PA
   await page.getByRole('button', { name: 'Login', exact: true }).click();
 };
 
-/** Opens a page of the app as this person, in a browser of their own. */
-export const openAs = async (browser: Browser, person: Person, path = '/dashboard', options = {}): Promise<Page> => {
+/** Opens a page of the app as this person, in a browser of their own. `before` can change what the server answers. */
+export const openAs = async (
+  browser: Browser, person: Person, path = '/dashboard', options = {}, before?: (page: Page) => Promise<unknown>
+): Promise<Page> => {
   const context = await browser.newContext(options);
   const page = await context.newPage();
   await prepare(page);
   // The welcome page has a test of its own.
   await page.addInitScript((uid) => localStorage.setItem(`zync_welcome_done_${uid}`, '1'), person.uid);
+  await before?.(page);
   await logIn(page, person);
   await page.waitForURL('**/dashboard');
   if (path !== '/dashboard') { await page.goto(path); }
