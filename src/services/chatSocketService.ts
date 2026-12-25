@@ -118,7 +118,10 @@ export const applyMessage = (message: ChatMessage) => {
   refreshChats();
 };
 export const applyChange = (message: ChatMessage) => {
-  changeHistory(message.chatId, (messages) => messages.map((known) => (known.id === message.id ? message : known)));
+  // Quotes of a deleted message must not keep its text. The server does the same.
+  const withoutQuote = (known: ChatMessage) =>
+    message.deletedAt && known.replyTo?.id === message.id ? { ...known, replyTo: { ...known.replyTo, text: 'Deleted message' } } : known;
+  changeHistory(message.chatId, (messages) => messages.map((known) => (known.id === message.id ? message : withoutQuote(known))));
   refreshChats();
 };
 

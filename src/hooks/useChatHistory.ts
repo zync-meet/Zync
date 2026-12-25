@@ -127,6 +127,7 @@ export const useChatHistory = (chatId: string) => {
     messages,
     error: messages.length ? null : (query.error as Error | null),
     isLoading: query.isLoading,
+    retry: query.refetch,
     hasOlder: !complete && messages.length >= PAGE,
     loadingOlder,
     loadOlder,

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format, isToday } from 'date-fns';
 import { Search, Star, UsersRound } from 'lucide-react';
+import { LoadFailed } from '@/components/LoadFailed';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { apiRequest } from '@/lib/api-request';
@@ -21,7 +22,8 @@ export interface ChatRequest {
 interface ChatListProps {
   chats: Chat[];
   loading: boolean;
-  error?: string;
+  error: Error | null;
+  onRetry: () => void;
   me: string;
   people: ChatPerson[];
   requests: ChatRequest[];
@@ -81,7 +83,7 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 );
 
 export function ChatList({
-  chats, loading, error, me, people, requests, closeFriends, isOnline, selected,
+  chats, loading, error, onRetry, me, people, requests, closeFriends, isOnline, selected,
   onOpenChat, onOpenPerson, onOpenRequest, onOpenMessage, onNewGroup, className,
 }: ChatListProps) {
   const [filter, setFilter] = useState('');
@@ -219,7 +221,7 @@ export function ChatList({
           </Section>
         )}
         {loading && <p className="p-4 text-center text-sm text-muted-foreground">Loading…</p>}
-        {error && <p role="alert" className="p-4 text-center text-sm text-muted-foreground">{error}</p>}
+        {error && <LoadFailed error={error} onRetry={onRetry} />}
         {nothing && <p className="p-4 text-center text-sm text-muted-foreground">Nothing found.</p>}
         {!searching && !loading && !error && !chats.length && !people.length && !requests.length && (
           <p className="p-4 text-center text-sm text-muted-foreground">Nobody to chat with yet. Invite people to your team or a project, or search for somebody above.</p>

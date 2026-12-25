@@ -6,7 +6,7 @@ const { emit } = require('./notificationService');
 
 /** Tells everyone in the team, and whoever it is about, that something changed. */
 const tellTeam = async (teamId, actorId, targetId) => {
-  const team = await Team.findById(teamId).select('members pendingMembers').lean();
+  const team = await Team.findOne({ _id: { $eq: String(teamId) } }).select('members pendingMembers').lean();
   const uids = new Set([...(team?.members || []), ...(team?.pendingMembers || []), actorId, targetId]);
   uids.forEach((uid) => uid && emit(uid, 'teams-changed', {}));
 };
