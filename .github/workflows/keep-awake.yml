@@ -3,39 +3,53 @@ name: Keep the server awake
 # A backup for the uptime monitor in docs/guides/UPTIME.md. GitHub often starts
 # scheduled runs late, so this alone does not keep a free server awake.
 # It only opens a web address: no AI, no tokens.
+#
+# When Zync does not work it opens one issue, which GitHub mails to everyone who
+# watches the repository, and closes it when Zync works again.
 
 on:
   schedule:
     - cron: '*/10 * * * *'
-    - cron: '23 5,17 * * *'
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  issues: write
 
 concurrency:
-  group: keep-awake-${{ github.event.schedule }}
+  group: keep-awake
 
 jobs:
   ping:
     if: github.repository == 'zync-meet/Zync'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SERVER_URL: ${{ vars.SERVER_URL || 'https://zync-jo30.onrender.com' }}
     steps:
       - name: Ask the server how it is
-        env:
-          SERVER_URL: ${{ vars.SERVER_URL || 'https://zync-jo30.onrender.com' }}
-          # Only these runs fail, and GitHub mails about failures: two mails a day, not a hundred.
-          REPORT: ${{ github.event.schedule != '*/10 * * * *' }}
+        id: health
         run: |
           code=000
           for try in 1 2 3; do
             code=$(curl -s -o answer.json -m 90 -w '%{http_code}' "$SERVER_URL/health" || true)
             [ "$code" = 200 ] && break
-            sleep 10
+            sleep 20
           done
           echo "Answer: $code"
           head -c 600 answer.json 2>/dev/null || true
-          if [ "$code" != 200 ]; then
-            echo "::warning::Zync does not work right now (answer $code)"
-            [ "$REPORT" = false ] || exit 1
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Open or close the alert
+        env:
+          CODE: ${{ steps.health.outputs.code }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          open=$(gh issue list --label outage --state open --json number --jq '.[0].number // empty')
+          if [ "$CODE" = 200 ]; then
+            [ -z "$open" ] || gh issue close "$open" --comment "Zync works again."
+          elif [ -z "$open" ]; then
+            gh label create outage --color B60205 --description 'Zync does not work right now' --force
+            gh issue create --label outage --title 'Zync does not work right now' --body "The server answered \`$CODE\` three times (\`000\` means no answer, \`503\` often means no database). [Details]($RUN), and what to do: docs/guides/UPTIME.md. This issue closes by itself when Zync works again."
           fi

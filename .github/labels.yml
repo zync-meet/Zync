@@ -33,6 +33,11 @@ labels:
   # ===========================================================================
   # These describe what kind of change the issue/PR represents.
   
+  # Opened and closed by keep-awake.yml.
+  - name: "outage"
+    color: "B60205"
+    description: "Zync does not work right now"
+
   - name: "type:bug"
     color: "d73a4a"
     description: "Something isn't working correctly"
