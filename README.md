@@ -103,7 +103,7 @@ Zync is built using enterprise-grade, modern open-source tools:
 - **Frontend**: A blazing fast Single Page Application built with **React**, **Vite**, and **TailwindCSS**. State is managed via **React Query** and **Jotai**.
 - **Real-Time Engine**: Built on **Yjs** for conflict-free replicated data types (CRDTs), ensuring all clients stay perfectly in sync. **Socket.IO** handles the bidirectional transport layer.
 - **Backend**: A robust **Node.js/Express** API that handles authentication, REST endpoints, and orchestration.
-- **Database Layer**: **Prisma** handles complex relational data, while **MongoDB (Mongoose)** manages unstructured document data. **Redis** acts as our high-performance pub/sub and caching layer.
+- **Database Layer**: **MongoDB** through **Mongoose**. **Redis** passes live updates between servers and holds rate limits and the cache.
 - **AI Engine**: Groq, Kilo Code Gateway and Gemini, tried in turn.
 
 ---
@@ -155,7 +155,7 @@ Zync stands on the shoulders of open-source giants. We extend our deepest gratit
 * **[Yjs](https://yjs.dev/)**: The fundamental CRDT engine powering our real-time state management.
 * **[React](https://react.dev/) & [Vite](https://vitejs.dev/)**: For a blazing fast, component-driven frontend.
 * **[Socket.IO](https://socket.io/)**: Enabling low-latency, bidirectional communication.
-* **[Prisma](https://www.prisma.io/) & [MongoDB](https://www.mongodb.com/)**: Our robust database ORM and storage layer.
+* **[MongoDB](https://www.mongodb.com/) & [Mongoose](https://mongoosejs.com/)**: Our database and storage layer.
 
 ---
 

@@ -103,41 +103,6 @@ jest.mock('../utils/regexUtils.js', () => ({
   escapeRegExp: jest.fn((str) => str),
 }));
 
-const mockPrisma = {
-  user: {
-    findUnique: jest.fn(() =>
-      Promise.resolve({ id: 'user-id', uid: 'authenticated-user' })
-    ),
-  },
-  project: {
-    findUnique: jest.fn(() =>
-      Promise.resolve({
-        id: 'project-id',
-        ownerId: 'user-id',
-        team: [],
-        steps: [],
-      })
-    ),
-    create: jest.fn(() => Promise.resolve({ id: 'new-project-id' })),
-    update: jest.fn(() => Promise.resolve({ id: 'project-id' })),
-    delete: jest.fn(() => Promise.resolve({ id: 'project-id' })),
-    findMany: jest.fn(() => Promise.resolve([])),
-  },
-  step: {
-    findUnique: jest.fn(() => Promise.resolve({ id: 'step-id' })),
-    create: jest.fn(() => Promise.resolve({ id: 'new-step-id' })),
-    createMany: jest.fn(() => Promise.resolve({ count: 1 })),
-  },
-  projectTask: {
-    findUnique: jest.fn(() => Promise.resolve({ id: 'task-id', stepId: 's1' })),
-    create: jest.fn(() => Promise.resolve({ id: 'new-task-id' })),
-    update: jest.fn(() => Promise.resolve({ id: 'task-id' })),
-    delete: jest.fn(() => Promise.resolve({ id: 'task-id' })),
-  },
-};
-
-jest.mock('../lib/prisma.js', () => mockPrisma);
-
 const createObjectId = () => new mongoose.Types.ObjectId().toHexString();
 
 const projectRoutes = require('../routes/projectRoutes');

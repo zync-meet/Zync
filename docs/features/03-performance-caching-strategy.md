@@ -42,7 +42,6 @@ Zync uses a multi-tier caching and performance strategy: Redis for server-side c
 │                                                      │
 │  Tier 2: In-process Memory                           │
 │  ├─ Puppeteer singleton (reuse browser)              │
-│  ├─ Prisma client connection pool                    │
 │  └─ Mongoose connection pool                         │
 │                                                      │
 │  Load Shedding (active memory management)            │
@@ -86,7 +85,6 @@ Zync uses a multi-tier caching and performance strategy: Redis for server-side c
 - Memory limit: 512MB (Render free tier)
 
 ### Database Connection Pooling
-- **Prisma:** Default connection pool (Prisma manages internally)
 - **Mongoose:** `mongoose.connect()` with default pool size of 5
 - Both connect to same MongoDB Atlas instance via `MONGO_URI`
 

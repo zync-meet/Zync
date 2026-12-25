@@ -260,7 +260,7 @@ npm run typecheck
 npm run lint
 
 # Run the frontend unit tests
-npm run test:jest
+npm run test:frontend
 
 # Run the backend tests
 npm test --prefix backend

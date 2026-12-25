@@ -169,7 +169,7 @@ google-credentials.json
 *.pfx
 backend-deploy.tar.gz
 
-# Prisma generated client (regenerate via `npm run build --prefix backend`)
+# Left over from Prisma, which is no longer used
 backend/prisma/generated/
 
 # Logs and Build Artifacts

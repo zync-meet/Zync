@@ -51,7 +51,6 @@ The backend is an event-driven Node.js server designed to handle high-frequency 
 ### Database & Storage Layer
 Zync utilizes a pure NoSQL database architecture, using MongoDB as the single source of truth, but uniquely accesses it via dual ORM/ODM layers.
 - **MongoDB (Primary Database)**: Powers the entire application.
-- **Prisma** (`@prisma/client`): Configured specifically for MongoDB (`provider = "mongodb"`), handling the relational querying of Projects, Teams, and Users with strict type-safety.
 - **Mongoose** (`mongoose`): Operating side-by-side with Prisma, used for complex, unstructured data operations (like deeply nested Chat objects and flexible user states).
 - **Redis** (`redis`): Acts as a high-performance in-memory cache and a Pub/Sub message broker for scaling Socket.IO across multiple Node instances.
 - **Cloudinary** (`cloudinary`): Manages media uploads and image delivery.
@@ -90,4 +89,3 @@ Zync integrates several advanced services to automate project management and pro
 - **Development**: `concurrently` runs both the Vite dev server and the Express backend simultaneously via a custom `scripts/run-dev.cjs` orchestrator.
 - **E2E Testing**: **Playwright** (`@playwright/test`) ensures critical user flows work across modern browsers.
 - **Unit Testing**: **Jest** (`jest`, `ts-jest`) validates backend logic and utility functions.
-- **Component Documentation**: **Storybook** (`storybook`) acts as the interactive sandbox for frontend UI components.

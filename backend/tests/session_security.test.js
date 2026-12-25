@@ -78,18 +78,6 @@ const express = require('express');
 const request = require('supertest');
 const path = require('path');
 
-const mockPrisma = {
-  session: {
-    create: jest.fn(() => Promise.resolve({ id: 'mock-id' })),
-    findMany: jest.fn(() => Promise.resolve([])),
-    findUnique: jest.fn(() => Promise.resolve({})),
-    delete: jest.fn(() => Promise.resolve({})),
-    deleteMany: jest.fn(() => Promise.resolve({})),
-  },
-  $disconnect: jest.fn(() => Promise.resolve()),
-};
-
-jest.mock('../lib/prisma', () => mockPrisma);
 jest.mock('../middleware/authMiddleware', () =>
   jest.fn((req, res) => res.status(401).json({ message: 'Unauthorized' }))
 );

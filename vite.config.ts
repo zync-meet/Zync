@@ -80,7 +80,6 @@ export default defineConfig(({ mode: _mode }) => ({
     },
   },
   build: {
-    cssMinify: 'esbuild',
     rollupOptions: {
       input: {
         main: path.resolve(__dirname, 'index.html'),
@@ -96,9 +95,6 @@ export default defineConfig(({ mode: _mode }) => ({
             : 'assets/[name]-[hash].js',
       },
     },
-  },
-  esbuild: {
-    jsx: 'automatic',
   },
   plugins: [
     react(),

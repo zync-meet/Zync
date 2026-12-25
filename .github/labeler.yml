@@ -148,12 +148,12 @@ area:backend-sockets:
       - any-glob-to-any-file:
           - 'backend/sockets/**/*'
 
-# Database / Prisma
+# Database
 area:database:
   - changed-files:
       - any-glob-to-any-file:
-          - 'backend/prisma/**/*'
-          - 'backend/lib/prisma.js'
+          - 'backend/models/**/*'
+          - 'backend/config/mongo.js'
 
 # -----------------------------------------------------------------------------
 # Testing
@@ -369,7 +369,6 @@ generated:
   - changed-files:
       - any-glob-to-any-file:
           - '**/generated/**/*'
-          - 'backend/prisma/generated/**/*'
           - '**/*.generated.*'
 
 # Lock files (dependency updates)

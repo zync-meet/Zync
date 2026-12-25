@@ -32,7 +32,7 @@ Every environment variable used across the Zync codebase, organized by subsystem
 
 | Variable | Required | Used By | Description |
 |---|---|---|---|
-| `MONGO_URI` | Yes | `backend/index.js`, Prisma schema | MongoDB Atlas connection string |
+| `MONGO_URI` | Yes | `backend/index.js` | MongoDB Atlas connection string |
 
 ### Redis
 

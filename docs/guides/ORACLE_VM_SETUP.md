@@ -122,8 +122,7 @@ bash deploy.sh
 This will:
 1. `rsync` your `backend/` folder to the VM (excluding `node_modules`, `.env`, `uploads`)
 2. Run `npm install --production` on the VM
-3. Run `npx prisma generate` to build the Prisma client
-4. Start (or restart) the backend via PM2
+3. Start (or restart) the backend via PM2
 
 ---
 

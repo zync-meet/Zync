@@ -16,7 +16,7 @@ Complete inventory of every cloud service, hosting provider, third-party API, an
 |---|---|---|---|---|
 | **Vercel** | Web Hosting (CDN/Edge) | Free/Hobby | Serves Vite React SPA, handles routing, security headers, custom domain `zync-meet.vercel.app` | `vercel.json` |
 | **Render** | App Hosting | Free (512MB RAM) | Node.js/Express API server + Socket.IO instance | `render.yaml` |
-| **MongoDB Atlas** | Managed Database | Shared/Free | Primary DB — Mongoose + Prisma access same instance | `MONGO_URI` |
+| **MongoDB Atlas** | Managed Database | Shared/Free | Primary DB — through Mongoose | `MONGO_URI` |
 | **Firebase** | Auth/Push | Spark (Free) | JWT auth, FCM push notifications | `VITE_FIREBASE_*` / `FIREBASE_*` |
 | **Cloudinary** | Media CDN | Free Tier | Avatar uploads, image transformations via upload streams | `CLOUDINARY_*` |
 | **Redis** | Cache & Pub/Sub | Self-hosted | Rate-limit counters, architecture quota, socket pub/sub, session cache | `REDIS_URL` |
