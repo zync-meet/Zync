@@ -85,6 +85,7 @@ function createRedisClient({ reconnectStrategy, ...options } = {}) {
   const useTls = process.env.REDIS_TLS?.trim() ? on(process.env.REDIS_TLS) : url.startsWith('rediss://');
   return createClient({
     url: useTls ? url.replace(/^redis:\/\//i, 'rediss://') : url.replace(/^rediss:\/\//i, 'redis://'),
+    RESP: 2, // Every Redis provider speaks this older protocol; the newer one brings Zync nothing.
     ...options,
     socket: {
       connectTimeout: 5000,
