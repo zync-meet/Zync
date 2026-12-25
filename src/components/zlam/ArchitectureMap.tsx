@@ -15,7 +15,7 @@ import {
   type Connection,
 } from '@xyflow/react';
 import { Download, Upload, Sparkles } from 'lucide-react';
-import '@xyflow/react/dist/style.css';
+import '@xyflow/react/style.css';
 import { Button } from '@/components/ui/button';
 import LiquidGlassNode from './LiquidGlassNode';
 import { Diagram, fromFlow, generatedIds, loadDiagram, mergeDiagram, saveDiagram, toDiagram, toFlow } from '@/lib/architecture';
@@ -274,7 +274,7 @@ const ArchitectureMap: React.FC<ArchitectureMapProps> = ({ projectId, project, a
     const merged = mergeDiagram({ nodes, edges }, before, toFlow(next));
     setNodes(merged.nodes);
     setEdges(merged.edges);
-    const timer = setTimeout(() => flowInstanceRef.fitView({ padding: 0.3 }), 50);
+    const timer = setTimeout(() => flowInstanceRef.fitView({ padding: '12%' }), 50);
     return () => clearTimeout(timer);
   }, [architecture]);
 
@@ -585,7 +585,7 @@ const ArchitectureMap: React.FC<ArchitectureMapProps> = ({ projectId, project, a
           }}
           nodeTypes={nodeTypes}
           fitView
-          fitViewOptions={{ padding: 0.3, includeHiddenNodes: false }}
+          fitViewOptions={{ padding: '12%', includeHiddenNodes: false }}
           minZoom={0.1}
           maxZoom={3}
           defaultViewport={{ x: 0, y: 0, zoom: 0.6 }}

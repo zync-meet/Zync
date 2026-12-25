@@ -142,7 +142,7 @@ if (import.meta.env.VITE_USE_FIREBASE_EMULATORS === '1') {
   }
 }
 
-let messagingInstance: ReturnType<typeof getMessaging> | null = null;
+let messagingInstance: ReturnType<typeof getMessaging> | null;
 try {
   messagingInstance = getMessaging(app);
 } catch {

@@ -230,7 +230,7 @@ const MobileDashboardView = ({ currentUser }: { currentUser: any }) => {
               className="w-full max-h-[300px] overflow-y-auto overscroll-contain touch-pan-y space-y-2.5 pr-1 scrollbar-thin scrollbar-thumb-muted-foreground/20"
               style={{ WebkitOverflowScrolling: 'touch' }}
             >
-              {events.slice(0, 10).map((event: any) => {
+              {events.slice(0, 10).map((event: any, index: number) => {
                 const { label, icon } = formatEventType(event.type);
                 const repoName = typeof event.repo === 'string' ? event.repo : event.repo?.name || 'repository';
                 const timeAgo = formatTimeAgo(event.created_at);
@@ -238,7 +238,7 @@ const MobileDashboardView = ({ currentUser }: { currentUser: any }) => {
 
                 return (
                   <div
-                    key={event.id || Math.random()}
+                    key={event.id || index}
                     className="flex items-center justify-between p-2.5 rounded-xl bg-card/40 dark:bg-white/5 border border-white/10 text-center gap-2"
                   >
                     <div className="p-1.5 rounded-full bg-foreground/5 text-foreground shrink-0 flex items-center justify-center">

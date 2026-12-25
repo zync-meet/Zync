@@ -1,6 +1,9 @@
 {
   "name": "backend",
   "version": "1.0.0",
+  "engines": {
+    "node": "26.x"
+  },
   "description": "Zync backend API server",
   "main": "index.js",
   "repository": {

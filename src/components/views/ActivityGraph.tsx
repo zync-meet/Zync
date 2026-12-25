@@ -73,7 +73,7 @@
  * @license AGPL-3.0-only
  * ============================================================================
  */
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LabelList } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -150,12 +150,12 @@ export const ActivityGraph = ({ tasks = [], users, teamSessions = [], currentTea
     const [openTeamSelect, setOpenTeamSelect] = useState(false);
 
 
-    useMemo(() => {
+    useEffect(() => {
         if (currentTeamId && !selectedTeamId) {setSelectedTeamId(currentTeamId);}
     }, [currentTeamId]);
 
 
-    useMemo(() => {
+    useEffect(() => {
         if (teamSessions.length > 0 && tasks.length === 0) {setMode("time");}
     }, [teamSessions, tasks]);
 
@@ -227,7 +227,7 @@ export const ActivityGraph = ({ tasks = [], users, teamSessions = [], currentTea
 
             relevantSessions.forEach(session => {
                 if (userMap[session.userId]) {
-                    let duration = 0;
+                    let duration: number;
                     if (session.activeDuration) {
                         duration = session.activeDuration;
                     } else {

@@ -247,7 +247,7 @@ jobs:
       - uses: actions/checkout@v3
       - uses: actions/setup-node@v3
         with:
-          node-version: 18
+          node-version-file: .nvmrc
       - run: cd backend && npm install
       - run: cd backend && npm run test:ci
 ```

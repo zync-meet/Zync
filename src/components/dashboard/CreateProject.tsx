@@ -103,7 +103,7 @@ const CreateProject = ({ onProjectCreated }: CreateProjectProps) => {
 
     const user = auth.currentUser;
     const ownerId = user ? user.uid : "anonymous";
-    let token = "";
+    let token: string;
     
     try {
       token = user ? await user.getIdToken() : "";

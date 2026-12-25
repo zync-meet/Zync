@@ -17,13 +17,11 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
           cache: 'npm'
           
       - name: Install dependencies
-        run: |
-          npm ci
-          npm run postinstall
+        run: npm ci # also installs the server's packages
           
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps chromium
