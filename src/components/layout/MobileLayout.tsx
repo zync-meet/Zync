@@ -82,7 +82,7 @@ import { Plus, Home, Users, CheckSquare, Video } from 'lucide-react';
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { InstallPromptView, useAppInstallStatus } from '@/features/install-wall';
+import { ConfirmEmailBar } from '@/components/auth/ConfirmEmailBar';
 
 interface MobileLayoutProps {
     children: React.ReactNode;
@@ -111,11 +111,6 @@ export const MobileLayout = ({
     rightHeaderAction,
 }: MobileLayoutProps) => {
     const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
-    const { hasCheckedStatus, requiresInstallWall, isIOS, isAndroid } = useAppInstallStatus();
-
-    // if (hasCheckedStatus && requiresInstallWall) {
-    //     return <InstallPromptView isIOS={isIOS} isAndroid={isAndroid} appName="ZYNC" />;
-    // }
 
     // Bottom Navigation Items strictly matching user specification: Home, People, +, Tasks, Meet
     const leftNavItems = [
@@ -208,6 +203,8 @@ export const MobileLayout = ({
                     </Sheet>
                 </div>
             </header>
+
+            <ConfirmEmailBar />
 
             {/* Main View Area */}
             <main className="flex-1 w-full flex flex-col box-border overflow-y-auto overscroll-contain bg-background relative touch-pan-y" id="mobile-main-content">

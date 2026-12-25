@@ -2,7 +2,7 @@ const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../backend/.env') });
-const { sendEmail } = require('../backend/utils/emailService');
+const { sendToAny, supportAddresses } = require('../backend/services/mailer');
 const { getTestReportEmailHtml } = require('../backend/utils/emailTemplates');
 
 async function runAndReport() {
@@ -57,15 +57,13 @@ async function runAndReport() {
   });
 
   // Send Email
-  console.log('Dispatching email report to consolemaster.app@gmail.com...');
-  await sendEmail({
-    to: 'consolemaster.app@gmail.com',
-    subject: `Weekly Zync Test Report: ${failed > 0 ? '❌ Failed' : '✅ Passed'}`,
-    text: `Test Execution Complete. Passed: ${passed}, Failed: ${failed}. Check your HTML client to view the full report.`,
-    html
-  });
-
-  console.log('Report dispatched successfully.');
+  const sent = await sendToAny(
+    supportAddresses(),
+    `Weekly Zync Test Report: ${failed > 0 ? '❌ Failed' : '✅ Passed'}`,
+    html,
+    `Test Execution Complete. Passed: ${passed}, Failed: ${failed}. Check your HTML client to view the full report.`
+  );
+  console.log(sent ? 'The report was sent.' : 'The report could not be sent.');
   
   // Exit with correct code so CI fails if tests failed
   if (failed > 0) {

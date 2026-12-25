@@ -79,6 +79,8 @@ const userSchema = new mongoose.Schema(
   {
     uid: { type: String, required: true, unique: true },
     email: { type: String, required: true, unique: true },
+    // Not set for people who have not logged in since this was added.
+    emailVerified: { type: Boolean },
     displayName: { type: String, default: 'User' },
     firstName: { type: String, default: null },
     lastName: { type: String, default: null },

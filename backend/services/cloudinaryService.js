@@ -80,6 +80,7 @@
  */
 // WHAT: Import the Cloudinary SDK v2. WHY: Required to interact with Cloudinary's API.
 const cloudinary = require('cloudinary').v2;
+const { RequestError } = require('../utils/requestError');
 
 
 // WHAT: Configure Cloudinary with environment variables. WHY: Authenticates our backend.
@@ -168,35 +169,6 @@ const deleteCloudinaryAsset = async (url) => {
 };
 
 /**
- * Uploads a profile photo to Cloudinary with a unique ID.
- * @param {string} filePath - Path to the local temp file.
- * @param {string} uid - User UID.
- * @returns {Promise<any>} - Cloudinary upload result.
- */
-// WHAT: Async function to upload photo. WHY: Facilitates avatar updates.
-const uploadProfilePhoto = async (filePath, uid) => {
-  if (!process.env.CLOUDINARY_CLOUD_NAME) return null;
-  try {
-
-    // WHAT: Generate unique public_id. WHY: Prevents overwriting and ensures cache invalidation.
-    const publicId = `profile_${uid}_${Date.now()}`;
-
-    // WHAT: Call upload method. WHY: Uploads file to Cloudinary.
-    return await cloudinary.uploader.upload(filePath, {
-      // WHAT: Specify folder. WHY: Organizes uploads in Cloudinary.
-      folder: 'zync-profiles',
-      public_id: publicId,
-      transformation: [
-        { width: 400, height: 400, crop: 'fill', gravity: 'face' },
-      ],
-    });
-  } catch (error) {
-    console.error('Cloudinary upload failed:', error);
-    return null;
-  }
-};
-
-/**
  * Uploads an optimized image buffer to Cloudinary using upload_stream.
  * @param {Buffer} buffer - The optimized image buffer
  * @param {string} folder - Folder name in Cloudinary
@@ -204,7 +176,7 @@ const uploadProfilePhoto = async (filePath, uid) => {
  * @returns {Promise<any>} - Cloudinary upload result
  */
 const uploadImageBuffer = (buffer, folder, publicId) => {
-  if (!process.env.CLOUDINARY_CLOUD_NAME) return Promise.resolve(null);
+  if (!process.env.CLOUDINARY_CLOUD_NAME) return Promise.reject(new RequestError(503, 'Photos are not set up on this server yet.'));
   return new Promise((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
       {
@@ -228,6 +200,5 @@ module.exports = {
   cloudinary,
   extractPublicId,
   deleteCloudinaryAsset,
-  uploadProfilePhoto,
   uploadImageBuffer,
 };

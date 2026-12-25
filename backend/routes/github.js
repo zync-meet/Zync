@@ -191,11 +191,15 @@ router.post('/connect', verifyToken, async (req, res) => {
     const githubUsername = githubResponse.data.login;
     const encryptedToken = encryptToken(accessToken);
 
+    const before = await User.findOne({ uid }).select('githubIntegration').lean();
+    const sameAccount = before?.githubIntegration?.username === githubUsername;
     const updatedUser = await User.findOneAndUpdate(
       { uid },
       {
         $set: {
           githubIntegration: {
+            // The installation of the GitHub App stays when it is the same account.
+            ...(sameAccount ? before.githubIntegration : {}),
             connected: true,
             accessToken: encryptedToken,
             username: githubUsername,

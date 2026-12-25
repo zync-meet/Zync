@@ -79,6 +79,7 @@ import { signOut, type Auth } from "firebase/auth";
 import { queryClient } from "@/lib/query-client";
 // Imports the custom clearQueryCache utility function that wipes the persisted cache from local storage.
 import { prepareSignOut } from "@/lib/outbox";
+import { forgetPush } from "@/hooks/use-push-notifications";
 import { clearQueryCache } from "@/lib/query-persister";
 
 /** Clears TanStack Query memory + persisted localStorage cache, then signs out. */
@@ -87,6 +88,11 @@ export async function signOutAndClearState(auth: Auth): Promise<void> {
     await prepareSignOut(auth?.currentUser?.uid);
   } catch (e) {
     console.warn("Failed to clear what is kept on this device:", e);
+  }
+  try {
+    await forgetPush(auth?.currentUser?.uid);
+  } catch (e) {
+    console.warn("The server could not be told to stop notifications for this device:", e);
   }
   try {
     queryClient.clear();

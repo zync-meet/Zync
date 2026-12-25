@@ -101,6 +101,7 @@ const { handleErrors, RequestError } = require('../utils/requestError');
 const { resolveIp } = require('../services/geoService');
 const { relatedUids } = require('../services/peopleService');
 const cache = require('../utils/cache');
+const { byEmail } = require('../utils/findByEmail');
 const { escapeRegExp } = require('../utils/regexUtils');
 
 const getNewUserAlertRecipients = () => {
@@ -114,21 +115,21 @@ const getNewUserAlertRecipients = () => {
     .filter(Boolean);
 };
 
-const wasUserInsertedFromUpsertResult = (result) => {
-  const lastErrorObject = result?.lastErrorObject;
-  if (!lastErrorObject) return false;
-
-  if (Object.prototype.hasOwnProperty.call(lastErrorObject, 'upserted')) {
-    return Boolean(lastErrorObject.upserted);
-  }
-
-  if (
-    Object.prototype.hasOwnProperty.call(lastErrorObject, 'updatedExisting')
-  ) {
-    return lastErrorObject.updatedExisting === false;
-  }
-
-  return false;
+/** Two requests of a new user can both try to create the profile; the second one finds it. */
+const saveProfile = async (uid, update) => {
+  const save = () =>
+    User.findOneAndUpdate({ uid }, update, {
+      upsert: true,
+      returnDocument: 'after',
+      lean: true,
+      setDefaultsOnInsert: true,
+      includeResultMetadata: true,
+    });
+  const { value, lastErrorObject } = await save().catch((error) => {
+    if (error.code !== 11000 || !error.keyPattern?.uid) throw error;
+    return save();
+  });
+  return { user: value, isNew: lastErrorObject?.updatedExisting === false };
 };
 
 const dispatchNewUserNotifications = ({ displayName, email, uid }) => {
@@ -183,6 +184,8 @@ router.get('/me', verifyToken, async (req, res) => {
   }
 });
 
+const text = (value, max = 500) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+
 router.post('/sync', verifyToken, async (req, res) => {
   const {
     uid: bodyUid,
@@ -210,47 +213,34 @@ router.post('/sync', verifyToken, async (req, res) => {
         .json({ message: 'Email is required to sync user profile' });
     }
 
-    let finalDisplayName = displayName;
-    if (!finalDisplayName && safeEmail) {
-      finalDisplayName = safeEmail.split('@')[0];
-    }
-
+    // What somebody chose in Settings stays. The login only fills what is empty.
+    const emailName = safeEmail.split('@')[0];
+    const chosen = existingUser?.displayName && existingUser.displayName !== emailName;
     const updateData = {
       email: safeEmail,
+      emailVerified: req.user.emailVerified === true,
       status: 'online',
       lastSeen: new Date(),
     };
-    if (finalDisplayName) updateData.displayName = finalDisplayName;
-    if (photoURL) updateData.photoURL = photoURL;
-    if (phoneNumber !== undefined) updateData.phoneNumber = phoneNumber;
-    if (firstName) updateData.firstName = firstName;
-    if (lastName) updateData.lastName = lastName;
-    if (timezone) updateData.timezone = timezone;
+    if (!chosen) updateData.displayName = text(displayName, 80) || emailName;
+    for (const [field, value] of Object.entries({ photoURL, firstName, lastName, phoneNumber })) {
+      if (!existingUser?.[field] && text(value)) updateData[field] = text(value);
+    }
+    if (text(timezone)) updateData.timezone = text(timezone);
 
-    const user = await User.findOneAndUpdate(
-      { uid },
-      {
-        $set: updateData,
-        // Nothing that is also in $set: MongoDB refuses the whole update then.
-        $setOnInsert: { welcomeNotificationSent: true },
-      },
-      {
-        upsert: true,
-        new: true,
-        lean: true,
-        setDefaultsOnInsert: true,
-      }
-    );
+    const { user, isNew } = await saveProfile(uid, {
+      $set: updateData,
+      // Nothing that is also in $set: MongoDB refuses the whole update then.
+      $setOnInsert: { welcomeNotificationSent: true },
+    });
 
-    const isNewUserInsert = !existingUser || wasUserInsertedFromUpsertResult(user);
-
-    if (isNewUserInsert) {
+    if (isNew) {
       console.log(
         `[SYNC] Sending welcome notifications for newly inserted user: ${uid}`
       );
 
       dispatchNewUserNotifications({
-        displayName: finalDisplayName,
+        displayName: user.displayName,
         email: safeEmail,
         uid,
       });
@@ -284,6 +274,9 @@ router.post('/sync', verifyToken, async (req, res) => {
     cache.invalidate(`user:me:${uid}`);
     res.status(200).json({ ...stripPrivateUserFields(normalizeDoc(user)), teamId: teamInfo });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: 'Another account already uses this email address. Please contact support.' });
+    }
     console.error('Error syncing user:', error);
     res.status(500).json({ message: 'Server error' });
   }
@@ -337,7 +330,7 @@ router.get('/search', verifyToken, handleErrors(async (req, res) => {
     uid: { $ne: req.user.uid },
     $or: [
       { displayName: { $regex: pattern, $options: 'i' } },
-      { email: { $regex: `^${pattern}$`, $options: 'i' } },
+      byEmail(query),
     ],
   })
     .select('uid displayName photoURL')
@@ -688,7 +681,9 @@ router.post('/delete/confirm', verifyToken, handleErrors(async (req, res) => {
 
 router.post('/set-pin', verifyToken, handleErrors(async (req, res) => {
   const { newPin, currentPin } = req.body || {};
-  await setPin(req.user.uid, newPin, currentPin);
+  // Whoever has just logged in again may replace a forgotten PIN.
+  const loggedInNow = Date.now() / 1000 - (req.user.loggedInAt || 0) < 10 * 60;
+  await setPin(req.user.uid, newPin, currentPin, loggedInNow);
   res.json({ message: 'Security PIN updated successfully' });
 }));
 
@@ -704,12 +699,8 @@ router.post('/fcm-token', verifyToken, async (req, res) => {
   }
   try {
     const uid = req.user.uid;
-    await User.updateOne(
-      { uid },
-      {
-        $pull: { fcmTokens: { token } },
-      }
-    );
+    // The device may have belonged to another person before.
+    await User.updateMany({ 'fcmTokens.token': String(token) }, { $pull: { fcmTokens: { token: String(token) } } });
     await User.updateOne(
       { uid },
       {

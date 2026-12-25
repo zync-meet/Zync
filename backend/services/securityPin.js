@@ -48,10 +48,10 @@ const checkPin = async (uid, pin) => {
   await check(user, pin, 'Invalid Security PIN');
 };
 
-const setPin = async (uid, newPin, currentPin) => {
+const setPin = async (uid, newPin, currentPin, withoutCurrent = false) => {
   if (typeof newPin !== 'string' || !PIN.test(newPin)) throw new RequestError(400, 'PIN must be 4-6 digits');
   const user = await load(uid);
-  if (user.securityPin) {
+  if (user.securityPin && !(withoutCurrent && !currentPin)) {
     if (typeof currentPin !== 'string' || !currentPin) throw new RequestError(400, 'Current PIN required');
     await check(user, currentPin, 'Invalid current PIN');
   }

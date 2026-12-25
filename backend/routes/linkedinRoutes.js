@@ -114,6 +114,9 @@ if (!LINKEDIN_CLIENT_ID) {
 // This is needed to define the URL of the frontend application, which is used for redirecting users after authentication, allowing for different environments (production, development).
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 
+/** The login page, with a message for the person. */
+const loginPage = (message) => `${FRONTEND_URL}/login?error=${encodeURIComponent(message)}`;
+
 const STATE_COOKIE = 'linkedin_oauth_state';
 const STATE_TTL_MS = 10 * 60 * 1000;
 
@@ -145,7 +148,7 @@ const statesMatch = (a, b) => {
 // This endpoint initiates the LinkedIn OAuth flow by redirecting the user to LinkedIn's authorization page.
 router.get('/auth', (req, res) => {
   if (!LINKEDIN_CLIENT_ID || !LINKEDIN_CLIENT_SECRET) {
-    return res.status(503).json({ message: 'LinkedIn OAuth is not configured' });
+    return res.redirect(loginPage('Logging in with LinkedIn is not set up yet. Please use another way.'));
   }
   // Constructs the 'redirectUri' dynamically using the request's protocol and host.
   // This is needed to dynamically construct the callback URL that LinkedIn will redirect to after the user grants permission, ensuring it matches the current server's address.
@@ -183,7 +186,7 @@ router.get('/auth', (req, res) => {
 // This endpoint handles the redirect from LinkedIn after the user has authorized the application, processing the authorization code to obtain an access token.
 router.get('/callback', async (req, res) => {
   if (!LINKEDIN_CLIENT_ID || !LINKEDIN_CLIENT_SECRET) {
-    return res.redirect(`${FRONTEND_URL}/login?error=LinkedInNotConfigured`);
+    return res.redirect(loginPage('Logging in with LinkedIn is not set up yet. Please use another way.'));
   }
   // Uses destructuring assignment to extract 'code', 'error', and 'error_description' from the request's query parameters.
   // This is needed to retrieve the authorization code (if successful) or error information (if unsuccessful) sent by LinkedIn in the redirect URL.
@@ -215,7 +218,7 @@ router.get('/callback', async (req, res) => {
   if (!code) {
     // Redirects the user back to the frontend's login page with a specific error message.
     // This is needed to redirect the user back to the frontend's login page with a specific error message if the authorization code is missing, indicating an incomplete OAuth flow.
-    return res.redirect(`${FRONTEND_URL}/login?error=NoCodeProvided`);
+    return res.redirect(loginPage('LinkedIn did not send a login. Please try again.'));
   }
 
   // Reconstructs the 'redirectUri' exactly as it was sent in the initial authorization request.

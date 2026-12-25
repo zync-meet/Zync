@@ -109,7 +109,7 @@ import ActivityLogView from '@/components/views/ActivityLogView';
 import PeopleView from '@/components/views/PeopleView';
 import MeetView from '@/components/views/MeetView';
 import SettingsView from '@/components/views/SettingsView';
-import DashboardView from '@/components/views/DashboardView';
+import GitHubActivity from '@/components/dashboard/GitHubActivity';
 import { NotesView } from '@/components/notes/NotesView';
 import mockDesigns from './previewDesigns.json';
 
@@ -522,7 +522,7 @@ const DesktopPreview = () => {
 
   const renderDashboard = () => (
     <div className="h-full w-full overflow-y-auto custom-scrollbar bg-background">
-      <DashboardView
+      <GitHubActivity
         currentUser={null}
         isPreview={true}
         mockGitHubData={{
@@ -539,10 +539,6 @@ const DesktopPreview = () => {
           events: [],
           contributions: graphData,
         }}
-        mockProjects={[
-          { id: '1', name: 'Project Alpha', type: 'Web' },
-          { id: '2', name: 'Design System', type: 'Design' },
-        ]}
       />
     </div>
   );
@@ -716,7 +712,6 @@ const DesktopPreview = () => {
   const renderSettings = () => (
     <div className="h-full w-full overflow-hidden bg-background">
       <SettingsView
-        isPreview={true}
         mockMe={
           {
             uid: '1',
