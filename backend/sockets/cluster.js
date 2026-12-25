@@ -17,7 +17,7 @@ const joinCluster = async (io) => {
   const publisher = createRedisClient({ disableOfflineQueue: true, reconnectStrategy });
   const subscriber = createRedisClient({ reconnectStrategy });
   for (const client of [publisher, subscriber]) {
-    client.on('error', (error) => console.error('[Sockets] Redis connection:', error.message));
+    client.on('error', (error) => console.error('[Sockets] Redis connection:', error));
   }
   try {
     await Promise.all([publisher.connect(), subscriber.connect()]);

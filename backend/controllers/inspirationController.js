@@ -152,10 +152,10 @@ async function getLiveScrape(req, res) { // Defines an asynchronous function 'ge
   }
 
   try { // Starts a try-catch block to handle potential errors during the live scraping process.
-    console.log(`Live scraping Dribbble for "${query}"...`); // Logs a message to the console indicating that a live scraping operation is starting for the given query.
+    console.debug('[scraper] Live search on Dribbble'); // Logs a message to the console indicating that a live scraping operation is starting for the given query.
     const browser = await getSharedBrowser(); // Asynchronously calls 'getSharedBrowser' to obtain a Puppeteer browser instance. The 'await' keyword pauses execution until the browser instance is ready.
     const items = await scrapeDribbble(browser, query); // Asynchronously calls 'scrapeDribbble' with the obtained browser instance and the search query. This function performs the actual scraping, and 'await' pauses execution until the scraping is complete and the results are returned.
-    console.log(`Scraped ${items.length} items from Dribbble for "${query}"`); // Logs a message to the console indicating how many items were successfully scraped for the given query.
+    console.debug(`[scraper] Found ${items.length} items on Dribbble`); // Logs a message to the console indicating how many items were successfully scraped for the given query.
 
     res.json({ // Sends a JSON response back to the client.
       ok: true, // Indicates that the request was successful.

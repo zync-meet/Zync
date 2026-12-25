@@ -186,7 +186,7 @@ router.post('/new-repo', authMiddleware, async (req, res) => {
       // invalidates cached installation tokens and the cached repo list.
       await invalidateInstallationCaches(ownerUid);
     } catch (ghError) {
-      console.error('Failed to create GitHub repository:', ghError.response?.data || ghError.message);
+      console.error('Failed to create GitHub repository:', ghError);
       return res.status(400).json({ message: 'Failed to create GitHub repository', error: ghError.response?.data?.message || ghError.message });
     }
 
@@ -951,7 +951,7 @@ router.patch('/:id/github-settings', authMiddleware, async (req, res) => {
 
       return res.status(200).json({ message: 'Repository settings updated successfully' });
     } catch (apiError) {
-      console.error('GitHub API Error:', apiError.response?.data || apiError.message);
+      console.error('GitHub API Error:', apiError);
       return res.status(400).json({ 
         message: 'Failed to update GitHub repository settings. Ensure your GitHub App has "Repository Administration" Read & Write permissions.', 
         error: apiError.response?.data?.message || apiError.message 

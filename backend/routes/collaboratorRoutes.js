@@ -205,15 +205,10 @@ router.post('/', collaboratorFormLimiter, async (req, res) => {
       // The `await` keyword pauses the execution of the `async` function until the promise returned by `sendMail` is resolved (email sent or failed).
       // This line actually dispatches the email using the configured SMTP transporter, sending the beta application notification to the admin.
       await transporter.sendMail(mailOptions);
-    // Starts an `else` block, which executes if the preceding `if` condition (`process.env.SMTP_HOST && process.env.SMTP_USER`) was false.
-    // This block handles the scenario where SMTP credentials are not configured, providing a fallback mechanism to log the application details instead of sending an email.
     } else {
-      // Logs a warning message to the console. `console.warn()` is used for non-critical but important messages.
-      // This informs the developer or administrator that email sending was skipped due to missing configuration, which is crucial for debugging and operational awareness.
-      console.warn('SMTP credentials not found in .env. Skipping actual email dispatch.');
-      // Logs a message to the console, using a template literal to include the 'githubUsername' and 'email' of the applicant.
-      // This ensures that even without email dispatch, the essential details of the beta signup are recorded in the server logs, providing a record of applications.
-      console.log(`[BETA SIGNUP] User: ${stripControlChars(githubUsername)}, Email: ${stripControlChars(email)}, GitHub Invite: ${inviteSuccess}`);
+      // Nobody would ever see it, so do not say that it was sent.
+      console.error('[collaborator] An application was refused: SMTP_HOST and SMTP_USER are not set');
+      return res.status(503).json({ error: 'Applications cannot be sent right now. Please write to us on GitHub.' });
     }
 
     // Sends an HTTP response with a status code of 200 (OK) and a JSON object indicating success.

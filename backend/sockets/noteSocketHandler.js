@@ -226,7 +226,7 @@ module.exports = (io) => {
       try {
         reply(await handler(payload || {}));
       } catch (err) {
-        logger.error('[NoteSocket] Live document error:', err.message);
+        logger.error('[NoteSocket] Live document error:', err);
         reply({ ok: false, reason: 'error' });
       }
     };

@@ -113,7 +113,9 @@ const verifyToken = async (req, res, next) => {
     };
     next();
   } catch (error) {
-    console.error('Error verifying token:', error && error.code ? error.code : error);
+    // Expired tokens are normal: the app gets a new one and asks again.
+    const expected = /^auth\/(id-token-expired|argument-error|invalid-id-token|id-token-revoked)$/.test(error?.code);
+    console[expected ? 'debug' : 'error']('Error verifying token:', expected ? error.code : error);
     // 401 (not 403): the credentials are missing/invalid. Do not echo the
     // verifier's internal error text back to the client.
     return res.status(401).json({ message: 'Unauthorized: invalid or expired token' });

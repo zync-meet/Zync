@@ -92,7 +92,7 @@ router.post('/tasks/:taskId/merge-pr', authMiddleware, handle(async (req, res) =
     if (error.code?.startsWith('GITHUB_')) {
       throw new RequestError(400, 'The Zync GitHub App is not installed for the project owner');
     }
-    console.error('GitHub API error on merge:', error.message);
+    console.error('GitHub API error on merge:', error);
     throw new RequestError(400, `GitHub did not merge the pull request: ${error.response?.data?.message || error.message}`);
   }
   if (task.githubBranchName) {

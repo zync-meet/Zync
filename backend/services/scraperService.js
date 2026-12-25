@@ -127,7 +127,7 @@ async function launchBrowser() { // WHAT: Async function to perform the actual P
         );
     }
 
-    console.log('DEBUG: Launching Stealth Puppeteer...'); // WHAT: Logs the start of the launch. WHY: Aids in debugging cold start delays.
+    console.debug('[scraper] Launching Stealth Puppeteer...'); // WHAT: Logs the start of the launch. WHY: Aids in debugging cold start delays.
     return await puppeteer.launch(options); // WHAT: Executes the launch. WHY: Creates the actual browser process.
 }
 
@@ -173,7 +173,7 @@ async function closeSharedBrowser() { // WHAT: Explicitly closes the shared brow
             await browserToClose.close(); // WHAT: Issues the close command. WHY: Kills the Chrome process gracefully.
         }
     } catch (error) { // WHAT: Catches errors during close. WHY: Prevents unhandled rejections on teardown.
-        console.error('Failed to close shared browser:', error.message); // WHAT: Logs the error. WHY: Debugging.
+        console.error('Failed to close shared browser:', error); // WHAT: Logs the error. WHY: Debugging.
     }
 }
 
@@ -185,7 +185,7 @@ async function scrapeLapaNinja(browser, query) { // WHAT: Scraper function speci
     try {
         const encodedQuery = encodeURIComponent(query || 'web design'); // WHAT: URL-encodes the search query. WHY: Makes it safe to append to a URL.
         const url = `https://www.lapa.ninja/search/?q=${encodedQuery}`; // WHAT: Constructs the target URL. WHY: Points to the site's search endpoint.
-        console.log(`DEBUG: Navigating to Lapa Ninja: ${url}`); // WHAT: Logs navigation. WHY: Observability.
+        console.debug(`[scraper] Navigating to Lapa Ninja: ${url}`); // WHAT: Logs navigation. WHY: Observability.
 
         await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'); // WHAT: Spoofs a modern Windows Chrome user agent. WHY: Lapa Ninja might block default headless User Agents.
         await page.goto(url, { waitUntil: 'networkidle2', timeout: 30000 }); // WHAT: Navigates to the page and waits for network quiet. WHY: Ensures dynamic content (like React) has time to load.
@@ -194,7 +194,7 @@ async function scrapeLapaNinja(browser, query) { // WHAT: Scraper function speci
         try {
             await page.waitForSelector('.ais-Hits-item', { timeout: 10000 }); // WHAT: Waits up to 10s for the specific search result card class. WHY: Verifies the page actually loaded results before we try to parse.
         } catch {
-            console.log('DEBUG: No results found on Lapa Ninja for this query'); // WHAT: Logs timeout. WHY: Usually means zero search results.
+            console.debug('[scraper] No results found on Lapa Ninja for this query'); // WHAT: Logs timeout. WHY: Usually means zero search results.
             return []; // WHAT: Returns empty array. WHY: Graceful degradation.
         }
 
@@ -228,11 +228,11 @@ async function scrapeLapaNinja(browser, query) { // WHAT: Scraper function speci
             }).filter(item => item.image && item.link); // WHAT: Filters out broken entries. WHY: Ensures data quality.
         });
 
-        console.log(`DEBUG: Scraped ${results.length} Lapa Ninja items.`); // WHAT: Logs count. WHY: Observability.
+        console.debug(`[scraper] Scraped ${results.length} Lapa Ninja items.`); // WHAT: Logs count. WHY: Observability.
         return results.map(i => ({ ...i, id: i.link })); // WHAT: Adds a unique ID based on the link. WHY: Needed for React keys on the frontend.
 
     } catch (e) {
-        console.error('Lapa Ninja Error:', e.message); // WHAT: Logs errors. WHY: Debugging.
+        console.warn('[scraper] Lapa Ninja failed:', e); // WHAT: Logs errors. WHY: Debugging.
         return []; // WHAT: Returns empty on failure. WHY: Fails gracefully so other scrapers can still succeed.
     } finally {
         if (page && !page.isClosed()) await page.close(); // WHAT: Ensures the tab is closed. WHY: Prevents memory leaks.
@@ -260,7 +260,7 @@ async function scrapeGodly(browser, query) { // WHAT: Scraper function specifica
 
         const encodedQuery = encodeURIComponent(query || 'web design');
         const url = `https://godly.website/?term=${encodedQuery}`; // WHAT: Constructs Godly URL. WHY: Points to search endpoint.
-        console.log(`DEBUG: Navigating to Godly: ${url}`);
+        console.debug(`[scraper] Navigating to Godly: ${url}`);
 
         await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 }); // WHAT: Navigates and waits for DOM content. WHY: 'domcontentloaded' is faster than 'networkidle2' and sufficient for Godly.
 
@@ -291,11 +291,11 @@ async function scrapeGodly(browser, query) { // WHAT: Scraper function specifica
             }).filter(item => item.image); // WHAT: Filters out items without images. WHY: We need visually appealing results.
         });
 
-        console.log(`DEBUG: Scraped ${results.length} Godly items.`);
+        console.debug(`[scraper] Scraped ${results.length} Godly items.`);
         return results.map(i => ({ ...i, id: i.link })); // WHAT: Adds unique IDs. WHY: React requirements.
 
     } catch (e) {
-        console.error('Godly Error:', e.message);
+        console.warn('[scraper] Godly failed:', e);
         return [];
     } finally {
         if (page && !page.isClosed()) await page.close(); // WHAT: Always close tab. WHY: Prevent memory leaks.
@@ -310,7 +310,7 @@ async function scrapeSiteInspire(browser, query) { // WHAT: Scraper function spe
     try {
         const encodedQuery = encodeURIComponent(query || 'web design');
         const url = `https://www.siteinspire.com/search?query=${encodedQuery}`; // WHAT: Constructs SiteInspire URL. WHY: Points to search endpoint.
-        console.log(`DEBUG: Navigating to SiteInspire: ${url}`);
+        console.debug(`[scraper] Navigating to SiteInspire: ${url}`);
 
         await page.goto(url, { waitUntil: 'networkidle2', timeout: 30000 }); // WHAT: Navigates and waits for network quiet. WHY: Safe default.
 
@@ -318,7 +318,7 @@ async function scrapeSiteInspire(browser, query) { // WHAT: Scraper function spe
         try {
             await page.waitForSelector('.WebsiteCard', { timeout: 8000 }); // WHAT: Waits for '.WebsiteCard'. WHY: Confirms results loaded.
         } catch {
-            console.log('DEBUG: No results found on SiteInspire for this query');
+            console.debug('[scraper] No results found on SiteInspire for this query');
             return []; // WHAT: Returns empty on timeout. WHY: Likely zero results.
         }
 
@@ -345,11 +345,11 @@ async function scrapeSiteInspire(browser, query) { // WHAT: Scraper function spe
             }).filter(item => item.image && item.link); // WHAT: Enforces completeness. WHY: Quality control.
         });
 
-        console.log(`DEBUG: Scraped ${results.length} SiteInspire items.`);
+        console.debug(`[scraper] Scraped ${results.length} SiteInspire items.`);
         return results.map(i => ({ ...i, id: i.link })); // WHAT: Adds unique IDs. WHY: React requirements.
 
     } catch (e) {
-        console.error('SiteInspire Error:', e.message);
+        console.warn('[scraper] SiteInspire failed:', e);
         return [];
     } finally {
         if (page && !page.isClosed()) await page.close(); // WHAT: Closes tab. WHY: Resource management.
@@ -367,7 +367,7 @@ async function scrapeDribbble(browser, query) { // WHAT: Scraper function specif
 
         const encodedQuery = encodeURIComponent(query || 'web design');
         const url = `https://dribbble.com/search/${encodedQuery}`; // WHAT: Constructs Dribbble URL. WHY: Points to search endpoint.
-        console.log(`DEBUG: Navigating to Dribbble: ${url}`);
+        console.debug(`[scraper] Navigating to Dribbble: ${url}`);
 
         await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 }); // WHAT: Navigates and waits. WHY: Dribbble can be slow, hence 60s timeout.
 
@@ -375,7 +375,7 @@ async function scrapeDribbble(browser, query) { // WHAT: Scraper function specif
         try {
             await page.waitForSelector('li.shot-thumbnail', { timeout: 15000 }); // WHAT: Waits for shot list items. WHY: Verifies content loaded.
         } catch {
-            console.log('DEBUG: Timeout waiting for Dribbble selector'); // WHAT: Logs timeout. WHY: Doesn't throw, just proceeds to try extraction anyway.
+            console.debug('[scraper] Timeout waiting for Dribbble selector'); // WHAT: Logs timeout. WHY: Doesn't throw, just proceeds to try extraction anyway.
         }
 
 
@@ -428,11 +428,11 @@ async function scrapeDribbble(browser, query) { // WHAT: Scraper function specif
             return results;
         });
 
-        console.log(`DEBUG: Scraped ${results.length} Dribbble items.`);
+        console.debug(`[scraper] Scraped ${results.length} Dribbble items.`);
         return results.map(i => ({ ...i, id: i.link })); // WHAT: Adds unique IDs. WHY: React.
 
     } catch (e) {
-        console.error('Dribbble Error:', e.message);
+        console.warn('[scraper] Dribbble failed:', e);
         return [];
     } finally {
         if (page && !page.isClosed()) await page.close(); // WHAT: Closes tab. WHY: Resource management.
@@ -450,7 +450,7 @@ async function scrapeAwwwards(browser, query) { // WHAT: Scraper function specif
 
         const encodedQuery = encodeURIComponent(query || 'web design');
         const url = `https://www.awwwards.com/websites/?q=${encodedQuery}`; // WHAT: Constructs Awwwards URL. WHY: Search endpoint.
-        console.log(`DEBUG: Navigating to Awwwards: ${url}`);
+        console.debug(`[scraper] Navigating to Awwwards: ${url}`);
 
         await page.goto(url, { waitUntil: 'networkidle2', timeout: 30000 }); // WHAT: Navigates and waits. WHY: Heavy site, needs time.
 
@@ -458,7 +458,7 @@ async function scrapeAwwwards(browser, query) { // WHAT: Scraper function specif
         try {
             await page.waitForSelector('.card-site', { timeout: 10000 }); // WHAT: Waits for card-site class. WHY: Verifies load.
         } catch {
-            console.log('DEBUG: No results found on Awwwards for this query');
+            console.debug('[scraper] No results found on Awwwards for this query');
             return [];
         }
 
@@ -506,11 +506,11 @@ async function scrapeAwwwards(browser, query) { // WHAT: Scraper function specif
             }).filter(item => item.image && item.link); // WHAT: Enforces completeness. WHY: Quality.
         });
 
-        console.log(`DEBUG: Scraped ${results.length} Awwwards items.`);
+        console.debug(`[scraper] Scraped ${results.length} Awwwards items.`);
         return results.map(i => ({ ...i, id: i.link })); // WHAT: Adds unique IDs. WHY: React.
 
     } catch (e) {
-        console.error('Awwwards Error:', e.message);
+        console.warn('[scraper] Awwwards failed:', e);
         return [];
     } finally {
         if (page && !page.isClosed()) await page.close(); // WHAT: Closes tab. WHY: Resource management.

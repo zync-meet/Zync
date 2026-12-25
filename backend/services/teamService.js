@@ -85,7 +85,7 @@ const emailInvite = async (email, team, inviterName) => {
     );
     return Boolean(result);
   } catch (error) {
-    console.error('Failed to send team invite:', error.message);
+    console.error('Failed to send team invite:', error);
     return false;
   }
 };

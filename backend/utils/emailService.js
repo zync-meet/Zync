@@ -102,8 +102,6 @@ const createTransporter = () => {
 const transporter = createTransporter();
 
 const sendEmail = async ({ to, subject, text, html }) => {
-  console.log(`[PREPARING EMAIL] Sending email to ${to}: ${subject}`);
-
   if (process.env.EMAIL_HOST || process.env.GOOGLE_REFRESH_TOKEN) {
     try {
       await transporter.sendMail({
@@ -113,7 +111,7 @@ const sendEmail = async ({ to, subject, text, html }) => {
         text,
         html: html || text,
       });
-      console.log(`[EMAIL SENT] Email sent successfully to ${to}`);
+      console.log('[EMAIL SENT] Email sent successfully');
       return true;
     } catch (error) {
       console.error('[EMAIL ERROR] Failed to send email:', error);
@@ -121,7 +119,7 @@ const sendEmail = async ({ to, subject, text, html }) => {
     }
   }
   
-  console.log(`[MOCK EMAIL] Did not send, missing credentials.`);
+  console.warn('[EMAIL] Not sent: no mail account is set up');
   return true;
 };
 

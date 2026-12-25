@@ -358,7 +358,7 @@ router.get('/callback', async (req, res) => {
   } catch (err) {
     // Logs any errors that occurred during the OAuth process to the console.
     // This is needed to log detailed error information to the server console, helping with debugging by showing LinkedIn's specific error response or a general error message.
-    console.error('LinkedIn OAuth Error:', err?.response?.data || err.message);
+    console.error('LinkedIn OAuth Error:', err);
     // Redirects the user back to the frontend's login page with a generic error message.
     // This is needed to redirect the user back to the frontend's login page with a generic error message if any unhandled error occurred during the OAuth process.
     res.redirect(

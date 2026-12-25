@@ -156,7 +156,7 @@ const getFirestoreAdmin = () => {
     firestoreInstance = getFirestore();
     return firestoreInstance;
   } catch (error) {
-    console.error('[FirebaseAdmin] Failed to initialize firebase-admin:', error.message);
+    console.error('[FirebaseAdmin] Failed to initialize firebase-admin:', error);
     return null;
   }
 };

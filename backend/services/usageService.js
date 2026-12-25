@@ -63,7 +63,7 @@ async function reserveIfUnder(key, ttlSeconds, limit) {
       arguments: [String(ttlSeconds), String(limit)],
     });
   } catch (err) {
-    console.error('[usageService] Redis reserve failed:', err.message);
+    console.error('[usageService] Redis reserve failed:', err);
     return null;
   }
 }
@@ -81,7 +81,7 @@ async function incrCounter(key, ttlSeconds) {
   try {
     return await client.eval(INCR_SCRIPT, { keys: [key], arguments: [String(ttlSeconds)] });
   } catch (err) {
-    console.error('[usageService] Redis INC failed:', err.message);
+    console.error('[usageService] Redis INC failed:', err);
     return null;
   }
 }

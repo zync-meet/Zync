@@ -140,7 +140,7 @@ const getInstallationRepositories = async (userId, installationId) => { // WHAT:
     }));
 
   } catch (error) { // WHAT: Catches any errors from the Octokit API process. WHY: Prevents unhandled rejections and standardizes the error output.
-    console.error(`Error fetching repos for installation ${installationId}:`, error.message); // WHAT: Logs the failure details. WHY: Aids in backend debugging and monitoring.
+    console.error(`Error fetching repos for installation ${installationId}:`, error); // WHAT: Logs the failure details. WHY: Aids in backend debugging and monitoring.
     throw new Error('Failed to fetch repositories from GitHub'); // WHAT: Throws a generic user-friendly error. WHY: Hides potentially sensitive API error details from the frontend while indicating failure.
   }
 };

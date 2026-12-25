@@ -30,7 +30,7 @@ async function getNoteLevel(uid, noteId) {
     if (!note) return null;
     return await resolveNoteLevel(note, uid);
   } catch (err) {
-    console.error('[SocketAccess] note lookup failed:', err.message);
+    console.error('[SocketAccess] note lookup failed:', err);
     return null;
   }
 }
@@ -46,7 +46,7 @@ async function canAccessProject(uid, projectId) {
       (Array.isArray(project.team) && project.team.includes(uid))
     );
   } catch (err) {
-    console.error('[SocketAccess] project lookup failed:', err.message);
+    console.error('[SocketAccess] project lookup failed:', err);
     return false;
   }
 }

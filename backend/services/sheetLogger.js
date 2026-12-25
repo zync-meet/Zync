@@ -78,7 +78,7 @@
  * What: Appends data rows to a specified Google Sheet using the Google Sheets API and a service account.
  * Why: Allows for quick, structured logging of events (like waitlist signups or metrics) into a highly accessible format for non-technical team members without requiring complex admin dashboards.
  */
-require('dotenv').config(); // WHAT: Loads environment variables from a .env file into process.env. WHY: Required to access the Google Sheets credentials locally.
+require('dotenv').config({ quiet: true });
 const { google } = require('googleapis'); // WHAT: Imports the Google API client library. WHY: Necessary for authenticating and making requests to the Google Sheets API.
 
 
@@ -129,7 +129,7 @@ const appendRow = async (name, email, date = new Date().toISOString()) => { // W
         };
 
         const response = await sheets.spreadsheets.values.append(request); // WHAT: Executes the append request asynchronously. WHY: Sends the data to Google's servers.
-        console.log('Row appended successfully:', response.data); // WHAT: Logs success. WHY: Provides confirmation for debugging.
+        console.log('[sheets] Row added'); // WHAT: Logs success. WHY: Provides confirmation for debugging.
         return response.data; // WHAT: Returns the API response. WHY: Allows the caller to inspect the result (e.g., how many cells were updated).
     } catch (error) { // WHAT: Catches any errors during the API request. WHY: Prevents unhandled rejections if Google's API fails.
         console.error('Error appending row to Google Sheet:', error); // WHAT: Logs the error. WHY: Facilitates debugging network or permission issues.

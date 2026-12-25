@@ -100,7 +100,7 @@ const flushEntry = async (noteId, entry) => {
     }
     throw new Error('too many concurrent writers');
   } catch (err) {
-    console.error(`[NoteDocStore] Could not store note ${noteId}, will retry:`, err.message);
+    console.error(`[NoteDocStore] Could not store note ${noteId}, will retry:`, err);
     entry.pending = [...updates, ...entry.pending];
     schedule(noteId, entry, RETRY_DELAY_MS);
     throw err;
