@@ -82,7 +82,7 @@ jobs:
         run: npm run test:frontend
 
       - name: Install Playwright Browsers
-        run: npx playwright install --with-deps
+        run: npx playwright install --with-deps chromium
 
       - name: Run frontend E2E tests
         run: npm run test:e2e
