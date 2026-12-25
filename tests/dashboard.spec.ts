@@ -29,9 +29,7 @@ test('it shows my open tasks, the late one first, and opens it', async ({ browse
 });
 
 test('it says when the server does not answer', async ({ browser }) => {
-  const app = await openAs(browser, await newPerson('Ana Lee'));
-  await app.evaluate(() => localStorage.clear());
-  await app.context().route('**/api/projects', (route) => route.fulfill({ status: 503, json: { message: 'no' } }));
-  await app.reload();
+  const app = await openAs(browser, await newPerson('Ana Lee'), '/dashboard', {}, (page) =>
+    page.context().route('**/api/projects', (route) => route.fulfill({ status: 503, json: { message: 'no' } })));
   await expect(app.getByText('Your projects could not be loaded.')).toBeVisible({ timeout: 20_000 });
 });

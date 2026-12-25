@@ -2,7 +2,7 @@ import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { deleteProject, fetchRepoDetails, updateProject, updateRepoDetails, type Project, type Repo, type RepoDetails } from '@/api/projects';
+import { deleteProject, fetchRepoDetails, updateProject, updateRepoDetails, type Project, type Repo } from '@/api/projects';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useRefreshProjects } from '@/hooks/useProjects';
+import { RepoForm } from './RepoForm';
 import { RepoPicker } from './RepoPicker';
 
 /** Runs one change and tells how it ended. */
@@ -57,36 +58,9 @@ const About = ({ project }: { project: Project }) => {
   );
 };
 
-const RepoForm = ({ project, details }: { project: Project; details: RepoDetails }) => {
-  const { saving, save } = useSave(project.id);
-  const [form, setForm] = useState({ ...details, topics: details.topics.join(', ') });
-  const set = (values: Partial<typeof form>) => setForm((current) => ({ ...current, ...values }));
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const topics = form.topics.split(',').map((topic) => topic.trim()).filter(Boolean);
-    save(() => updateRepoDetails(project.id, { ...form, topics }), 'Saved on GitHub');
-  };
-  return (
-    <form onSubmit={submit} className="space-y-3">
-      <div className="space-y-2">
-        <Label htmlFor="repo-description">Description on GitHub</Label>
-        <Input id="repo-description" maxLength={350} value={form.description} onChange={(event) => set({ description: event.target.value })} />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="repo-homepage">Website</Label>
-        <Input id="repo-homepage" type="url" placeholder="https://" value={form.homepage} onChange={(event) => set({ homepage: event.target.value })} />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="repo-topics">Topics, with commas between them</Label>
-        <Input id="repo-topics" value={form.topics} onChange={(event) => set({ topics: event.target.value })} />
-      </div>
-      <Button type="submit" size="sm" variant="outline" disabled={saving}>{saving ? 'Saving...' : 'Save on GitHub'}</Button>
-    </form>
-  );
-};
-
 /** The texts that GitHub shows on the page of the repository. */
 const RepoTexts = ({ project }: { project: Project }) => {
+  const { saving, save } = useSave(project.id);
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ['project-repo', project.id, project.githubRepoName],
     queryFn: () => fetchRepoDetails(project.id),
@@ -94,7 +68,9 @@ const RepoTexts = ({ project }: { project: Project }) => {
     // People also change these on GitHub, so nothing is remembered.
     gcTime: 0,
   });
-  if (data) {return <RepoForm project={project} details={data} />;}
+  if (data) {
+    return <RepoForm details={data} saving={saving} onSave={(details) => save(() => updateRepoDetails(project.id, details), 'Saved on GitHub')} />;
+  }
   if (!error) {return <p role="status" className="text-sm text-muted-foreground">Asking GitHub...</p>;}
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">

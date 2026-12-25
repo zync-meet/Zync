@@ -33,7 +33,9 @@ describe('Content-Security-Policy (backend production CSP)', () => {
   });
 
   it('allows the pictures of the Design page', () => {
-    const hosts = new Set(require('../data/inspiration.json').filter(({ image }) => /^https/.test(image)).map(({ image }) => new URL(image).origin));
+    const { SITES } = require('../services/designCollection');
+    const shown = require('../data/inspiration.json').filter(({ source, image }) => SITES.includes(source) && /^https/.test(image));
+    const hosts = new Set(shown.map(({ image }) => new URL(image).origin));
     expect(CSP_DIRECTIVES['img-src']).toEqual(expect.arrayContaining([...hosts]));
   });
 

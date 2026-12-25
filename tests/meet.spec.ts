@@ -31,6 +31,8 @@ test('a meeting is planned, seen by the other person, changed and cancelled', as
   await app.getByRole('alertdialog').getByRole('checkbox').click();
   await app.getByRole('alertdialog').getByRole('button', { name: 'Confirm' }).click();
   await expect(app.getByRole('article')).toHaveCount(0);
+  // Ben sees it at once, and also after opening the page again.
+  await expect(benApp.getByText('No meetings yet')).toBeVisible();
   await benApp.reload();
   await expect(benApp.getByText('No meetings yet')).toBeVisible();
   expect(problemsOf(app)).toEqual([]);

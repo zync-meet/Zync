@@ -77,6 +77,8 @@ const express = require('express');
 const router = express.Router();
 const { sendInternalError } = require('../utils/errorResponses');
 const axios = require('axios');
+const repoService = require('../services/repoService');
+const { handleErrors } = require('../utils/requestError');
 const CryptoJS = require('crypto-js');
 const User = require('../models/User');
 const verifyToken = require('../middleware/authMiddleware');
@@ -264,157 +266,11 @@ router.delete('/disconnect', verifyToken, async (req, res) => {
   }
 });
 
+/** The repositories of this person, for the Repositories page. */
+router.get('/repos', verifyToken, handleErrors(async (req, res) => {
+  res.json(await repoService.listRepos(req.user.uid));
+}));
 
-router.post('/callback', verifyToken, async (req, res) => {
-  const { code } = req.body;
-  const uid = req.user.uid;
-
-  if (!code) {
-    return res.status(400).json({ message: 'Authorization code is required' });
-  }
-
-  const clientId = process.env.GITHUB_CLIENT_ID;
-  const clientSecret = process.env.GITHUB_CLIENT_SECRET;
-
-  if (!clientId || !clientSecret) {
-    console.error('Missing GITHUB_CLIENT_ID or GITHUB_CLIENT_SECRET');
-    return res.status(500).json({ message: 'Server configuration error' });
-  }
-
-  try {
-    const tokenResponse = await axios.post('https://github.com/login/oauth/access_token', {
-      client_id: clientId,
-      client_secret: clientSecret,
-      code: code
-    }, {
-      headers: { Accept: 'application/json' }
-    });
-
-    const { access_token, error, error_description } = tokenResponse.data;
-
-    if (error || !access_token) {
-      console.error('GitHub OAuth error:', error, error_description);
-      return res.status(400).json({ message: error_description || 'Failed to exchange code for token' });
-    }
-
-    const userResponse = await fetchWithEtag(
-      'https://api.github.com/user',
-      {
-        headers: {
-          Authorization: `Bearer ${access_token}`,
-          Accept: 'application/vnd.github.v3+json'
-        }
-      },
-      `callback_user_${uid}`
-    );
-
-    const githubUser = userResponse.data;
-    const encryptedToken = encryptToken(access_token);
-
-    await User.findOneAndUpdate(
-      { uid },
-      {
-        $set: {
-          githubIntegration: {
-            connected: true,
-            accessToken: encryptedToken,
-            username: githubUser.login,
-            connectedAt: new Date().toISOString()
-          }
-        }
-      }
-    );
-
-    await cache.delByPattern(`gh:*:${uid}*`).catch(() => {});
-    await cache.invalidate(`user:me:${uid}`);
-
-    res.json({
-      message: 'GitHub connected successfully',
-      username: githubUser.login
-    });
-
-  } catch (error) {
-    console.error('Error in GitHub OAuth callback:', error);
-    res.status(500).json({ message: 'Failed to complete GitHub authentication' });
-  }
-});
-
-
-router.get('/repos', verifyToken, async (req, res) => {
-  const uid = req.user.uid;
-
-  try {
-    // Cache key MUST include page/per_page and be identical for read and write
-    // (it previously read `gh:repos:<uid>` but wrote `gh:repos:<uid>:<page>`,
-    // so the cache was never hit).
-    const reqPage = Math.max(parseInt(req.query.page) || 1, 1);
-    const reqPerPage = Math.min(Math.max(parseInt(req.query.per_page) || 30, 1), 100);
-    const reposCacheKey = `gh:repos:${uid}:${reqPage}:${reqPerPage}`;
-    const cached = await cache.getJson(reposCacheKey);
-    if (cached) return res.json(cached);
-
-    const user = await User.findOne({ uid }).lean();
-    const github = user?.githubIntegration;
-
-    if (!user || !github?.connected || !github?.accessToken) {
-      return res.status(400).json({ message: 'GitHub account not connected' });
-    }
-
-    let accessToken;
-    try {
-      accessToken = decryptToken(github.accessToken);
-    } catch (err) {
-      console.error("Decryption failed:", err);
-      return res.status(500).json({ message: 'Failed to decrypt access token' });
-    }
-
-    if (!accessToken) {
-      return res.status(500).json({ message: 'Invalid stored token' });
-    }
-
-    const page = reqPage;
-    const per_page = reqPerPage;
-
-    const cacheKey = `repos_${uid}_${page}_${per_page}`;
-    const githubResponse = await fetchWithEtag('https://api.github.com/user/repos', {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        Accept: 'application/vnd.github.v3+json'
-      },
-      params: {
-        sort: 'updated',
-        visibility: 'all',
-        per_page,
-        page
-      }
-    }, cacheKey);
-
-    const linkHeader = githubResponse.headers.link;
-    const hasNextPage = !!(linkHeader && linkHeader.includes('rel="next"'));
-    const result = { repos: githubResponse.data, hasNextPage, page };
-
-    cache.setJson(reposCacheKey, result, 300);
-    res.json(result);
-
-  } catch (error) {
-    console.error('Error fetching GitHub repos:', error);
-
-    if (error.response && error.response.status === 401) {
-      const user = await User.findOne({ uid }).lean();
-      await User.updateOne(
-        { uid },
-        {
-          $set: {
-            githubIntegration: { ...user?.githubIntegration, connected: false }
-          }
-        }
-      );
-      return res.status(401).json({ message: 'GitHub token expired. Please reconnect.' });
-    }
-
-    res.status(500).json({ message: 'Failed to fetch repositories' });
-  }
-});
 
 
 router.post('/install', verifyToken, async (req, res) => {
@@ -932,77 +788,10 @@ router.get('/readme', verifyToken, async (req, res) => {
   }
 });
 
-router.patch('/repos/:owner/:repo/settings', verifyToken, async (req, res) => {
-  try {
-    const { owner, repo } = req.params;
-    const { description, homepage, topics } = req.body;
-    const uid = req.user.uid;
+router.patch('/repos/:owner/:repo/settings', verifyToken, handleErrors(async (req, res) => {
+  await repoService.updateOwnRepo(req.user.uid, req.params.owner, req.params.repo, req.body);
+  res.json({ message: 'Saved' });
+}));
 
-    const user = await User.findOne({ uid }).lean();
-    const github = user?.githubIntegration;
-
-    if (!user || !github?.connected || !github?.accessToken) {
-      return res.status(400).json({ message: 'GitHub account not connected' });
-    }
-
-    if (github.username !== owner) {
-      return res.status(403).json({ message: 'Unauthorized: You can only edit repositories you own.' });
-    }
-
-    // Validation
-    if (description && description.length > 350) {
-      return res.status(400).json({ message: 'Description must be 350 characters or less' });
-    }
-    if (topics && Array.isArray(topics)) {
-      if (topics.length > 20) {
-        return res.status(400).json({ message: 'A repository can have a maximum of 20 topics' });
-      }
-      for (const topic of topics) {
-        if (topic.length > 50 || !/^[a-z0-9-]+$/.test(topic)) {
-          return res.status(400).json({ message: 'Topics must be lowercase, alphanumeric, hyphens only, and max 50 chars' });
-        }
-      }
-    }
-
-    const accessToken = decryptToken(github.accessToken);
-    const headers = {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: 'application/vnd.github.v3+json'
-    };
-
-    if (description !== undefined || homepage !== undefined) {
-      await axios.patch(`https://api.github.com/repos/${owner}/${repo}`, {
-        description,
-        homepage
-      }, { headers });
-    }
-
-    if (topics !== undefined && Array.isArray(topics)) {
-      await axios.put(`https://api.github.com/repos/${owner}/${repo}/topics`, {
-        names: topics
-      }, { headers });
-    }
-
-    // If it's a linked Zync Project, update it as well
-    const Project = require('../models/Project');
-    const linkedProject = await Project.findOne({ githubRepoOwner: owner, githubRepoName: repo });
-    if (linkedProject) {
-      const updateData = {};
-      if (description !== undefined) updateData.description = description;
-      if (homepage !== undefined) updateData.homepage = homepage;
-      if (topics !== undefined) updateData.tags = topics;
-      
-      if (Object.keys(updateData).length > 0) {
-        await Project.updateOne({ _id: linkedProject._id }, { $set: updateData });
-        await require('../utils/projectCache').invalidateProjectCache(linkedProject);
-      }
-    }
-
-    res.status(200).json({ message: 'Repository settings updated successfully' });
-  } catch (error) {
-    console.error('Error updating repository settings:', error);
-    sendInternalError(res, error, 'Failed to update repository settings');
-  }
-});
 
 module.exports = router;

@@ -63,4 +63,4 @@ const supportAddresses = () => {
   return set.length ? set : ['consolemaster.app@gmail.com'];
 };
 
-module.exports = { listOf, sendToAny, sendZyncEmail, supportAddresses };
+module.exports = { listOf, sendToAny, sendZyncEmail, supportAddresses, throughSmtp };
