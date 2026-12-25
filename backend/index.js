@@ -201,6 +201,11 @@ app.use('/api/github-app', webhookJsonParser);
 // Long notes are bigger than the default 100kb body limit.
 app.use('/api/notes', express.json({ limit: '5mb' }));
 app.use(express.json());
+// Not the webhooks: they are signed by GitHub and hold what people wrote there.
+const { refuseOperators } = require('./utils/noOperators');
+app.use('/api', (req, res, next) =>
+  /^\/(webhooks|github-app)\b/.test(req.path) ? next() : refuseOperators(req, res, next)
+);
 
 // Uploaded files are NOT served publicly. The generic upload route is
 // auth-gated + quota'd; profile photos go through Cloudinary. If a file needs

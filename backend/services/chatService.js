@@ -199,13 +199,15 @@ const announce = async (chat, message) => {
 };
 const groupKeyFor = (chat, senderId) => `chat:${chat.type === 'direct' ? senderId : chat.chatId}`;
 
-const send = async (uid, chatId, input = {}) => {
-  const chat = await openChat(uid, chatId);
+const send = async (senderUid, id, input = {}) => {
+  const chat = await openChat(senderUid, id);
+  const uid = String(senderUid);
+  const chatId = String(id);
   const type = input.type || 'text';
   if (!TYPES.includes(type)) throw new RequestError(400, 'Invalid message');
   if (chat.type === 'direct') await checkMayWriteTo(uid, chat, type);
 
-  const clientId = typeof input.clientId === 'string' && /^[\w-]{8,64}$/.test(input.clientId) ? input.clientId : undefined;
+  const clientId = typeof input.clientId === 'string' && /^[\w-]{8,64}$/.test(input.clientId) ? String(input.clientId) : undefined;
   const earlier = clientId && (await Message.findOne({ senderId: uid, clientId }).lean());
   if (earlier) return toClient(earlier);
 

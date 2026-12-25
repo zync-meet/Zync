@@ -234,3 +234,16 @@ describe('LinkedIn OAuth state', () => {
     expect(res.headers.location).toMatch(/error=/);
   });
 });
+
+describe('questions for the database in a request', () => {
+  const { refuseOperators } = require('../utils/noOperators');
+  const app = express().use(express.json(), refuseOperators, (req, res) => res.json({ ok: true }));
+
+  test.each([[{ $ne: null }], [{ a: [{ uid: { $gt: '' } }] }]])('%j is refused', async (body) => {
+    expect((await request(app).post('/').send(body)).status).toBe(400);
+  });
+  test('ordinary text and lists pass', async () => {
+    const body = { text: 'costs $5', list: ['$ne', { price$: 1 }], none: null };
+    expect((await request(app).post('/').send(body)).status).toBe(200);
+  });
+});

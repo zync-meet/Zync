@@ -28,7 +28,7 @@ const AFTER = { returnDocument: 'after', lean: true };
 const refreshPeople = (...uids) => cache.invalidate(...new Set(uids.flat().map((uid) => `user:me:${uid}`)));
 
 const find = async (teamId) => {
-  const team = mongoose.isValidObjectId(teamId) ? await Team.findById(teamId).lean() : null;
+  const team = mongoose.isValidObjectId(teamId) ? await Team.findById(String(teamId)).lean() : null;
   if (!team) throw new RequestError(404, 'Team not found');
   return team;
 };
@@ -70,7 +70,7 @@ const newInviteCode = async () => {
 
 /** @returns {Promise<boolean>} whether the email was sent */
 const emailInvite = async (email, team, inviterName) => {
-  if (typeof email !== 'string' || !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email.trim())) return false;
+  if (typeof email !== 'string' || !/^[^\s@,]+@[^\s@,.]+(?:\.[^\s@,.]+)+$/.test(email.trim())) return false;
   try {
     const result = await sendZyncEmail(
       email.trim(),

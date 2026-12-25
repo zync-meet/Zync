@@ -3,7 +3,8 @@ const Team = require('../models/Team');
 const User = require('../models/User');
 
 /** Everyone `uid` works with: connections, team mates and people in the same projects. */
-const relatedUids = async (uid) => {
+const relatedUids = async (person) => {
+  const uid = String(person);
   const [user, teams, projects] = await Promise.all([
     User.findOne({ uid }).select('connections').lean(),
     Team.find({ $or: [{ members: uid }, { ownerId: uid }] }).select('members').lean(),

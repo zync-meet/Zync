@@ -65,8 +65,9 @@ const readLegacyLocalCopy = async (noteId: string): Promise<Uint8Array | null> =
   const persistence = new IndexeddbPersistence(name, doc);
   try {
     await localCopyLoaded(persistence);
-    const text = doc.getXmlFragment(NOTE_FRAGMENT).toString().replace(/<[^>]*>/g, '');
-    return text.trim() ? Y.encodeStateAsUpdate(doc) : null;
+    const texts = doc.getXmlFragment(NOTE_FRAGMENT).createTreeWalker((node) => node instanceof Y.XmlText);
+    const hasText = [...texts].some((text) => text.toString().trim());
+    return hasText ? Y.encodeStateAsUpdate(doc) : null;
   } finally {
     await persistence.destroy();
     doc.destroy();

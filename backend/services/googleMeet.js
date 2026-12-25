@@ -199,12 +199,7 @@ const send_ZYNC_email = async (to, subject, bodyHtml, bodyText = null) => {
         const message = messageParts.join('\n');
 
 
-        // WHAT: Base64 encode message. WHY: Gmail API expects base64url.
-        const encodedMessage = Buffer.from(message)
-            .toString('base64')
-            .replace(/\+/g, '-')
-            .replace(/\//g, '_')
-            .replace(/=+$/, '');
+        const encodedMessage = Buffer.from(message).toString('base64url');
 
         // WHAT: Send message via API. WHY: Dispatches email.
         const res = await gmail.users.messages.send({

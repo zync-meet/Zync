@@ -26,7 +26,7 @@ const uidOf = async (project, login) => {
   if (!login) return null;
   const user = await User.findOne({
     uid: { $in: [project.ownerUid, ...(project.team || [])] },
-    'githubIntegration.username': login,
+    'githubIntegration.username': String(login),
   })
     .select('uid')
     .lean();

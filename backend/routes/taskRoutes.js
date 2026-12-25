@@ -129,7 +129,7 @@ router.post('/assign', verifyToken, async (req, res) => {
     const candidates = Array.isArray(assignedUserIds) ? [...new Set(assignedUserIds.filter(Boolean))] : [];
     if (candidates.length > 1) return res.status(400).json({ message: 'Only one assignee is allowed' });
     const assigneeUid = assignedUserId || candidates[0];
-    if (!assigneeUid) return res.status(400).json({ message: 'assignedUserId is required' });
+    if (typeof assigneeUid !== 'string' || !assigneeUid) return res.status(400).json({ message: 'assignedUserId is required' });
 
     const fields = cleanTaskFields({ ...req.body, title: taskName });
     const project = await loadProject(projectId);
