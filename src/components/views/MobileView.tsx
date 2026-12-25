@@ -129,8 +129,8 @@ const MyProjectsView = lazyView(() => import('./MyProjectsView'));
 /** The address of each tab, so that links and the back button work. */
 const TAB_PATHS: Record<string, string> = {
   Home: '/dashboard',
-  'My Workspace': '/dashboard/workspace',
-  'My Projects': '/dashboard/projects',
+  'Projects': '/dashboard/workspace',
+  'Repositories': '/dashboard/projects',
   Calendar: '/dashboard/calendar',
   Tasks: '/dashboard/tasks',
   Notes: '/dashboard/notes',
@@ -142,7 +142,7 @@ const TAB_PATHS: Record<string, string> = {
 };
 const PROJECT_PATH = '/dashboard/workspace/project/';
 const tabFor = (path: string) =>
-  path.startsWith(PROJECT_PATH) ? 'My Workspace' : Object.keys(TAB_PATHS).find((tab) => TAB_PATHS[tab] === path);
+  path.startsWith(PROJECT_PATH) ? 'Projects' : Object.keys(TAB_PATHS).find((tab) => TAB_PATHS[tab] === path);
 
 const MobileView = () => {
   const navigate = useNavigate();
@@ -183,8 +183,8 @@ const MobileView = () => {
 
 
 const drawerItems = [
-    { id: 'My Workspace', label: 'My Workspace', icon: FolderKanban },
-    { id: 'My Projects', label: 'My Projects', icon: Github },
+    { id: 'Projects', label: 'Projects', icon: FolderKanban },
+    { id: 'Repositories', label: 'Repositories', icon: Github },
     { id: 'Calendar', label: 'Calendar', icon: Calendar },
     { id: 'Notes', label: 'Notes', icon: FileText },
     { id: 'Messages', label: 'Messages', icon: MessageSquare },
@@ -196,11 +196,11 @@ const drawerItems = [
     switch (activeTab) {
       case "Home":
         return currentUser ? <MobileDashboardView currentUser={currentUser} /> : null;
-      case "My Workspace":
+      case "Projects":
         if (!currentUser) { return null; }
         if (!location.pathname.startsWith(PROJECT_PATH)) { return <Workspace />; }
         return location.pathname.endsWith('/architecture') ? <ArchitectureView /> : <ProjectDetails />;
-      case "My Projects":
+      case "Repositories":
         return currentUser ? <MyProjectsView currentUser={currentUser} /> : null;
       case "Tasks":
         return currentUser ? <MobileTasks currentUser={currentUser} users={usersList} /> : null;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, Clock, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { LoadFailed } from '@/components/LoadFailed';
 import { Button } from '@/components/ui/button';
 import { useChatHistory, useWaitingMessages } from '@/hooks/useChatHistory';
 import { setChatOnScreen } from '@/hooks/use-chat-notifications';
@@ -68,7 +69,7 @@ const useTyping = (chatId: string, me: ChatPerson) => {
 export function Conversation({ chatId, me, people, inRoom, jumpTo, intro }: ConversationProps) {
   const client = useQueryClient();
   const { confirm } = useConfirm();
-  const { messages, error, isLoading, hasOlder, loadingOlder, loadOlder } = useChatHistory(chatId);
+  const { messages, error, isLoading, retry: retryLoading, hasOlder, loadingOlder, loadOlder } = useChatHistory(chatId);
   const waiting = useWaitingMessages(chatId, me.uid);
   const typing = useTyping(chatId, me);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
@@ -215,7 +216,7 @@ export function Conversation({ chatId, me, people, inRoom, jumpTo, intro }: Conv
         >
           {intro}
           {(isLoading || loadingOlder) && <Loader2 aria-label="Loading messages" className="mx-auto my-4 h-5 w-5 animate-spin text-muted-foreground" />}
-          {error && <p role="alert" className="py-10 text-center text-sm text-muted-foreground">{error.message}</p>}
+          {error && <LoadFailed error={error} onRetry={retryLoading} />}
           {!isLoading && !error && !ready && !unsent.length && (
             <p className="py-10 text-center text-sm text-muted-foreground">No messages yet. Say hello!</p>
           )}

@@ -305,7 +305,7 @@ const DesktopPreview = () => {
       if (hasInteractedRef.current) {
         return;
       }
-      setActiveSection('My Workspace');
+      setActiveSection('Projects');
 
 
       await new Promise((r) => setTimeout(r, 400));
@@ -351,7 +351,7 @@ const DesktopPreview = () => {
 
   const sidebarItems = [
     { icon: Home, label: 'Dashboard' },
-    { icon: FolderKanban, label: 'My Workspace' },
+    { icon: FolderKanban, label: 'Projects' },
     { icon: CalendarIcon, label: 'Calendar' },
     { icon: Star, label: 'Design' },
     { icon: CheckSquare, label: 'Tasks' },
@@ -426,7 +426,7 @@ const DesktopPreview = () => {
       <div className="max-w-7xl mx-auto w-full space-y-8">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground">My Workspace</h2>
+            <h2 className="text-2xl font-bold tracking-tight text-foreground">Projects</h2>
             <p className="text-muted-foreground mt-1 text-lg">
               Manage your AI-generated projects and assignments.
             </p>
@@ -986,7 +986,7 @@ const DesktopPreview = () => {
             }}
           >
             {activeSection === 'Dashboard' && renderDashboard()}
-            {activeSection === 'My Workspace' && renderMyWorkspace()}
+            {activeSection === 'Projects' && renderMyWorkspace()}
             {activeSection === 'Tasks' && renderTasks()}
             {activeSection === 'Activity log' && renderActivityLog()}
             {activeSection === 'People' && renderPeople()}
@@ -997,7 +997,7 @@ const DesktopPreview = () => {
             {activeSection === 'Settings' && renderSettings()}
             {![
               'Dashboard',
-              'My Workspace',
+              'Projects',
               'Tasks',
               'Activity log',
               'Design',

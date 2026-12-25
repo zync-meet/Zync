@@ -281,8 +281,8 @@ const DesktopView = ({ isPreview = false }: { isPreview?: boolean }) => {
 const pathToSection: Record<string, string> = {
     '/dashboard': 'Dashboard',
     '/dashboard/home': 'Dashboard',
-    '/dashboard/workspace': 'My Workspace',
-    '/dashboard/projects': 'My Projects',
+    '/dashboard/workspace': 'Projects',
+    '/dashboard/projects': 'Repositories',
     '/dashboard/calendar': 'Calendar',
     '/dashboard/design': 'Design',
     '/dashboard/tasks': 'Tasks',
@@ -296,8 +296,8 @@ const pathToSection: Record<string, string> = {
 
 const sectionToPath: Record<string, string> = {
     Dashboard: '/dashboard',
-    'My Workspace': '/dashboard/workspace',
-    'My Projects': '/dashboard/projects',
+    'Projects': '/dashboard/workspace',
+    'Repositories': '/dashboard/projects',
     Calendar: '/dashboard/calendar',
     Design: '/dashboard/design',
     Tasks: '/dashboard/tasks',
@@ -311,7 +311,7 @@ const sectionToPath: Record<string, string> = {
 
   useEffect(() => {
     const section = location.pathname.startsWith('/dashboard/workspace/project/')
-      ? 'My Workspace'
+      ? 'Projects'
       : pathToSection[location.pathname];
     if (section && section !== activeSection) {
       setActiveSection(section);
@@ -394,13 +394,13 @@ const sectionToPath: Record<string, string> = {
     { icon: Home, label: 'Dashboard', active: activeSection === 'Dashboard' },
     {
       icon: FolderKanban,
-      label: 'My Workspace',
-      active: activeSection === 'My Workspace',
+      label: 'Projects',
+      active: activeSection === 'Projects',
       children: [{ label: 'Roadmap' }],
     },
     { icon: Calendar, label: 'Calendar', active: activeSection === 'Calendar' },
     { icon: Star, label: 'Design', active: activeSection === 'Design' },
-    { icon: Github, label: 'My Projects', active: activeSection === 'My Projects' },
+    { icon: Github, label: 'Repositories', active: activeSection === 'Repositories' },
     { icon: CheckSquare, label: 'Tasks', active: activeSection === 'Tasks' },
     { icon: FileText, label: 'Notes', active: activeSection === 'Notes' },
     { icon: Clock, label: 'Activity log', active: activeSection === 'Activity log' },
@@ -457,7 +457,7 @@ const sectionToPath: Record<string, string> = {
       case 'Dashboard':
         return <DashboardView currentUser={currentUser} />;
 
-      case 'My Workspace':
+      case 'Projects':
         if (location.pathname.startsWith('/dashboard/workspace/project/')) {
           if (location.pathname.endsWith('/architecture')) {
             return <ArchitectureView />;
@@ -466,7 +466,7 @@ const sectionToPath: Record<string, string> = {
         }
         return <Workspace />;
 
-      case 'My Projects':
+      case 'Repositories':
         return <MyProjectsView currentUser={currentUser} />;
 
       case 'Calendar':

@@ -17,6 +17,14 @@ import type { CalendarEntry } from '@/lib/calendar-entries';
 
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek, getDay, locales: { 'en-US': enUS } });
 
+/** A real button, so that the keyboard can open an entry. The calendar itself listens to the click. */
+const COMPONENTS = {
+  event: ({ event }: { event: CalendarEntry }) => <button type="button" className="block w-full truncate text-left">{event.title}</button>,
+};
+
+/** Where the day and the week start to show. */
+const MORNING = new Date(1970, 0, 1, 8);
+
 /** The days a view can show. The agenda lists 30 days from the chosen one. */
 const rangeOf = (date: Date, view: View): [Date, Date] => {
   if (view === Views.AGENDA) {return [date, addDays(date, 31)];}
@@ -95,6 +103,8 @@ const CalendarView = ({ currentUser }: { currentUser: any }) => {
           views={[Views.MONTH, Views.WEEK, Views.DAY, Views.AGENDA]}
           tooltipAccessor={(entry) => [entry.title, entry.detail].filter(Boolean).join('\n')}
           onSelectEvent={open}
+          components={COMPONENTS}
+          scrollToTime={MORNING}
           popup
           style={{ height: '100%', minHeight: '500px' }}
           eventPropGetter={(entry) => ({

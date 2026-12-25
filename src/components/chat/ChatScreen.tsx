@@ -91,7 +91,8 @@ export function ChatScreen({ currentUser, users, userStatuses, chatId, onOpenCha
           className={mobile ? 'w-full' : 'w-80 shrink-0 border-r border-border/10'}
           chats={chats.data || []}
           loading={chats.isLoading && !people.length}
-          error={chats.data ? undefined : (chats.error as Error | null)?.message}
+          error={chats.data ? null : chats.error}
+          onRetry={chats.refetch}
           me={me.uid}
           people={people}
           requests={requests}

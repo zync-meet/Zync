@@ -179,7 +179,7 @@ const MobilePreview = () => {
                             {}
                             <div className="flex items-center justify-between">
                                 <div>
-                                    <h2 className="text-sm font-bold text-foreground">My Workspace</h2>
+                                    <h2 className="text-sm font-bold text-foreground">Projects</h2>
                                     <p className="text-[9px] text-muted-foreground">Your projects</p>
                                 </div>
                                 <Button size="sm" className="h-6 text-[9px] px-2">
