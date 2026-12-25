@@ -29,16 +29,31 @@ const excalidrawFonts = (): Plugin => ({
   },
 });
 
-/** The canvas and its many extras (fonts, languages, diagram import): big, and not needed by everybody. */
-const CANVAS_EXTRAS = [
-  'excalidraw/**',
-  'assets/CanvasEditor-*',
-  'assets/chunk-*',
-  'assets/*Diagram-*',
-  'assets/*-[A-Z][A-Z]-*', // languages, such as mr-IN-…
-  'assets/{cytoscape,katex,cose-bilkent,dagre}*',
-  'assets/{Assistant,Cascadia,ComicShanns,Excalifont,Liberation,Lilita,Nunito,Virgil,Xiaolai}*',
-];
+/** Files that not everybody needs: the canvas with its diagram import, and the editor in other languages. */
+const isExtra = (moduleId: string) => /\/CanvasEditor\.tsx$|@blocknote\/core\/dist\/(?!en-)[a-z]{2}(-[a-z]+)?-[\w-]+\.js$/.test(moduleId);
+
+/**
+ * The files of the app itself, kept on the device so it opens without a connection.
+ * Follows the imports, because file names change with every version of a package.
+ */
+const offlineFiles = () => {
+  const files = new Set<string>();
+  const plugin: Plugin = {
+    name: 'offline-files',
+    generateBundle(_options, bundle) {
+      const add = (name: string) => {
+        const chunk = bundle[name];
+        if (files.has(name) || chunk?.type !== 'chunk' || (chunk.facadeModuleId && isExtra(chunk.facadeModuleId))) { return; }
+        files.add(name);
+        chunk.viteMetadata?.importedCss.forEach((css) => files.add(css));
+        [...chunk.imports, ...chunk.dynamicImports].forEach(add);
+      };
+      Object.values(bundle).forEach((file) => file.type === 'chunk' && file.isEntry && add(file.fileName));
+    },
+  };
+  return { files, plugin };
+};
+const offline = offlineFiles();
 
 export default defineConfig(({ mode: _mode }) => ({
   define: {
@@ -99,6 +114,7 @@ export default defineConfig(({ mode: _mode }) => ({
   plugins: [
     react(),
     excalidrawFonts(),
+    offline.plugin,
     VitePWA({
       registerType: _mode === 'development' ? 'prompt' : 'autoUpdate',
       injectRegister: 'auto',
@@ -135,8 +151,14 @@ export default defineConfig(({ mode: _mode }) => ({
       workbox: {
         // The app itself, so it opens without a connection.
         globPatterns: ['**/*.{js,css,html,ico,svg,webp,json,woff2}'],
-        // Loaded and kept when somebody uses them.
-        globIgnores: CANVAS_EXTRAS,
+        globIgnores: ['excalidraw/**'],
+        // The rest of the assets are loaded, and then kept, when somebody uses them.
+        manifestTransforms: [
+          (entries) => ({
+            manifest: entries.filter(({ url }) => !url.startsWith('assets/') || offline.files.has(url)),
+            warnings: [],
+          }),
+        ],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/socket\.io\//],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
