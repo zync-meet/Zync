@@ -74,6 +74,7 @@
  * ============================================================================
  */
 import { lazyView } from '@/lib/lazy-view';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ViewLoading } from '@/loading/ViewLoading';
 import { useState, useEffect, Suspense } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -579,7 +580,9 @@ const MobileView = () => {
           </Alert>
         </div>
       )}
-      <Suspense fallback={<ViewLoading />}>{renderContent()}</Suspense>
+      <ErrorBoundary where="phone" page={location.pathname}>
+        <Suspense fallback={<ViewLoading />}>{renderContent()}</Suspense>
+      </ErrorBoundary>
       <TaskLinkDialog currentUser={currentUser} users={usersList} />
     </MobileLayout>
   );

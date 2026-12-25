@@ -9,12 +9,11 @@ const RELOADED = 'ZYNC-reloaded-for-update';
 export const lazyView = <T extends ComponentType<any>>(load: () => Promise<{ default: T }>) =>
   lazy(async () => {
     try {
-      const view = await load();
-      sessionStorage.removeItem(RELOADED);
-      return view;
+      return await load();
     } catch (error) {
-      if (navigator.onLine && !sessionStorage.getItem(RELOADED)) {
-        sessionStorage.setItem(RELOADED, '1');
+      const lately = Date.now() - Number(sessionStorage.getItem(RELOADED)) < 5 * 60 * 1000;
+      if (navigator.onLine && !lately) {
+        sessionStorage.setItem(RELOADED, String(Date.now()));
         window.location.reload();
         return new Promise<never>(() => {});
       }

@@ -126,6 +126,12 @@ const PrivacyPolicy = () => {
             </p>
 
             <p className="leading-7">
+              When something in Zync breaks, we may send an error report to Sentry: the error, the
+              place in our code and which page was open. It does not hold your name, your email
+              address or anything you wrote.
+            </p>
+
+            <p className="leading-7">
               You can delete your account in Settings, under Security. Your personal data is removed.
               Projects and teams with other members get a new owner. Your messages in group and
               project chats and your task comments stay, without your name.
