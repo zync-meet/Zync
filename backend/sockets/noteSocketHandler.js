@@ -19,6 +19,7 @@ const { getNoteLevel } = require('./socketAccess');
 const { canEditWithLevel } = require('../utils/noteAccess');
 const noteDocStore = require('../services/noteDocStore');
 const { isShared, socketsIn } = require('./cluster');
+const { setNamespace } = require('../services/noteAccessNews');
 
 const MAX_UPDATE_BYTES = 512 * 1024;
 
@@ -38,6 +39,7 @@ const sizeOf = (data) => {
 
 module.exports = (io) => {
   const notesNamespace = io.of('/notes');
+  setNamespace(notesNamespace);
 
   // Who is in a note is kept on the connections (`socket.data.notes`), so the
   // list is complete when people are connected to different servers.
@@ -210,6 +212,7 @@ module.exports = (io) => {
           joined.delete(noteId);
           socket.leave(noteId);
           socket.leave(liveRoom(noteId));
+          removePresence(noteId, socket);
           socket.emit('note-access-denied', { noteId });
           return null;
         }
@@ -217,6 +220,13 @@ module.exports = (io) => {
         accessCheckedAt.set(noteId, Date.now());
       }
       return joined.get(noteId);
+    };
+
+    socket.recheckAccess = async (noteId) => {
+      const before = joined.get(noteId);
+      accessCheckedAt.delete(noteId);
+      const level = await currentLevel(noteId);
+      if (level && level !== before) socket.emit('note-access-changed', { noteId });
     };
 
     const isBytes = (value) => Buffer.isBuffer(value) || value instanceof Uint8Array;

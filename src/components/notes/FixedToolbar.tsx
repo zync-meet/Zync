@@ -131,6 +131,9 @@ const ToolbarButton: React.FC<{
     <Tooltip>
       <TooltipTrigger asChild>
         <button
+          type="button"
+          aria-label={tooltip}
+          aria-pressed={isActive || undefined}
           onClick={onClick}
           disabled={disabled}
           className={cn(
@@ -343,14 +346,14 @@ const FixedToolbar: React.FC<FixedToolbarProps> = ({ editor, className, onLinkTa
           {onLinkTask && (
             <ToolbarButton
               icon={<Link size={16} className="text-muted-foreground" />}
-              tooltip="Search and Link Existing Task"
+              tooltip="Link a task"
               onClick={onLinkTask}
             />
           )}
           {onAddTask && (
             <ToolbarButton
               icon={<Plus size={16} className="text-muted-foreground" />}
-              tooltip="Create Task from Selection"
+              tooltip="Make a task from this line"
               onClick={onAddTask}
             />
           )}

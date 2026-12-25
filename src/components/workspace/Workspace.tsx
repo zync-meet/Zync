@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Github } from '@/components/ui/GithubIcon';
 import { Progress } from '@/components/ui/progress';
-import { usePinnedNotes } from '@/hooks/useNotes';
+import { useNotes } from '@/hooks/useNotes';
 import { useProjectNews, useProjects, useRepoCheck } from '@/hooks/useProjects';
 import { auth } from '@/lib/firebase';
 import { flattenTasks } from '@/lib/tasks';
@@ -60,7 +60,7 @@ const ProjectCard = ({ project }: { project: Project }) => {
 const Workspace = () => {
   const [params, setParams] = useSearchParams();
   const { data: projects, error, isFetching, refetch } = useProjects();
-  const { data: pinnedNotes = [] } = usePinnedNotes();
+  const pinnedNotes = useNotes(auth.currentUser?.uid).notes.filter((note) => note.isPinned);
   const [adding, setAdding] = useState(false);
   useRepoCheck();
   useProjectNews();
@@ -90,8 +90,8 @@ const Workspace = () => {
         {pinnedNotes.length > 0 && (
           <section aria-label="Pinned notes" className="flex flex-wrap gap-2">
             {pinnedNotes.map((note) => (
-              <Button key={note._id} asChild variant="outline" size="sm" className="max-w-full gap-2">
-                <Link to={`/dashboard/notes?note=${note._id}`}><FileText className="h-4 w-4 shrink-0" /><span className="truncate">{note.title || 'Untitled'}</span></Link>
+              <Button key={note.id} asChild variant="outline" size="sm" className="max-w-full gap-2">
+                <Link to={`/dashboard/notes?note=${note.id}`}><FileText className="h-4 w-4 shrink-0" /><span className="truncate">{note.title || 'Untitled'}</span></Link>
               </Button>
             ))}
           </section>

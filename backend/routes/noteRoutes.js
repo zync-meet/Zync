@@ -90,6 +90,7 @@ const { byEmail } = require('../utils/findByEmail'); // Declares a constant vari
 const mongoose = require('mongoose');
 const { notify } = require('../services/notificationService');
 const { describePeople } = require('../services/peopleService');
+const { accessChanged } = require('../services/noteAccessNews');
 const {
   canEditWithLevel,
   combineLevels,
@@ -113,10 +114,18 @@ const noteFor = (uid, note, extra = {}) => {
   return { ...rest, isPinned: pinnedBy.includes(uid), ...extra };
 };
 
+/** A usable name, or null. */
+const cleanName = (name, max) => (typeof name === 'string' && name.trim() && name.trim().length <= max ? name.trim() : null);
+
+const folderFailed = (res, error) =>
+  error.code === 11000 ? res.status(409).json({ error: 'You already have a folder with this name' }) : sendInternalError(res, error);
+
 const canWriteInFolder = async (folderId, uid) => {
   if (!mongoose.isValidObjectId(folderId)) return false;
   return getFolderAccessLevel(await Folder.findById(String(folderId)).lean(), uid) === 'editor';
 };
+
+const notesIn = (folderId) => Note.distinct('_id', { folderId: String(folderId) });
 
 const announceShare = async (ownerUid, uids, what, link) => {
   if (uids.length === 0) return;
@@ -133,6 +142,8 @@ router.post('/folders', verifyToken, async (req, res) => { // Defines a POST rou
         .status(403) // Sets the HTTP response status code to 403 (Forbidden), indicating that the client does not have permission to access the resource.
         .json({ error: 'Unauthorized: Cannot create folder for another user' }); // Sends a JSON response with an error message, explaining why the folder creation was denied.
     }
+    const cleaned = cleanName(name, 100);
+    if (!cleaned) return res.status(400).json({ error: 'Give the folder a name of up to 100 characters' });
     const finalOwnerId = ownerId || req.user.uid; // Declares a constant variable 'finalOwnerId' and assigns it the 'ownerId' from the request body if provided, otherwise defaults to the authenticated user's ID, ensuring every folder has an owner.
 
     const folder = await Folder.create({ // Declares a constant variable 'folder' and asynchronously creates a new document in the 'folders' collection using the Mongoose 'Folder.create' method, populating it with the provided data.
@@ -146,14 +157,7 @@ router.post('/folders', verifyToken, async (req, res) => { // Defines a POST rou
 
     res.status(201).json(normalizeDoc(folder.toObject())); // Sets the HTTP response status code to 201 (Created) and sends a JSON response containing the newly created folder document, after converting it to a plain JavaScript object and normalizing its structure for the client.
   } catch (error) { // Catches any errors that occur within the try block, allowing for specific error handling.
-    if (error.code === 11000) { // Checks if the error code is 11000, which typically indicates a duplicate key error in MongoDB (e.g., trying to create a folder with a name that must be unique).
-      return res // Returns from the function, preventing further execution.
-        .status(409) // Sets the HTTP response status code to 409 (Conflict), indicating that the request could not be completed due to a conflict with the current state of the resource.
-        .json({ // Sends a JSON response with a specific error message.
-          error: 'A folder with this name already exists in this location', // Provides a user-friendly error message indicating a duplicate folder name.
-        });
-    }
-    sendInternalError(res, error);
+    folderFailed(res, error);
   }
 });
 
@@ -201,6 +205,7 @@ router.post('/folders/:id/share', verifyToken, async (req, res) => {
     );
     const added = uids.filter((uid) => !(folder.collaborators || []).includes(uid));
     announceShare(req.user.uid, added, `the folder "${folder.name}"`, '/dashboard/notes');
+    accessChanged(await notesIn(folder._id));
     res.json(normalizeDoc(updated));
   } catch (error) {
     sendInternalError(res, error);
@@ -236,6 +241,10 @@ router.put('/folders/:id', verifyToken, async (req, res) => { // Defines a PUT r
       if (req.body?.[field] !== undefined) updates[field] = req.body[field];
     }
 
+    if (updates.name !== undefined) {
+      updates.name = cleanName(updates.name, 100);
+      if (!updates.name) return res.status(400).json({ error: 'Give the folder a name of up to 100 characters' });
+    }
     const updated = await Folder.findByIdAndUpdate( // Declares a constant variable 'updated' and asynchronously finds a folder by its ID and updates it using Mongoose's 'findByIdAndUpdate' method.
       id, // Specifies the ID of the folder to update.
       { $set: updates },
@@ -243,7 +252,7 @@ router.put('/folders/:id', verifyToken, async (req, res) => { // Defines a PUT r
     );
     res.json(normalizeDoc(updated)); // Sends a JSON response containing the normalized, updated folder document to the client.
   } catch (error) { // Catches any errors that occur within the try block.
-    sendInternalError(res, error);
+    folderFailed(res, error);
   }
 });
 
@@ -258,10 +267,12 @@ router.delete('/folders/:id', verifyToken, async (req, res) => { // Defines a DE
         .json({ error: 'Unauthorized: Only owner can delete folder' }); // Sends a JSON response with an error message, explaining why the deletion was denied.
     }
 
+    const noteIds = await notesIn(id);
     await Note.deleteMany({ folderId: id, ownerId: folder.ownerId });
     // Notes other people wrote in here are theirs: they only leave the folder.
     await Note.updateMany({ folderId: id }, { $set: { folderId: null } }); // Asynchronously deletes all notes associated with the folder being deleted by querying the 'notes' collection for documents where 'folderId' matches the folder's ID, ensuring data consistency.
     await Folder.findByIdAndDelete(id); // Asynchronously finds and deletes the folder document from the 'folders' collection using its ID, removing the folder itself.
+    accessChanged(noteIds);
     res.json({ message: 'Folder deleted successfully' }); // Sends a JSON response with a success message, confirming that the folder and its associated notes have been deleted.
   } catch (error) { // Catches any errors that occur within the try block.
     sendInternalError(res, error);
@@ -284,6 +295,7 @@ router.post('/folders/:id/unshare', verifyToken, async (req, res) => { // Define
       { $pull: { collaborators: userId }, $unset: { [`collaboratorRoles.${userId}`]: 1 } },
       { returnDocument: 'after', lean: true }
     );
+    accessChanged(await notesIn(folder._id));
     res.json(normalizeDoc(updated)); // Sends a JSON response containing the normalized, updated folder document to the client.
   } catch (error) { // Catches any errors that occur within the try block.
     sendInternalError(res, error);
@@ -305,7 +317,7 @@ router.post('/', verifyToken, async (req, res) => { // Defines a POST route hand
       return res.status(403).json({ error: 'You can only read this folder' });
     }
     const note = await Note.create({ // Declares a constant variable 'note' and asynchronously creates a new document in the 'notes' collection using the Mongoose 'Note.create' method, populating it with the provided data.
-      title: title || 'Untitled', // Assigns the 'title' property from the request body to the new note document, or defaults to 'Untitled' if not provided.
+      title: cleanName(title, 200) || 'Untitled', // Assigns the 'title' property from the request body to the new note document, or defaults to 'Untitled' if not provided.
       kind: req.body.kind === 'canvas' ? 'canvas' : 'text',
       content: content || {}, // Assigns the 'content' property from the request body to the new note document, or defaults to an empty object if not provided, to ensure content is always an object.
       ownerId: finalOwnerId, // Assigns the determined 'finalOwnerId' to the new note document, linking it to the correct user.
@@ -449,7 +461,7 @@ router.put('/:id', verifyToken, async (req, res) => { // Defines a PUT route han
 
     // Content edits (title/content/folder) require owner or editor access.
     if (canEditWithLevel(accessLevel)) {
-      if (title !== undefined) updateData.title = title;
+      if (title !== undefined) updateData.title = typeof title === 'string' ? title.trim().slice(0, 200) || 'Untitled' : 'Untitled';
       if (content !== undefined) {
         // A note with a live document is edited through the socket; `content` is
         // only a copy written by the live editor. A page loaded before live
@@ -498,6 +510,7 @@ router.put('/:id', verifyToken, async (req, res) => { // Defines a PUT route han
     }
 
     // Re-fetch so the response reflects any concurrent changes.
+    if (updateData.folderId !== undefined || updateData.permissions) accessChanged([note._id]);
     const updatedNote = await Note.findById(req.params.id).lean();
     res.json(noteFor(req.user.uid, updatedNote, { myAccess: accessLevel }));
   } catch (error) { // Catches any errors that occur within the try block.
@@ -538,6 +551,7 @@ router.post('/:id/share', verifyToken, async (req, res) => { // Invites a user (
       { $set: { [`permissions.${invitee.uid}`]: role } },
       { returnDocument: 'after', lean: true }
     );
+    accessChanged([note._id]);
     if (!isNew) return res.json(normalizeDoc(updated)); // only the role changed: nothing to announce
     announceShare(req.user.uid, [invitee.uid], `the note "${note.title || 'Untitled note'}"`, `/dashboard/notes?note=${note._id}`);
 
@@ -578,6 +592,7 @@ router.post('/:id/unshare', verifyToken, async (req, res) => { // Removes a user
       { returnDocument: 'after', lean: true }
     );
 
+    accessChanged([note._id]);
     res.json(normalizeDoc(updated));
   } catch (error) {
     res.status(500).json({ error: 'Failed to update note sharing' });
@@ -596,6 +611,7 @@ router.delete('/:id', verifyToken, async (req, res) => { // Defines a DELETE rou
     }
 
     await Note.findByIdAndDelete(req.params.id); // Asynchronously finds and deletes the note document from the 'notes' collection using its ID, removing the note itself.
+    accessChanged([note._id]);
     res.json({ message: 'Note deleted successfully' }); // Sends a JSON response with a success message, confirming that the note has been deleted.
   } catch (error) { // Catches any errors that occur within the try block.
     sendInternalError(res, error);

@@ -119,7 +119,7 @@ const ProjectDetails = lazyView(() => import('@/pages/ProjectDetails'));
 const ArchitectureView = lazyView(() => import('@/components/zlam/ArchitectureView'));
 const MobileTasks = lazyView(() => import('@/components/views/mobile/MobileTasks'));
 const MobileCalendar = lazyView(() => import('@/components/views/mobile/MobileCalendar'));
-const MobileNotes = lazyView(() => import('@/components/views/mobile/MobileNotes'));
+const NotesView = lazyView(() => import('@/components/notes/NotesView').then((module) => ({ default: module.NotesView })));
 const MobileMeet = lazyView(() => import('@/components/views/mobile/MobileMeet'));
 const SettingsView = lazyView(() => import('./SettingsView'));
 const ChatScreen = lazyView(() => import('@/components/chat/ChatScreen').then((module) => ({ default: module.ChatScreen })));
@@ -471,7 +471,7 @@ const MobileView = () => {
       case "Calendar":
         return <MobileCalendar currentUser={currentUser} />;
       case "Notes":
-        return <MobileNotes user={currentUser ? { uid: currentUser.uid, displayName: currentUser.displayName || undefined, email: currentUser.email || undefined, photoURL: currentUser.photoURL || undefined } : null} users={usersList} initialNoteId={linkedNoteId} />;
+        return <NotesView phone user={currentUser ? { uid: currentUser.uid, displayName: currentUser.displayName || undefined, email: currentUser.email || undefined, photoURL: currentUser.photoURL || undefined } : null} users={usersList} initialNoteId={linkedNoteId} />;
       case "Meet":
         return <MobileMeet currentUser={currentUser} usersList={usersList} />;
       case "Settings":

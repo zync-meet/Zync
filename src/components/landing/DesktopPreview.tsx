@@ -111,7 +111,52 @@ import MeetView from '@/components/views/MeetView';
 import SettingsView from '@/components/views/SettingsView';
 import GitHubActivity from '@/components/dashboard/GitHubActivity';
 import { NotesView } from '@/components/notes/NotesView';
+import type { Folder, Note } from '@/services/notesService';
 import mockDesigns from './previewDesigns.json';
+
+/** Made once, so that the notes do not look new each time. */
+const SAMPLE_NOTES: { folders: Folder[]; notes: Note[] } = {
+  folders: [
+          {
+            id: 'f1',
+            name: 'Personal',
+            ownerId: '1',
+            collaborators: [],
+            type: 'personal',
+            parentId: null,
+            color: '#4f46e5',
+          },
+          {
+            id: 'f2',
+            name: 'Zync Ideas',
+            ownerId: '1',
+            collaborators: ['2'],
+            type: 'team',
+            parentId: null,
+            color: '#4f46e5',
+          },
+        ],
+  notes: [
+          {
+            id: 'n1',
+            title: 'Brainstorming Session',
+            content: 'We need to revamp the dashboard component.',
+            folderId: 'f2',
+            ownerId: '1',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+          {
+            id: 'n2',
+            title: 'To-Do List',
+            content: '- Finish the preview mode\n- Push to master',
+            folderId: 'f1',
+            ownerId: '1',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+};
 
 const localizer = dateFnsLocalizer({
   format,
@@ -547,47 +592,7 @@ const DesktopPreview = () => {
     <div className="h-full w-full overflow-hidden bg-background">
       <NotesView
         user={{ uid: '1', displayName: mockName, email: mockEmail, photoURL: mockAvatar }}
-        isPreview={true}
-        mockFolders={[
-          {
-            id: 'f1',
-            name: 'Personal',
-            ownerId: '1',
-            collaborators: [],
-            type: 'personal',
-            parentId: null,
-            color: '#4f46e5',
-          },
-          {
-            id: 'f2',
-            name: 'Zync Ideas',
-            ownerId: '1',
-            collaborators: ['2'],
-            type: 'team',
-            parentId: null,
-            color: '#4f46e5',
-          },
-        ]}
-        mockNotes={[
-          {
-            id: 'n1',
-            title: 'Brainstorming Session',
-            content: 'We need to revamp the dashboard component.',
-            folderId: 'f2',
-            ownerId: '1',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          },
-          {
-            id: 'n2',
-            title: 'To-Do List',
-            content: '- Finish the preview mode\n- Push to master',
-            folderId: 'f1',
-            ownerId: '1',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          },
-        ]}
+        sample={SAMPLE_NOTES}
       />
     </div>
   );
