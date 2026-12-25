@@ -84,6 +84,7 @@ import {
   LayoutDashboard,
   Folder,
   FolderKanban,
+  Star,
   CheckSquare,
   Users,
   Calendar,
@@ -124,13 +125,15 @@ const NotesView = lazyView(() => import('@/components/notes/NotesView').then((mo
 const MeetView = lazyView(() => import('@/components/views/MeetView'));
 const SettingsView = lazyView(() => import('./SettingsView'));
 const ChatScreen = lazyView(() => import('@/components/chat/ChatScreen').then((module) => ({ default: module.ChatScreen })));
-const MyProjectsView = lazyView(() => import('./MyProjectsView'));
+const DesignView = lazyView(() => import('./DesignView'));
+const RepositoriesView = lazyView(() => import('./RepositoriesView'));
 
 /** The address of each tab, so that links and the back button work. */
 const TAB_PATHS: Record<string, string> = {
   Home: '/dashboard',
   'Projects': '/dashboard/workspace',
   'Repositories': '/dashboard/projects',
+  Design: '/dashboard/design',
   Calendar: '/dashboard/calendar',
   Tasks: '/dashboard/tasks',
   Notes: '/dashboard/notes',
@@ -186,6 +189,7 @@ const drawerItems = [
     { id: 'Projects', label: 'Projects', icon: FolderKanban },
     { id: 'Repositories', label: 'Repositories', icon: Github },
     { id: 'Calendar', label: 'Calendar', icon: Calendar },
+    { id: 'Design', label: 'Design', icon: Star },
     { id: 'Notes', label: 'Notes', icon: FileText },
     { id: 'Messages', label: 'Messages', icon: MessageSquare },
     { id: 'Activity', label: 'Activity', icon: Clock },
@@ -201,7 +205,9 @@ const drawerItems = [
         if (!location.pathname.startsWith(PROJECT_PATH)) { return <Workspace />; }
         return location.pathname.endsWith('/architecture') ? <ArchitectureView /> : <ProjectDetails />;
       case "Repositories":
-        return currentUser ? <MyProjectsView currentUser={currentUser} /> : null;
+        return currentUser ? <RepositoriesView /> : null;
+      case "Design":
+        return <DesignView />;
       case "Tasks":
         return currentUser ? <MobileTasks currentUser={currentUser} users={usersList} /> : null;
       case "Activity":

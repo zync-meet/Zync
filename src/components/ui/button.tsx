@@ -86,7 +86,7 @@ const buttonVariants = cva(
       variant: {
         default: "bg-foreground text-background hover:bg-foreground/90 shadow-md hover:shadow-lg hover:-translate-y-0.5",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-md hover:shadow-lg",
-        outline: "border border-border/20 bg-background/50 backdrop-blur-md text-foreground/80 hover:bg-accent hover:text-foreground",
+        outline: "border border-border bg-background/50 backdrop-blur-md text-foreground/80 hover:bg-accent hover:text-foreground",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "text-foreground/80 hover:bg-accent hover:text-foreground",
         link: "text-primary underline-offset-4 hover:underline",

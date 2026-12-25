@@ -123,7 +123,7 @@ describe('load shedding middleware', () => {
     const { loadSheddingMiddleware } = require(loadSheddingPath);
     const app = express();
     app.use('/api', loadSheddingMiddleware);
-    app.get('/api/design', (_req, res) => res.status(200).json({ ok: true }));
+    app.get('/api/inspiration', (_req, res) => res.status(200).json({ ok: true }));
 
     process.memoryUsage = jest.fn(() => ({
       rss: 800 * 1024 * 1024,
@@ -133,7 +133,7 @@ describe('load shedding middleware', () => {
       arrayBuffers: 0,
     }));
 
-    const res = await request(app).get('/api/design');
+    const res = await request(app).get('/api/inspiration');
     expect(res.status).toBe(503);
     expect(res.headers['retry-after']).toBeDefined();
     expect(res.body.reason).toBe('load_shedding');

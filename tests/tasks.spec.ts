@@ -93,8 +93,11 @@ test('the board: drag a card with the mouse and with the keyboard', async ({ bro
 
   await column('Ready').getByRole('button', { name: /Dig/ }).focus();
   await app.keyboard.press('Space');
-  await app.keyboard.press('ArrowRight');
-  await expect(column('Active').getByText('Dig')).toBeVisible();
+  // A key that comes before the board has measured its columns does nothing; no person is that fast.
+  await expect(async () => {
+    await app.keyboard.press('ArrowRight');
+    await expect(column('Active').getByText('Dig')).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await app.keyboard.press('Space');
   await expect.poll(async () => (await ana.api('GET', '/projects'))[0].steps[0].tasks.map((task: any) => `${task.title} ${task.status}`).sort())
     .toEqual(['Dig Active', 'Water Done']);

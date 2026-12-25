@@ -167,7 +167,7 @@ const ActivityView = lazyView(() => import('./ActivityView'));
 const Workspace = lazyView(() => import('@/components/workspace/Workspace'));
 const SettingsView = lazyView(() => import('./SettingsView'));
 const DesignView = lazyView(() => import('./DesignView'));
-const MyProjectsView = lazyView(() => import('./MyProjectsView'));
+const RepositoriesView = lazyView(() => import('./RepositoriesView'));
 const CalendarView = lazyView(() => import('./CalendarView'));
 const DashboardView = lazyView(() => import('./DashboardView'));
 const PeopleView = lazyView(() => import('./PeopleView'));
@@ -467,7 +467,7 @@ const sectionToPath: Record<string, string> = {
         return <Workspace />;
 
       case 'Repositories':
-        return <MyProjectsView currentUser={currentUser} />;
+        return <RepositoriesView />;
 
       case 'Calendar':
         return <CalendarView currentUser={currentUser} />;

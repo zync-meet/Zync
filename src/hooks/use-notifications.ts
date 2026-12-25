@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiRequest } from '@/lib/api-request';
 import { useRefreshTeams } from '@/hooks/useTeams';
@@ -28,6 +29,7 @@ interface Inbox {
 export const useNotifications = (uid: string | undefined, onOpen: (link: string) => void) => {
   const [inbox, setInbox] = useState<Inbox | null>(null);
   const [failed, setFailed] = useState(false);
+  const queryClient = useQueryClient();
   const refreshTeams = useRefreshTeams();
   const openRef = useRef(onOpen);
   openRef.current = onOpen;
@@ -86,6 +88,10 @@ export const useNotifications = (uid: string | undefined, onOpen: (link: string)
     socket.on('teams-changed', refreshTeams);
     socket.on('notification', (item: NotificationItem) => {
       reload();
+      if (item.type.startsWith('meeting')) {
+        queryClient.invalidateQueries({ queryKey: ['meetings'] });
+        queryClient.invalidateQueries({ queryKey: ['calendar'] });
+      }
       // Chat has its own pop-up.
       if (item.type === 'chat') {return;}
       toast(item.title, {
@@ -99,7 +105,7 @@ export const useNotifications = (uid: string | undefined, onOpen: (link: string)
     return () => {
       socket.disconnect();
     };
-  }, [uid, reload, open, refreshTeams]);
+  }, [uid, reload, open, refreshTeams, queryClient]);
 
   return {
     items: inbox?.items || [],

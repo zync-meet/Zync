@@ -34,14 +34,61 @@ const AI_ANSWERS = {
     ],
   },
 };
-const standInForAi = () => {
+const aiAnswer = (body) => {
+  if (JSON.stringify(body.messages).includes('AI-IS-DOWN')) throw new Error('stand-in: down');
+  const [field] = Object.keys(body.response_format.json_schema.schema.properties);
+  return { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(AI_ANSWERS[field]) } }] };
+};
+
+/** Two repositories on GitHub for everyone who connects. The name of a token decides how GitHub treats it. */
+const reposOf = new Map();
+const newRepos = () =>
+  ['garden-app', 'old-notes'].map((name, index) => ({
+    id: index + 1,
+    name,
+    owner: { login: 'octo-gardener', avatar_url: '' },
+    html_url: `https://github.com/octo-gardener/${name}`,
+    description: index ? '' : 'Plans for the garden',
+    homepage: null,
+    topics: index ? [] : ['plants'],
+    language: 'TypeScript',
+    stargazers_count: index,
+    forks_count: 0,
+    visibility: index ? 'private' : 'public',
+    updated_at: new Date(Date.now() - index * 86_400_000).toISOString(),
+    permissions: { admin: true },
+  }));
+const githubAnswer = (method, path, token, body) => {
+  if (path === '/user') return { login: 'octo-gardener' };
+  if (token.includes('expired')) return 401;
+  if (path.startsWith('/user/repos')) {
+    if (!reposOf.has(token)) reposOf.set(token, newRepos());
+    return reposOf.get(token);
+  }
+  const repo = reposOf.get(token)?.find(({ name }) => path.startsWith(`/repos/octo-gardener/${name}`));
+  if (repo && method === 'patch') return Object.assign(repo, body);
+  if (repo && method === 'put' && path.endsWith('/topics')) return Object.assign(repo, { topics: body.names });
+  if (path.endsWith('/events?per_page=30')) return [];
+  if (path === '/graphql') return { data: { user: { contributionsCollection: { contributionCalendar: { weeks: [] } } } } };
+  if (path.startsWith('/users/')) return { login: 'octo-gardener', name: 'Octo Gardener', public_repos: 2, followers: 3, following: 1 };
+  return 404;
+};
+
+/** Answers for GitHub and the AI. Every other request of the server goes where it should. */
+const standInForOthers = () => {
   const axios = load('axios');
-  const post = axios.post.bind(axios);
-  axios.post = async (url, body, options) => {
-    if (!String(url).includes('groq')) return post(url, body, options);
-    if (JSON.stringify(body.messages).includes('AI-IS-DOWN')) throw new Error('stand-in: down');
-    const [field] = Object.keys(body.response_format.json_schema.schema.properties);
-    return { data: { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(AI_ANSWERS[field]) } }] } };
+  const send = axios.getAdapter(axios.defaults.adapter);
+  axios.defaults.adapter = async (config) => {
+    const { host, pathname, search } = new URL(config.url);
+    const isGitHub = host === 'api.github.com';
+    if (!isGitHub && !host.includes('groq')) return send(config);
+    const body = config.data ? JSON.parse(config.data) : null;
+    const token = String(config.headers.Authorization).replace('Bearer ', '');
+    const data = isGitHub ? githubAnswer(config.method, pathname + search, token, body) : aiAnswer(body);
+    const status = typeof data === 'number' ? data : 200;
+    const response = { status, data: status === 200 ? data : { message: 'refused' }, headers: {}, config };
+    if (status === 200) return response;
+    throw new axios.AxiosError(`stand-in: ${status}`, 'ERR_BAD_REQUEST', config, null, response);
   };
 };
 
@@ -77,7 +124,7 @@ const start = async () => {
   };
   replace('./services/mailer.js', { listOf, sendToAny, sendZyncEmail, supportAddresses });
   replace('./services/googleMeet.js', { createInstantMeet: async () => 'https://meet.google.com/abc-defg-hij' });
-  standInForAi();
+  standInForOthers();
   http
     .createServer((request, response) => {
       response.setHeader('Content-Type', 'application/json');

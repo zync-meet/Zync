@@ -63,11 +63,10 @@ const CSP_DIRECTIVES = {
     'blob:',
     'https://ui-avatars.com',
     'https://res.cloudinary.com',
-    // Pictures of the Design page, by the sites in scraperService.js.
+    // Pictures of the Design page, by the sites in designCollection.js.
     'https://cdn.dribbble.com',
     'https://r2.siteinspire.com',
     'https://cdn.lapa.ninja',
-    'https://cdn.godly.website',
     'https://assets.awwwards.com',
   ],
   'style-src': [

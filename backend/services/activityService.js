@@ -25,7 +25,7 @@ const addMinute = async (uid, rawDay) => {
   const mine = { userId: uid, eventType: 'session' };
   if (!(await Session.exists({ ...mine, endTime: { $gte: new Date(now - SAME_MINUTE_MS) } }))) {
     await Session.updateOne(
-      { ...mine, date },
+      { ...mine, date: { $eq: date } },
       { $inc: { activeDuration: MINUTE }, $set: { endTime: now }, $setOnInsert: { startTime: now } },
       { upsert: true, setDefaultsOnInsert: false }
     );

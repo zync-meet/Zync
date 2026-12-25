@@ -1,6 +1,7 @@
 const axios = require('axios');
 const Project = require('../models/Project');
 const User = require('../models/User');
+const cache = require('../utils/cache');
 const { getInstallationOctokit, invalidateInstallationCaches } = require('../utils/githubInstallation');
 const { decryptToken } = require('../utils/githubToken');
 const { invalidateProjectCache } = require('../utils/projectCache');
@@ -181,16 +182,91 @@ const cleanTopics = (value) => {
   return value;
 };
 
+const cleanDetails = (input = {}) => ({
+  about: { description: oneLine(input.description), homepage: cleanWebsite(input.homepage) },
+  topics: cleanTopics(input.topics || []),
+});
+
 /** Changes what GitHub shows about the repository. */
 const updateRepo = async (project, input) => {
-  const about = { description: oneLine(input.description), homepage: cleanWebsite(input.homepage) };
-  const topics = cleanTopics(input.topics || []);
+  const { about, topics } = cleanDetails(input);
   const github = await asApp(project);
   try {
     await github('PATCH /repos/{owner}/{repo}', about);
     await github('PUT /repos/{owner}/{repo}/topics', { names: topics });
   } catch (error) {
     throw new RequestError(502, `GitHub did not save this. ${reasonOf(error)}`);
+  }
+};
+
+const LIST_SECONDS = 300;
+const REPOS_PER_PAGE = 100;
+/** Enough for nearly everyone; the answer says when there are more. */
+const MAX_PAGES = 5;
+const listKey = (uid) => `gh:repos:${uid}`;
+
+/** What every request with a person's own token has to do when GitHub no longer accepts it. */
+const connectAgain = async (uid) => {
+  await User.updateOne({ uid }, { $set: { 'githubIntegration.connected': false } });
+  await cache.invalidate(`user:me:${uid}`);
+  return new RequestError(409, 'GitHub no longer lets Zync in. Please connect GitHub again.');
+};
+
+const loadPerson = (uid) => User.findOne({ uid }).select('uid githubIntegration').lean();
+
+/** All repositories a person can see on GitHub, those with the newest changes first. */
+const listRepos = async (uid) => {
+  const kept = await cache.getJson(listKey(uid));
+  if (kept) return kept;
+  const github = asPerson(await loadPerson(uid));
+  const repos = [];
+  let more = true;
+  try {
+    for (let number = 1; more && number <= MAX_PAGES; number += 1) {
+      const { data } = await github('get', `/user/repos?sort=updated&per_page=${REPOS_PER_PAGE}&page=${number}`);
+      repos.push(...data);
+      more = data.length === REPOS_PER_PAGE;
+    }
+  } catch (error) {
+    if (error.response?.status === 401) throw await connectAgain(uid);
+    throw new RequestError(502, `Your repositories could not be loaded. ${reasonOf(error)}`);
+  }
+  const result = {
+    more,
+    repos: repos.map((repo) => ({
+      id: repo.id,
+      name: repo.name,
+      owner: repo.owner.login,
+      ownerPicture: repo.owner.avatar_url,
+      url: repo.html_url,
+      description: repo.description || '',
+      homepage: repo.homepage || '',
+      topics: repo.topics || [],
+      language: repo.language,
+      stars: repo.stargazers_count,
+      forks: repo.forks_count,
+      visibility: repo.visibility,
+      updatedAt: repo.updated_at,
+      canEdit: Boolean(repo.permissions?.admin),
+    })),
+  };
+  cache.setJson(listKey(uid), result, LIST_SECONDS);
+  return result;
+};
+
+/** Changes what GitHub shows about a repository, with the person's own rights there. */
+const updateOwnRepo = async (uid, owner, name, input) => {
+  const { about, topics } = cleanDetails(input);
+  const github = asPerson(await loadPerson(uid));
+  const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
+  try {
+    await github('patch', path, about);
+    await github('put', `${path}/topics`, { names: topics });
+  } catch (error) {
+    if (error.response?.status === 401) throw await connectAgain(uid);
+    throw new RequestError(502, `GitHub did not save this. ${reasonOf(error)}`);
+  } finally {
+    await cache.invalidate(listKey(uid));
   }
 };
 
@@ -230,4 +306,6 @@ const checkRepos = async (uid) => {
   return changed.includes(true);
 };
 
-module.exports = { addPlanFiles, checkRepos, createRepo, giveAccess, listAccess, planFiles, readRepoDetails, updateRepo };
+module.exports = {
+  addPlanFiles, checkRepos, createRepo, giveAccess, listAccess, listRepos, planFiles, readRepoDetails, updateOwnRepo, updateRepo,
+};

@@ -82,7 +82,6 @@ const ALLOWLIST_PATH_PREFIXES = ['/api/auth', '/api/sessions', '/api/chat'];
 const DEFAULT_HEAVY_PATH_PREFIXES = [
   '/api/github-app/webhook',
   '/api/webhooks/github',
-  '/api/design',
   '/api/inspiration',
 ];
 
