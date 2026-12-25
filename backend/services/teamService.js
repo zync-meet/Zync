@@ -5,9 +5,9 @@ const Team = require('../models/Team');
 const User = require('../models/User');
 const { deleteCloudinaryAsset } = require('./cloudinaryService');
 const { sendZyncEmail } = require('./mailer');
-const { notify } = require('./notificationService');
+const { emit, notify } = require('./notificationService');
 const { checkPin } = require('./securityPin');
-const { listActivity, recordActivity } = require('./teamActivity');
+const { listActivity, recordActivity, tellTeam } = require('./teamActivity');
 const cache = require('../utils/cache');
 const { escapeHtml } = require('../utils/emailTemplates');
 const { normalizeDoc, normalizeDocs } = require('../utils/normalize');
@@ -126,6 +126,7 @@ const requestToJoin = async (uid, inviteCode) => {
   const user = await User.findOne({ uid }).lean();
   if (!user) throw new RequestError(404, 'User not found');
   await Team.updateOne({ _id: team._id }, { $addToSet: { pendingMembers: uid } });
+  await tellTeam(team._id, uid);
   notify({
     userIds: [team.ownerId, ...(team.admins || [])],
     type: 'team-request',
@@ -294,6 +295,7 @@ const remove = async (teamId, uid, pin) => {
   await Activity.deleteMany({ teamId: String(teamId) });
   if (team.logoId) await deleteCloudinaryAsset(team.logoId);
   await refreshPeople(team.members, uid);
+  team.members.forEach((member) => emit(member, 'teams-changed', {}));
 };
 
 const activity = async (teamId, uid, page) => {

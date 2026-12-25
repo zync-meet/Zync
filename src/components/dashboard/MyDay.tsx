@@ -50,7 +50,7 @@ const ROW = 'flex items-center justify-between gap-3 rounded-lg p-2 text-sm hove
 export const MyDay = ({ currentUser }: { currentUser: User }) => {
   const { data: me } = useMe();
   const { data: projects = [], isLoading, isError, refetch } = useProjects();
-  const { meetings, isLoading: meetingsLoading, isError: meetingsFailed, reload } = useMeetings(currentUser.uid);
+  const { meetings, isLoading: meetingsLoading, error: meetingsFailed, reload } = useMeetings(currentUser.uid);
 
   const name = (me?.displayName || currentUser.displayName || '').split(' ')[0];
   const mine = flattenTasks(projects).filter((task) => task.assignedTo === currentUser.uid && task.status !== 'Done').sort(bySoonest);
@@ -74,7 +74,7 @@ export const MyDay = ({ currentUser }: { currentUser: User }) => {
             </Link>
           ))}
         </Section>
-        <Section icon={CalendarDays} title="Meetings" all="/dashboard/meet" loading={meetingsLoading} failed={meetingsFailed} retry={reload} empty="No meetings planned.">
+        <Section icon={CalendarDays} title="Meetings" all="/dashboard/meet" loading={meetingsLoading} failed={!!meetingsFailed} retry={reload} empty="No meetings planned.">
           {coming.slice(0, SHOWN).map((meeting) => (
             <div key={meeting.id} className={ROW}>
               <span className="min-w-0"><span className="block truncate font-medium">{meeting.title}</span><span className="block text-xs text-muted-foreground">{formatMeetingTime(meeting.startTime, meeting.endTime)}</span></span>

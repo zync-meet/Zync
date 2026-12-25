@@ -129,7 +129,7 @@ const notifyPeople = async (meeting, uids, type, title) => {
       return notify({
         userIds: [user.uid],
         type,
-        title,
+        title: `${meeting.organizerName} ${title}`,
         body: `${meeting.title}: ${when.date}, ${when.time}`,
         link: MEET_LINK,
         actorId: meeting.organizerId,
@@ -148,9 +148,9 @@ const announce = (meeting, uids, { type, title, subject, cancelled }) => {
   inBackground(emailPeople(meeting, uids, { subject, cancelled }));
 };
 
-const INVITED = { type: 'meeting-invite', title: 'Meeting invitation', subject: 'Invitation' };
-const CHANGED = { type: 'meeting-updated', title: 'Meeting changed', subject: 'Updated' };
-const CANCELLED = { type: 'meeting-cancelled', title: 'Meeting cancelled', subject: 'Cancelled', cancelled: true };
+const INVITED = { type: 'meeting-invite', title: 'invited you to a meeting', subject: 'Invitation' };
+const CHANGED = { type: 'meeting-updated', title: 'changed a meeting', subject: 'Updated' };
+const CANCELLED = { type: 'meeting-cancelled', title: 'cancelled a meeting', subject: 'Cancelled', cancelled: true };
 
 const createMeeting = async (fields) => {
   const meeting = (await Meeting.create(fields)).toObject();

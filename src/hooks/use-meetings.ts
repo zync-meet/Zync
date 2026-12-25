@@ -7,7 +7,7 @@ import { useConfirm } from '@/hooks/use-confirm';
 export const useMeetings = (uid: string | undefined, enabled = true) => {
   const queryClient = useQueryClient();
   const { confirm } = useConfirm();
-  const { data: meetings = [], isLoading, isError, refetch } = useQuery({
+  const { data: meetings = [], isLoading, error, isFetching, refetch } = useQuery({
     queryKey: ['meetings', uid],
     queryFn: () => fetchMeetings(uid!),
     enabled: enabled && !!uid,
@@ -39,5 +39,5 @@ export const useMeetings = (uid: string | undefined, enabled = true) => {
     reload();
   };
 
-  return { meetings, isLoading, isError, reload, remove };
+  return { meetings, isLoading, error, busy: isFetching, reload, remove };
 };

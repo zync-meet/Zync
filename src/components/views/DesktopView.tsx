@@ -147,13 +147,13 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { useUnreadChats } from '@/hooks/useChats';
 import { directChatId } from '@/lib/chat';
-import TeamGateway from './TeamGateway';
 import { usePresence } from '@/hooks/usePresence';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useSectionTransitionLoader } from '@/loading/useSectionTransitionLoader';
 
 import { useGitHubInstallation } from '@/hooks/use-github-installation';
+import { useContacts, useTeams } from '@/hooks/useTeams';
 import { useMe } from '@/hooks/useMe';
 import { useTaskUpdates } from '@/hooks/use-task-updates';
 
@@ -213,7 +213,7 @@ const DesktopView = ({ isPreview = false }: { isPreview?: boolean }) => {
 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isLocked, setIsLocked] = useState(true);
-  const [usersList, setUsersList] = useState<any[]>([]);
+  const usersList = useContacts(!isPreview);
 
   const toggleSidebar = () => {
     setIsCollapsed(prev => !prev);
@@ -370,8 +370,8 @@ const sectionToPath: Record<string, string> = {
   const [activityLogs, setActivityLogs] = useState<any[]>([]);
   const [leaderTasks, setLeaderTasks] = useState<any[]>([]);
   const [teamSessions, setTeamSessions] = useState<any[]>([]);
-  const [ownedTeams, setOwnedTeams] = useState<any[]>([]);
-  const [myTeams, setMyTeams] = useState<any[]>([]);
+  const { data: myTeams = [] } = useTeams(!isPreview);
+  const ownedTeams = myTeams.filter((team) => team.ownerId === currentUser?.uid);
   const activityFetchLastRunRef = useRef(0);
 
   const buildActivityLogTasks = (projects: any[]) => {
@@ -567,58 +567,6 @@ const sectionToPath: Record<string, string> = {
   }, [activeSection, currentUser, isPreview, usersList]);
 
   // Global fetch for teams so `canViewActivityLog` is accurate even when on other pages
-  useEffect(() => {
-    if (!currentUser || isPreview) {
-      return;
-    }
-    
-    let cancelled = false;
-    const fetchTeams = async () => {
-      try {
-        const token = await currentUser.getIdToken();
-        const [ownedTeamsRes, myTeamsRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/api/teams/owned`, { headers: { Authorization: `Bearer ${token}` } }),
-          fetch(`${API_BASE_URL}/api/teams/mine`, { headers: { Authorization: `Bearer ${token}` } }),
-        ]);
-
-        if (cancelled) {
-          return;
-        }
-
-        if (ownedTeamsRes.ok) {
-          const teamsData = await ownedTeamsRes.json();
-          setOwnedTeams(Array.isArray(teamsData) ? teamsData : []);
-        }
-        
-        if (myTeamsRes.ok) {
-          const myTeamsData = await myTeamsRes.json();
-          const normalizedMyTeams = Array.isArray(myTeamsData) ? myTeamsData : [];
-          setMyTeams(normalizedMyTeams);
-
-          if (!ownedTeamsRes.ok) {
-            const ownerTeamsFromMine = normalizedMyTeams.filter((team: any) => {
-              const owner =
-                team?.ownerId ||
-                team?.ownerUid ||
-                team?.leaderId ||
-                team?.createdBy ||
-                team?.createdByUid;
-              return owner === currentUser.uid;
-            });
-            setOwnedTeams(ownerTeamsFromMine);
-          }
-        }
-      } catch (err) {
-        console.error('Failed to fetch teams for activity log visibility:', err);
-      }
-    };
-
-    fetchTeams();
-    
-    return () => {
-      cancelled = true;
-    };
-  }, [currentUser, isPreview]);
 
   const handleDeleteLog = async (logId: string) => {
     if (!currentUser) {
@@ -711,44 +659,6 @@ const sectionToPath: Record<string, string> = {
     }
   }, [userData]);
 
-  useEffect(() => {
-    if (
-      (activeSection === 'People' ||
-        activeSection === 'Notes' ||
-        activeSection === 'Chat' ||
-        activeSection === 'Meet' ||
-        activeSection === 'Tasks' ||
-        activeSection === 'Activity log') &&
-      !isPreview
-    ) {
-      const fetchUsers = async () => {
-        try {
-          if (!currentUser) {
-            return;
-          }
-          const token = await currentUser.getIdToken();
-          const response = await fetch(`${API_BASE_URL}/api/users`, {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          });
-          if (response.ok) {
-            const data = await response.json();
-            setUsersList(Array.isArray(data) ? data : []);
-          } else {
-            const errData = await response.json().catch(() => ({}));
-            console.error(
-              `Error fetching users: ${response.status} ${response.statusText}`,
-              errData
-            );
-          }
-        } catch (error) {
-          console.error('Error fetching users:', error);
-        }
-      };
-      fetchUsers();
-    }
-  }, [activeSection, isPreview, currentUser]);
 
   const [isGenerating, setIsGenerating] = useState(false);
 
@@ -851,7 +761,7 @@ const sectionToPath: Record<string, string> = {
             userStatuses={userStatuses}
             onChat={handleChat}
             onMessages={() => handleSectionChange('Chat')}
-            isPreview={isPreview}
+            quickChat
           />
         );
 
@@ -898,7 +808,7 @@ const sectionToPath: Record<string, string> = {
 
       case 'Meet':
         return (
-          <MeetView currentUser={currentUser} usersList={usersList} userStatuses={userStatuses} />
+          <MeetView uid={currentUser?.uid} users={usersList} />
         );
 
       case 'Design':
@@ -1161,7 +1071,7 @@ const sectionToPath: Record<string, string> = {
 
 
 
-              {userMeError && !isPreview && (
+              {userMeError && !userData && !isPreview && (
                 <div className="px-4 pt-3 shrink-0 z-30">
                   <Alert className="border-destructive/40 bg-destructive/10 text-foreground">
                     <WifiOff className="h-4 w-4 text-destructive" />
