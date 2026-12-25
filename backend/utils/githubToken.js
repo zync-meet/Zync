@@ -12,7 +12,7 @@ const decryptToken = (ciphertext) => {
   try {
     return CryptoJS.AES.decrypt(ciphertext, key()).toString(CryptoJS.enc.Utf8) || null;
   } catch (error) {
-    console.error('Token decryption failed:', error.message);
+    console.error('Token decryption failed:', error);
     return null;
   }
 };

@@ -24,7 +24,7 @@ const audienceOf = async (uid) => {
     people.delete(uid);
     return [...people];
   } catch (error) {
-    console.error('[PresenceSocket] Could not load people:', error.message);
+    console.error('[PresenceSocket] Could not load people:', error);
     return [];
   }
 };

@@ -179,7 +179,7 @@ async function checkUploadQuota(uid) {
     if (count > DAILY_UPLOAD_LIMIT) {return { ok: false, count };}
     return { ok: true, count };
   } catch (err) {
-    console.error('[upload] quota check failed:', err.message);
+    console.error('[upload] quota check failed:', err);
     return { ok: true }; // fail-open; do not block legitimate users on Redis hiccup
   }
 }

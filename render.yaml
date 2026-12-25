@@ -33,4 +33,5 @@ services:
       #   CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET,
       #   GROQ_API_KEY, GEMINI_API_KEY_SECONDARY,
       #   KILO_CODE_GATEWAY_URL, KILO_CODE_GATEWAY_API_KEY,
+      #   SENTRY_DSN (optional, docs/guides/ERROR_REPORTS.md),
       #   FRONTEND_URL (set to your Vercel app URL)

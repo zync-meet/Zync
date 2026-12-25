@@ -73,8 +73,12 @@
  * @license AGPL-3.0-only
  * ============================================================================
  */
+require('dotenv').config({ quiet: true });
+const errorReports = require('./utils/errorReports');
+const { takeOverConsole, requestContext } = require('./utils/logger');
+takeOverConsole();
+const reporting = errorReports.start();
 const express = require('express');
-require('dotenv').config();
 const mongoose = require('mongoose');
 const cors = require('cors');
 const fs = require('fs');
@@ -82,7 +86,6 @@ const path = require('path');
 const http = require('http');
 const { Server } = require('socket.io');
 const { createRateLimiters } = require('./config/rateLimit');
-require('dotenv').config();
 const { loadSheddingMiddleware } = require('./middleware/loadShedding');
 const { connectWithRetry, requireDb, stopRetrying } = require('./utils/database');
 const { drain } = require('./utils/shutdown');
@@ -174,6 +177,7 @@ const architectureAgentRoutes = require('./routes/architectureAgentRoutes');
 const { createSecurityMiddleware } = require('./config/csp');
 const errorHandler = require('./middleware/errorHandler');
 
+app.use(requestContext);
 app.use(createSecurityMiddleware());
 
 // gzip/deflate responses (project trees, notes and the inspiration list are large JSON).
@@ -308,6 +312,7 @@ const startServer = (port) => {
   server.once('error', onError);
 
   const listenPort = Number(port) || 5000;
+  console.log(`Error reports are ${reporting ? 'on' : 'off (SENTRY_DSN is not set)'}`);
   console.log(
     `Binding HTTP server on 0.0.0.0:${listenPort} (PORT=${process.env.PORT || '(unset)'})`
   );
@@ -327,7 +332,7 @@ server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
 
 let shuttingDown = false;
-const shutdown = async (signal) => {
+const shutdown = async (signal, exitCode = 0) => {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`[Shutdown] ${signal} received, draining...`);
@@ -338,14 +343,22 @@ const shutdown = async (signal) => {
     await drain({ io, server, save: require('./services/noteDocStore').flushAll });
     console.log('[Shutdown] Everything is saved');
     await mongoose.disconnect().catch(() => {});
+  } catch (error) {
+    console.error('[Shutdown] Could not save everything:', error);
   } finally {
-    process.exit(0);
+    await errorReports.flush();
+    process.exit(exitCode);
   }
 };
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('unhandledRejection', (reason) => {
   console.error('[Process] Unhandled promise rejection:', reason);
+});
+// Nobody knows what still works after this, so save the open notes and let Render start anew.
+process.on('uncaughtException', (error) => {
+  console.error('[Process] Uncaught exception, stopping:', error);
+  shutdown('uncaughtException', 1);
 });
 
 app.use(errorHandler);

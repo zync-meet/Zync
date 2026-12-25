@@ -63,7 +63,7 @@ const notify = async ({ userIds, type, title, body = '', link = null, actorId = 
           await sendPushNotification(uid, { title: fields.title, body: fields.body, data: { type, link: link || '' } });
         }
       } catch (err) {
-        console.error('[Notifications] Could not notify:', err.message);
+        console.error('[Notifications] Could not notify:', err);
       }
     })
   );
@@ -79,7 +79,7 @@ const markGroupRead = async (userId, groupKey) => {
     );
     if (result.modifiedCount > 0) emit(userId, 'notifications-changed', {});
   } catch (err) {
-    console.error('[Notifications] Could not mark as read:', err.message);
+    console.error('[Notifications] Could not mark as read:', err);
   }
 };
 

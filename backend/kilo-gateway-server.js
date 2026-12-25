@@ -34,13 +34,17 @@
  */
 
 'use strict';
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
+if (require.main === module) {
+  require('./utils/logger').takeOverConsole();
+  require('./utils/errorReports').start();
+}
 
 const express    = require('express');
 const http       = require('http');
 const cors       = require('cors');
 const helmet     = require('helmet');
-const rateLimit  = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const mongoose   = require('mongoose');
 const { connectWithRetry, requireDb, dbStatus } = require('./utils/database');
 
@@ -134,7 +138,7 @@ app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 // ─── Error handler ────────────────────────────────────────────────────────────
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, _next) => {
-  console.error('[kilo-gateway] Unhandled error:', err.message);
+  console.error('[kilo-gateway] Unhandled error:', err);
   res.status(500).json({ error: 'Internal server error' });
 });
 

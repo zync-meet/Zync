@@ -219,7 +219,7 @@ router.post('/connect', verifyToken, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error connecting GitHub:', error.message);
+    console.error('Error connecting GitHub:', error);
     if (error.response && error.response.status === 401) {
       return res.status(401).json({ message: 'Invalid GitHub access token' });
     }
@@ -255,7 +255,7 @@ router.delete('/disconnect', verifyToken, async (req, res) => {
     await cache.invalidate(`user:me:${uid}`);
     res.json({ message: 'GitHub disconnected successfully' });
   } catch (error) {
-    console.error('Error disconnecting GitHub:', error.message);
+    console.error('Error disconnecting GitHub:', error);
     res.status(500).json({ message: 'Failed to disconnect GitHub' });
   }
 });
@@ -330,7 +330,7 @@ router.post('/callback', verifyToken, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error in GitHub OAuth callback:', error.message);
+    console.error('Error in GitHub OAuth callback:', error);
     res.status(500).json({ message: 'Failed to complete GitHub authentication' });
   }
 });
@@ -393,7 +393,7 @@ router.get('/repos', verifyToken, async (req, res) => {
     res.json(result);
 
   } catch (error) {
-    console.error('Error fetching GitHub repos:', error.message);
+    console.error('Error fetching GitHub repos:', error);
 
     if (error.response && error.response.status === 401) {
       const user = await User.findOne({ uid }).lean();
@@ -632,7 +632,7 @@ router.get('/user-repos', verifyToken, async (req, res) => {
 
       // Unresolved for transient reasons: do NOT claim "not installed" and do
       // NOT touch the stored installation id.
-      console.error('Could not resolve GitHub installation for user:', err.message);
+      console.error('Could not resolve GitHub installation for user:', err);
       return res.status(503).json({
         message: 'Could not reach GitHub right now. Please try again.',
         transient: true,
@@ -666,7 +666,7 @@ router.get('/user-repos', verifyToken, async (req, res) => {
           });
         }
 
-        console.error('Error fetching repositories from GitHub after retry:', retryErr.message);
+        console.error('Error fetching repositories from GitHub after retry:', retryErr);
         return res.status(503).json({
           message: 'Failed to fetch repositories from GitHub. Please try again.',
           transient: true,
@@ -736,7 +736,7 @@ router.get('/stats', verifyToken, async (req, res) => {
     cache.setJson(`gh:stats:${uid}`, stats, 600);
     res.json(stats);
   } catch (error) {
-    console.error('Error fetching GitHub stats:', error.message);
+    console.error('Error fetching GitHub stats:', error);
     res.status(500).json({ message: 'Failed to fetch GitHub stats' });
   }
 });
@@ -790,7 +790,7 @@ router.get('/events', verifyToken, async (req, res) => {
     cache.setJson(`gh:events:${uid}`, events, 60);
     res.json(events);
   } catch (error) {
-    console.error('Error fetching GitHub events:', error.message);
+    console.error('Error fetching GitHub events:', error);
     res.status(500).json({ message: 'Failed to fetch GitHub events' });
   }
 });
@@ -870,7 +870,7 @@ router.get('/contributions', verifyToken, async (req, res) => {
     cache.setJson(cacheKey, contributions, 1800);
     res.json(contributions);
   } catch (error) {
-    console.error('Error fetching contributions:', error.message);
+    console.error('Error fetching contributions:', error);
     res.status(500).json({ message: 'Failed to fetch contribution data' });
   }
 });

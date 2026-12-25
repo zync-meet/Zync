@@ -160,7 +160,7 @@ module.exports = (io) => {
     });
 
     if (isDbReady()) {
-      catchUpDeliveries(uid).catch((error) => console.error('[ChatSocket] delivery catch-up error:', error.message));
+      catchUpDeliveries(uid).catch((error) => console.error('[ChatSocket] delivery catch-up error:', error));
     }
   });
 };

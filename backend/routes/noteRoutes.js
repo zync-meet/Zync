@@ -553,7 +553,7 @@ router.post('/:id/share', verifyToken, async (req, res) => { // Invites a user (
         appUrl: process.env.FRONTEND_URL || '',
       }),
       `${ownerName} shared the note "${note.title || 'Untitled note'}" with you on Zync.`
-    ).catch((err) => console.error('Failed to send note-share email:', err.message));
+    ).catch((err) => console.error('Failed to send note-share email:', err));
 
     res.json(normalizeDoc(updated));
   } catch (error) {

@@ -253,7 +253,7 @@ const send = async (uid, chatId, input = {}) => {
 
   const result = toClient(message);
   emit(chat.members, 'new-message', result);
-  announce(chat, result).catch((error) => console.error('[Chat] Could not notify:', error.message));
+  announce(chat, result).catch((error) => console.error('[Chat] Could not notify:', error));
   return result;
 };
 

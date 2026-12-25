@@ -118,7 +118,7 @@ const getInstallationAccessToken = async (installationId) => { // WHAT: Defines 
         );
         return response.data.token; // WHAT: Returns the generated token from the response. WHY: Provides the caller with the token needed to make API calls as the installation.
     } catch (error) { // WHAT: Catches any errors from the axios request. WHY: Prevents the application from crashing and allows for error logging.
-        console.error('Error fetching installation token:', error.response?.data || error.message); // WHAT: Logs the error details. WHY: Useful for debugging API failures, falling back to message if no response data exists.
+        console.error('Error fetching installation token:', error); // WHAT: Logs the error details. WHY: Useful for debugging API failures, falling back to message if no response data exists.
         throw error; // WHAT: Rethrows the error. WHY: Allows the calling function to handle the failure appropriately.
     }
 };

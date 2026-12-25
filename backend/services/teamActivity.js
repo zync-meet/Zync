@@ -20,7 +20,7 @@ const recordActivity = async (teamId, actorId, action, { targetId = null, detail
       metadata: detail ? { detail: String(detail).slice(0, 200) } : {},
     });
   } catch (error) {
-    console.error('[TeamActivity] Could not record:', error.message);
+    console.error('[TeamActivity] Could not record:', error);
   }
 };
 

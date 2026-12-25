@@ -255,7 +255,7 @@ const push = async ({ app, projectId, taskId, fields }) => {
 /** Sends changed task fields to the Issue in the background. A failure is saved on the task. */
 const pushToIssue = ({ app, project, taskId, fields = [] }) =>
   inOrder(taskId, () => push({ app, projectId: project._id, taskId, fields })).catch((error) =>
-    console.error('[issues] Could not save the result of a push:', error.message)
+    console.error('[issues] Could not save the result of a push:', error)
   );
 
 const createIssue = async ({ app, project, task }) => {

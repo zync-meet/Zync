@@ -22,11 +22,7 @@
  * @returns {import('express').Response}
  */
 function sendInternalError(res, error, fallbackMessage = 'Internal Server Error', extra = {}) {
-  if (error && error.stack) {
-    console.error(error.stack);
-  } else if (error) {
-    console.error(error);
-  }
+  if (error) console.error(error);
   const body = { message: fallbackMessage, ...extra };
   if (process.env.NODE_ENV === 'development' && error && error.message) {
     body.error = error.message;

@@ -206,7 +206,7 @@ router.post('/', authMiddleware, async (req, res) => { // Defines a POST route h
 
       await invalidateInstallationCaches(uid);
     } catch (ghError) {
-      console.error('Failed to create GitHub repository:', ghError.response?.data || ghError.message);
+      console.error('Failed to create GitHub repository:', ghError);
       return res.status(400).json({ 
         message: 'Please install and configure the Zync GitHub App for your account first to allow repository creation.', 
         error: ghError.response?.data?.message || ghError.message 
@@ -276,10 +276,9 @@ router.post('/', authMiddleware, async (req, res) => { // Defines a POST route h
           console.log(`Successfully committed all initial documentation to GitHub.`);
         } catch (commitErr) {
           const detail = commitErr.response?.data?.message || commitErr.message;
-          console.error(`Failed to commit documentation to GitHub:`, detail);
+          console.error('Failed to commit documentation to GitHub:', commitErr);
           warnings.push(`The documents were not added to the GitHub repository: ${detail}`);
           if (commitErr.response?.data) {
-            console.error(`GitHub API Error Details:`, JSON.stringify(commitErr.response.data));
             if (detail === 'Resource not accessible by integration') {
               console.error('PROTIP: Please check your GitHub App configuration at https://github.com/settings/apps and ensure that "Repository permissions -> Contents" is set to "Read & Write".');
             }

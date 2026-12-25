@@ -99,7 +99,6 @@ if (process.env.GOOGLE_REFRESH_TOKEN) {
 // WHAT: Create Meet space. WHY: Generates on-demand meeting links.
 const create_meeting = async () => {
     try {
-        console.log('Creating Google Meet space with Client ID:', process.env.GOOGLE_CLIENT_ID?.substring(0, 10) + '...');
 
 
         // WHAT: Verify refresh token. WHY: Fallback gracefully if unconfigured.
@@ -125,19 +124,14 @@ const create_meeting = async () => {
         // WHAT: Extract space data. WHY: Contains meeting details.
         const space = response.data;
         if (space.meetingUri) {
-            console.log('Generated Meet Space:', space.meetingUri);
             return space.meetingUri;
         } else {
-            console.error('No meetingUri in response data:', space);
             throw new Error('Failed to generate Google Meet link.');
         }
 
     } catch (error) {
 
-        console.error('Error in create_meeting:', error.message);
-        if (error.response) {
-            console.error('API Response:', error.response.data);
-        }
+        console.error('Error in create_meeting:', error);
         throw error;
     }
 };
@@ -149,7 +143,6 @@ const send_ZYNC_email = async (to, subject, bodyHtml, bodyText = null) => {
             return null;
         }
 
-        console.log(`Sending email to ${to}...`);
 
         // WHAT: Init Gmail client. WHY: Interface to send messages.
         const gmail = google.gmail({ version: 'v1', auth: oauth2Client });
@@ -221,7 +214,7 @@ const send_ZYNC_email = async (to, subject, bodyHtml, bodyText = null) => {
             },
         });
 
-        console.log('Email sent successfully:', res.data.id);
+        console.log('Email sent:', res.data.id);
         return res.data;
     } catch (error) {
         console.error('Error sending email:', error);

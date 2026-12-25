@@ -50,6 +50,8 @@ const CSP_DIRECTIVES = {
     // Client-side HIBP k-anonymity password check (signup): only a
     // 5-char SHA-1 prefix is sent, never the password itself.
     'https://api.pwnedpasswords.com',
+    // Error reports, see src/lib/error-reports.ts
+    'https://*.sentry.io',
   ],
   'img-src': [
     "'self'",

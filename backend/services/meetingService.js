@@ -114,7 +114,7 @@ const emailPeople = async (meeting, uids, { subject, cancelled = false }) => {
         try {
           await sendZyncEmail(person.email, `${subject}: ${meeting.title} (${when.date}, ${when.time})`, html, text);
         } catch (err) {
-          console.error('Meeting email failed:', err.message);
+          console.error('Meeting email failed:', err);
         }
       })
   );
@@ -139,7 +139,7 @@ const notifyPeople = async (meeting, uids, type, title) => {
 };
 
 const inBackground = (promise) => {
-  Promise.resolve(promise).catch((err) => console.error('[Meetings] Background step failed:', err.message));
+  Promise.resolve(promise).catch((err) => console.error('[Meetings] Background step failed:', err));
 };
 
 const announce = (meeting, uids, { type, title, subject, cancelled }) => {

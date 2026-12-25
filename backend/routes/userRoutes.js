@@ -398,7 +398,7 @@ router.post('/chat-request', verifyToken, async (req, res) => {
         message: message || '',
       }),
       `New Chat Request from ${sender.displayName}: "${message}"`
-    )).catch((e) => console.error('[mail] background send failed:', e && e.message));
+    )).catch((e) => console.error('[mail] background send failed:', e));
 
     cache.invalidate(`user:me:${recipientId}`);
     res.json({ message: 'Chat request sent successfully' });
@@ -458,7 +458,7 @@ router.post('/chat-request/respond', verifyToken, async (req, res) => {
       if (message) {
         await chatService
           .send(senderId, chatService.directId(senderId, recipientUid), { text: String(message) })
-          .catch((error) => console.error('[Chat] Could not add the request message:', error.message));
+          .catch((error) => console.error('[Chat] Could not add the request message:', error));
       }
     }
 

@@ -137,7 +137,7 @@ const createGithubBranch = async (project, branchName) => {
     });
   } catch (err) {
     // The task keeps the branch name, so the person can create the branch by hand.
-    console.error('Failed to create task branch on GitHub:', err.message);
+    console.error('Failed to create task branch on GitHub:', err);
   }
 };
 
@@ -181,7 +181,7 @@ const announceAssignment = async ({ project, step, task, assignee, requester }) 
       .join('\n')}`;
     const html = getTaskAssignmentEmailHtml({ projectName: project.name, lines: details });
     Promise.resolve(sendZyncEmail(assignee.email, `New Task Assigned: ${task.title}`, html, text)).catch((err) =>
-      console.error('[mail] background send failed:', err?.message)
+      console.error('[mail] background send failed:', err)
     );
   }
 
@@ -212,7 +212,7 @@ const announceAssignment = async ({ project, step, task, assignee, requester }) 
       taskIds: [String(task._id)],
       assignedToName: nameOf(assignee),
     },
-  }).catch((err) => console.error('Could not log task assignment:', err.message));
+  }).catch((err) => console.error('Could not log task assignment:', err));
 };
 
 const loadRequester = async (uid) => (await User.findOne({ uid }).lean()) || { uid };

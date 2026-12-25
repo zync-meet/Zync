@@ -190,11 +190,12 @@ describe('public forms', () => {
     expect(res.status).toBe(400);
   });
 
-  test('collaborator: valid signup succeeds (no SMTP configured)', async () => {
+  test('collaborator: does not say that it was sent when no mail is set up', async () => {
     const res = await request(app)
       .post('/api/collaborator')
       .send({ githubUsername: 'octocat', email: 'o@x.com', githubProfileUrl: 'javascript:alert(1)' });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(503);
+    expect(res.body.success).toBeUndefined();
   });
 });
 
