@@ -1,3 +1,6 @@
 node_modules
-.env
+.env*
 .git
+tests
+**/*.test.js
+uploads
