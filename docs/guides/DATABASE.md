@@ -6,7 +6,7 @@ Zync needs a real MongoDB. Oracle's MongoDB-compatible database is not enough: i
 
 On [cloud.mongodb.com](https://cloud.mongodb.com), signed in:
 
-1. **Create a cluster.** *Free* (512 MB) is enough to start. *Flex* (5 GB) can be chosen later without moving anything. Pick the region closest to the Render server.
+1. **Create a cluster.** *Free* (512 MB) is enough to start. *Flex* (5 GB) can be chosen later without moving anything. Pick the region closest to the Render server. It runs in Oregon, so take **AWS, Oregon (us-west-2)**.
 2. **Database Access:** add a user with a long, generated password and the role *Read and write to any database*.
 3. **Network Access:** add
    - the addresses of the server: in Render, open the service, then **Connect > Outbound**
@@ -18,7 +18,7 @@ Never write the address in a file that goes to GitHub: it contains the password.
 
 ## 2. Move the data
 
-On your computer, with Node 26 and this version of the project:
+On your computer, with Node 26 and the new version of the project. As long as it is not merged, that is the branch `claude/lucid-fermi-oy58uw`:
 
 1. In Oracle Cloud, start the database if it is stopped, and allow your own address in its access list.
 2. Suspend the Zync server in Render, so nothing changes during the copy.
@@ -29,10 +29,10 @@ On your computer, with Node 26 and this version of the project:
    TARGET_URI=the new address
    ```
 
-4. Copy and compare:
+4. In the same folder, copy and compare:
 
    ```bash
-   node backend/scripts/ops/copy-database.js
+   node scripts/ops/copy-database.js
    ```
 
 It only reads the old database, and stops if the new one already has data. At the end it must say **"all documents are the same in both databases"**. After an interruption, run it again with `--again`.
