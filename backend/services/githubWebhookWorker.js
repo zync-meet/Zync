@@ -101,7 +101,7 @@ const handleInstallation = async ({ action, installation }) => {
   const login = installation.account?.login;
   const user =
     (await User.findOne({ 'githubIntegration.installationId': String(installation.id) }).lean()) ||
-    (login ? await User.findOne({ 'githubIntegration.username': login }).lean() : null);
+    (login ? await User.findOne({ 'githubIntegration.username': String(login) }).lean() : null);
   if (!user) return { ignored: true, reason: 'installation_event_user_not_found' };
 
   if (action === 'deleted') {

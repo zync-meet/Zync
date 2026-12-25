@@ -109,7 +109,7 @@ const attachOwnerData = async (projects) => { // WHAT: Function to populate owne
  * Returns a plain object with `id` instead of `_id`.
  */
 async function getProjectWithSteps(projectId) { // WHAT: Function to get complete project structure. WHY: Fetches nested data efficiently.
-  const project = await Project.findById(projectId).lean(); // WHAT: Fetch project by ID. WHY: Get base entity.
+  const project = await Project.findById(String(projectId)).lean(); // WHAT: Fetch project by ID. WHY: Get base entity.
   if (!project) return null; // WHAT: Handle not found. WHY: Prevent errors on invalid ID.
 
   const steps = await Step.find({ projectId: project._id }) // WHAT: Fetch associated steps. WHY: Get the next hierarchical level.

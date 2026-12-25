@@ -143,7 +143,7 @@ router.post('/invite', verifyToken, handle(async (req, res) => {
   const { senderId, receiverIds, projectId } = req.body || {};
   const organizerId = req.user.uid;
   if (organizerId !== senderId) return res.status(403).json({ message: 'Unauthorized sender' });
-  if (projectId && !(await canAccessProject(organizerId, projectId))) {
+  if (projectId && (typeof projectId !== 'string' || !(await canAccessProject(organizerId, projectId)))) {
     return res.status(403).json({ message: 'You do not have access to this project' });
   }
   const sender = await User.findOne({ uid: organizerId }).select('displayName').lean();

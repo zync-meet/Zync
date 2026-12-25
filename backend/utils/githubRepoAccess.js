@@ -15,7 +15,7 @@ const tokenCanRead = async (uid, github, fullName) => {
   const token = decryptToken(github.accessToken);
   if (!token) return false;
   const allowed = await axios
-    .get(`https://api.github.com/repos/${fullName}`, {
+    .get(`https://api.github.com/repos/${fullName.split('/').map(encodeURIComponent).join('/')}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.v3+json' },
       timeout: 8000,
     })

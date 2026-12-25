@@ -29,7 +29,7 @@ const taskLink = (taskId) => `/dashboard/tasks?task=${taskId}`;
 const taskLabel = (task) => (task.number ? `TASK-${task.number} ${task.title}` : task.title);
 
 const loadProject = async (projectId) => {
-  const project = mongoose.isValidObjectId(projectId) ? await Project.findById(projectId).lean() : null;
+  const project = mongoose.isValidObjectId(projectId) ? await Project.findById(String(projectId)).lean() : null;
   if (!project) throw new RequestError(404, 'Project not found');
   return project;
 };
@@ -42,7 +42,7 @@ const loadProjectAsMember = async (projectId, uid) => {
 
 const loadStep = async (project, stepId) => {
   const step = mongoose.isValidObjectId(stepId)
-    ? await Step.findOne({ _id: stepId, projectId: project._id }).lean()
+    ? await Step.findOne({ _id: String(stepId), projectId: project._id }).lean()
     : null;
   if (!step) throw new RequestError(404, 'Step not found');
   return step;

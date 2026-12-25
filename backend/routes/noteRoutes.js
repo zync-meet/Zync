@@ -115,7 +115,7 @@ const noteFor = (uid, note, extra = {}) => {
 
 const canWriteInFolder = async (folderId, uid) => {
   if (!mongoose.isValidObjectId(folderId)) return false;
-  return getFolderAccessLevel(await Folder.findById(folderId).lean(), uid) === 'editor';
+  return getFolderAccessLevel(await Folder.findById(String(folderId)).lean(), uid) === 'editor';
 };
 
 const announceShare = async (ownerUid, uids, what, link) => {
@@ -341,7 +341,7 @@ router.get('/', verifyToken, async (req, res) => { // Defines a GET route handle
       if (!isOwner && !isCollaborator) { // Checks if the authenticated user is neither the owner nor a collaborator of the specified folder, meaning they don't have access.
         return res.status(403).json({ error: 'Access denied to this folder' }); // Returns from the function, sets the HTTP response status code to 403 (Forbidden), and sends a JSON error message.
       }
-      filter = { folderId }; // Sets the 'filter' object to query for notes where 'folderId' matches the provided 'folderId', restricting results to that specific folder.
+      filter = { folderId: String(folderId) }; // Sets the 'filter' object to query for notes where 'folderId' matches the provided 'folderId', restricting results to that specific folder.
     } else { // Executes if no 'folderId' was provided in the query parameters, meaning the request is for all accessible notes (personal and shared).
       const sharedFolders = await Folder.find( // Declares a constant variable 'sharedFolders' and asynchronously queries the 'folders' collection to find folders where the authenticated user is a collaborator.
         { collaborators: userId }, // Specifies the query condition to find folders where the 'collaborators' array contains the 'userId'.
