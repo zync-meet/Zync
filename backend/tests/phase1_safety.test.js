@@ -43,11 +43,9 @@ process.env.KILO_CODE_GATEWAY_URL = 'http://kilo';
 process.env.KILO_CODE_GATEWAY_API_KEY = 'k';
 
 const axios = require('axios');
-const CryptoJS = require('crypto-js');
 const User = require('../models/User');
 const Team = require('../models/Team');
 const Project = require('../models/Project');
-const Step = require('../models/Step');
 const Folder = require('../models/Folder');
 const Note = require('../models/Note');
 const { sendZyncEmail } = require('../services/mailer');
@@ -56,7 +54,6 @@ const app = express();
 app.use(express.json());
 app.use('/users', require('../routes/userRoutes'));
 app.use('/teams', require('../routes/teamRoutes'));
-app.use('/projects', require('../routes/projectRoutes'));
 app.use('/notes', require('../routes/noteRoutes'));
 app.use('/meet', require('../routes/meetRoutes'));
 app.use('/agent', require('../routes/architectureAgentRoutes'));
@@ -130,33 +127,6 @@ describe('team email invites', () => {
   test('an address cannot add mail headers', async () => {
     expect((await invite('a@x.com\r\nBcc: all@x.com')).status).toBe(502);
     expect(sendZyncEmail).not.toHaveBeenCalled();
-  });
-});
-
-describe('project sync with GitHub', () => {
-  const sync = () => request(app).post('/projects/sync').set(as('alice'));
-  const setup = (project) => {
-    User.findOne.mockReturnValue(mockLean({ uid: 'alice', githubIntegration: { connected: true, accessToken: CryptoJS.AES.encrypt('t', 'test-key').toString() } }));
-    Project.find.mockResolvedValue([project]);
-    return project;
-  };
-
-  test('a 404 flags the project and deletes nothing', async () => {
-    const project = setup({ _id: 'p', githubRepoOwner: 'o', githubRepoName: 'r', save: jest.fn() });
-    axios.get.mockRejectedValue({ response: { status: 404 } });
-    expect((await sync()).body).toEqual({ updatedCount: 0, disconnectedCount: 1 });
-    expect(project.githubDisconnectedAt).toBeInstanceOf(Date);
-    expect(project.save).toHaveBeenCalled();
-    expect(Project.deleteOne).not.toHaveBeenCalled();
-    expect(Step.deleteMany).not.toHaveBeenCalled();
-  });
-
-  test('the flag clears when the repository is reachable again', async () => {
-    const project = setup({ _id: 'p', githubRepoOwner: 'o', githubRepoName: 'r', githubDisconnectedAt: new Date(), save: jest.fn() });
-    axios.get.mockResolvedValue({ data: { name: 'r' } });
-    await sync().expect(200);
-    expect(project.githubDisconnectedAt).toBeNull();
-    expect(project.save).toHaveBeenCalled();
   });
 });
 

@@ -86,7 +86,7 @@ import { queryPersister } from "./lib/query-persister";
 // Imports the pre-configured query client instance that holds the cache and configuration for all asynchronous data fetching.
 import { queryClient } from "./lib/query-client";
 // Imports routing components from react-router-dom to enable client-side navigation and URL synchronization.
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route, useLocation, useParams } from "react-router-dom";
 // Imports the custom ThemeProvider to manage dark/light mode state and apply theme classes to the document body.
 import { ThemeProvider } from "@/components/ThemeProvider";
 // Imports motion components and AnimatePresence from framer-motion to enable page transition animations.
@@ -108,10 +108,6 @@ const Signup = lazyView(() => import("./pages/Signup"));
 const NotFound = lazyView(() => import("./pages/NotFound"));
 // Dynamically imports the main Dashboard page component for authenticated users.
 const Dashboard = lazyView(() => import("./pages/Dashboard"));
-// Dynamically imports the NewProject page component for creating new projects within the dashboard.
-const NewProject = lazyView(() => import("./pages/NewProject"));
-// Dynamically imports the ProjectDetails page component to view and manage specific project configurations.
-const ProjectDetails = lazyView(() => import("./pages/ProjectDetails"));
 // Dynamically imports the PrivacyPolicy page component to serve legal text when requested.
 const PrivacyPolicy = lazyView(() => import("./pages/PrivacyPolicy"));
 // Dynamically imports the Privacy page component as a potential alternative or nested privacy view.
@@ -128,10 +124,6 @@ const IndexMobile = lazyView(() => import("./mobile/pages/IndexMobile"));
 const NotFoundMobile = lazyView(() => import("./mobile/pages/NotFoundMobile"));
 // Dynamically imports the mobile-specific Dashboard page component tailored for smaller viewports.
 const DashboardMobile = lazyView(() => import("./mobile/pages/DashboardMobile"));
-// Dynamically imports the mobile-specific NewProject page component.
-const NewProjectMobile = lazyView(() => import("./mobile/pages/NewProjectMobile"));
-// Dynamically imports the mobile-specific ProjectDetails page component.
-const ProjectDetailsMobile = lazyView(() => import("./mobile/pages/ProjectDetailsMobile"));
 // Dynamically imports the mobile-specific PrivacyPolicy page component.
 const PrivacyPolicyMobile = lazyView(() => import("./mobile/pages/PrivacyPolicyMobile"));
 // Dynamically imports the mobile-specific Privacy page component.
@@ -245,12 +237,10 @@ const AppContent = () => {
               <Route path="/dashboard/settings" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
               {/* Defines the '/dashboard/chat' route to render the Dashboard component with the messaging interface active. */}
               <Route path="/dashboard/chat" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
-               {/* Defines the '/dashboard/new-project' route to render the Dashboard component overlayed with a new project creation modal. */}
-               <Route path="/dashboard/new-project" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
-               {/* Defines a standalone '/new-project' route outside the dashboard shell for a dedicated creation flow. */}
-              <Route path="/new-project" element={<RequireLogin>{isMobile ? <NewProjectMobile /> : <NewProject />}</RequireLogin>} />
-              {/* Defines a standalone '/projects/:id' dynamic route for viewing project details outside the standard dashboard shell. */}
-              <Route path="/projects/:id" element={<RequireLogin>{isMobile ? <ProjectDetailsMobile /> : <ProjectDetails />}</RequireLogin>} />
+              {/* Old addresses, still used by saved links and notifications. */}
+              <Route path="/new-project" element={<Navigate to="/dashboard/workspace?action=create_project" replace />} />
+              <Route path="/dashboard/new-project" element={<Navigate to="/dashboard/workspace?action=create_project" replace />} />
+              <Route path="/projects/:id" element={<OldProjectLink />} />
 
               {/* Defines the '/privacy-policy' route to render the primary PrivacyPolicy page component. */}
               <Route path="/privacy-policy" element={isMobile ? <PrivacyPolicyMobile /> : <PrivacyPolicy />} />
@@ -269,6 +259,9 @@ const AppContent = () => {
     </>
   );
 };
+
+/** /projects/<id> was the address of a project before. */
+const OldProjectLink = () => <Navigate to={`/dashboard/workspace/project/${useParams().id}${useLocation().search}`} replace />;
 
 // Defines the root App functional component which wraps the entire application in global providers before rendering AppContent.
 const App = () => (

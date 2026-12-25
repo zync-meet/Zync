@@ -3,7 +3,9 @@ const authMiddleware = require('../middleware/authMiddleware');
 const Project = require('../models/Project');
 const ProjectTask = require('../models/ProjectTask');
 const Step = require('../models/Step');
-const { applyChanges, describeCode } = require('../services/architectureService');
+const User = require('../models/User');
+const { applyChanges, describeCode, planFromIdea } = require('../services/architectureService');
+const { addPlanFiles } = require('../services/repoService');
 const { readRepo } = require('../services/repoReader');
 const { suggestTasks } = require('../services/taskSuggestions');
 const tasks = require('../services/taskService');
@@ -23,6 +25,34 @@ const saveArchitecture = async (req, project, changes) => {
   return updated;
 };
 
+/** Counts one of the person's weekly runs, and gives it back when the AI fails. */
+const withRun = async (uid, action) => {
+  const reserve = await checkAndReserveGen(uid);
+  if (!reserve.ok) throw new RequestError(429, `You have used all ${reserve.limit} AI plans for this week.`);
+  try {
+    return await action();
+  } catch (error) {
+    await refundGen(uid, reserve.key);
+    throw error;
+  }
+};
+
+/** Plans a project from its description. */
+router.post('/:projectId/plan', authMiddleware, handle(async (req, res) => {
+  const project = await tasks.loadProjectAsMember(req.params.projectId, req.user.uid);
+  if (!project.description?.trim()) throw new RequestError(400, 'Describe the project first. The AI plans it from the description.');
+  const plan = await withRun(req.user.uid, () => planFromIdea(project));
+  const at = new Date();
+  const architecture = { ...plan, source: { kind: 'idea', private: false, at: at.toISOString() } };
+  const updated = await saveArchitecture(req, project, { architecture, architectureCacheKey: null, architectureAnalyzedAt: at });
+  let warning;
+  if (project.ownerUid === req.user.uid && project.githubRepoName) {
+    const owner = await User.findOne({ uid: req.user.uid }).lean();
+    await addPlanFiles(owner, { ...project, architecture }).catch((error) => { warning = error.message; });
+  }
+  res.json({ ...updated, warning });
+}));
+
 router.post('/:projectId/analyze-architecture', authMiddleware, handle(async (req, res) => {
   const project = await tasks.loadProjectAsMember(req.params.projectId, req.user.uid);
   const force = req.query.forceRefresh === 'true' || req.body?.forceRefresh === true;
@@ -32,17 +62,7 @@ router.post('/:projectId/analyze-architecture', authMiddleware, handle(async (re
     return res.json(await getProjectWithSteps(project._id));
   }
 
-  const reserve = await checkAndReserveGen(req.user.uid);
-  if (!reserve.ok) {
-    throw new RequestError(429, `You have used all ${reserve.limit} architecture runs for this week.`);
-  }
-  let architecture;
-  try {
-    architecture = await describeCode(repo, project.name);
-  } catch (error) {
-    await refundGen(req.user.uid, reserve.key);
-    throw error;
-  }
+  const architecture = await withRun(req.user.uid, () => describeCode(repo, project.name));
   const analyzedAt = new Date();
   return res.json(
     await saveArchitecture(req, project, {

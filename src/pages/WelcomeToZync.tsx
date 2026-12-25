@@ -166,7 +166,7 @@ const WelcomeToZync = () => {
       // Why: Similar to the dashboard handler, ensures the onboarding state is updated.
       markWelcomeComplete(u.uid);
     }
-    navigate('/new-project', { replace: true });
+    navigate('/dashboard/workspace?action=create_project', { replace: true });
   };
 
   return (

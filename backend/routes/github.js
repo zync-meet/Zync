@@ -563,6 +563,7 @@ const listInstallationRepos = async (octokit) => {
     id: repo.id,
     name: repo.name,
     full_name: repo.full_name,
+    description: repo.description,
     private: repo.private,
     owner: repo.owner.login,
     html_url: repo.html_url,

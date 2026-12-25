@@ -83,7 +83,7 @@ async function getJson(key) { // WHAT: Function to retrieve and parse JSON from 
     if (!raw) return null; // WHAT: Check for cache miss. WHY: Returns null instead of parsing undefined.
     return JSON.parse(raw); // WHAT: Parse JSON string. WHY: Restores original JavaScript object.
   } catch (err) { // WHAT: Catch error. WHY: Handle parsing or connection issues.
-    console.warn(`[Cache] getJson failed for "${key}":`, err.message); // WHAT: Log warning. WHY: Debugging without crashing.
+    console.warn('[Cache] getJson failed:', key, err.message); // WHAT: Log warning. WHY: Debugging without crashing.
     return null; // WHAT: Return null. WHY: Acts as a cache miss fallback.
   }
 }
@@ -95,7 +95,7 @@ async function setJson(key, value, ttlSeconds) { // WHAT: Function to stringify 
     await getRedisClient().set(key, JSON.stringify(value), { EX: ttlSeconds }); // WHAT: Stringify and save with expiration. WHY: Stores data and ensures it auto-deletes later.
     return true; // WHAT: Return success. WHY: Caller knows it worked.
   } catch (err) { // WHAT: Catch error. WHY: Prevent crash.
-    console.warn(`[Cache] setJson failed for "${key}":`, err.message); // WHAT: Log warning. WHY: Debugging.
+    console.warn('[Cache] setJson failed:', key, err.message); // WHAT: Log warning. WHY: Debugging.
     return false; // WHAT: Return failure. WHY: Caller can handle appropriately.
   }
 }

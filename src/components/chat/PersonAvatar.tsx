@@ -1,10 +1,7 @@
 import { FolderKanban, Users } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import type { Chat } from '@/lib/chat';
-import { cn, getFullUrl } from '@/lib/utils';
-
-const initials = (name: string) =>
-  name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase() || '?';
+import { cn, getFullUrl, getUserInitials } from '@/lib/utils';
 
 export function PersonAvatar({ name, photoURL, online, className }: {
   name: string;
@@ -16,7 +13,7 @@ export function PersonAvatar({ name, photoURL, online, className }: {
     <span className="relative shrink-0">
       <Avatar className={cn('h-10 w-10', className)}>
         <AvatarImage src={getFullUrl(photoURL || undefined)} referrerPolicy="no-referrer" alt="" />
-        <AvatarFallback className="text-xs">{initials(name)}</AvatarFallback>
+        <AvatarFallback className="text-xs">{getUserInitials({ displayName: name })}</AvatarFallback>
       </Avatar>
       {online && (
         <span role="img" aria-label="Online" className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-background bg-green-500" />

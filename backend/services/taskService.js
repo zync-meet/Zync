@@ -36,7 +36,7 @@ const loadProject = async (projectId) => {
 
 const loadProjectAsMember = async (projectId, uid) => {
   const project = await loadProject(projectId);
-  if (!isProjectMember(project, uid)) throw new RequestError(403, 'Unauthorized');
+  if (!isProjectMember(project, uid)) throw new RequestError(403, 'You are not in this project');
   return project;
 };
 
@@ -54,7 +54,7 @@ const loadTask = async (projectId, taskId, uid) => {
   const task = mongoose.isValidObjectId(taskId) ? await ProjectTask.findById(taskId).lean() : null;
   const step = task ? await Step.findOne({ _id: task.stepId, projectId: project._id }).lean() : null;
   if (!isProjectMember(project, uid) && !(step && task.assignedTo === uid)) {
-    throw new RequestError(403, 'Unauthorized');
+    throw new RequestError(403, 'You are not in this project');
   }
   if (!step) throw new RequestError(404, 'Task not found');
   return { project, step, task };
@@ -221,7 +221,7 @@ const loadRequester = async (uid) => (await User.findOne({ uid }).lean()) || { u
  * @param {object} fields  Output of cleanTaskFields; `title` is required.
  * @param {string} [assigneeUid]
  */
-const createTask = async ({ app, project, step, requesterUid, id, fields, assigneeUid = null, withCommitCode = false }) => {
+const createTask = async ({ app, project, step, requesterUid, id, fields, assigneeUid = null }) => {
   if (!fields.title) throw new RequestError(400, 'Task title is required');
   if (fields.status === 'PR Raised') throw new RequestError(400, 'A new task has no pull request yet');
   if (id) {
@@ -243,7 +243,7 @@ const createTask = async ({ app, project, step, requesterUid, id, fields, assign
     assignedBy: requesterUid,
     stepId: step._id,
   });
-  if (withCommitCode || (assignee && project.githubRepoName)) task.commitCode = await uniqueCommitCode();
+  if (assignee && project.githubRepoName) task.commitCode = await uniqueCommitCode();
   if (assignee) {
     Object.assign(task, gitTracking(task), {
       assignedTo: assignee.uid,

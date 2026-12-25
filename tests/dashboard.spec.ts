@@ -8,7 +8,7 @@ test('a new person sees how to start, without an empty GitHub profile', async ({
   await expect(app.getByRole('button', { name: 'Connect GitHub' })).toBeVisible();
   await expect(app.getByText('followers')).toBeHidden();
   await app.getByRole('link', { name: 'Create a project' }).click();
-  await expect(app).toHaveURL(/new-project/);
+  await expect(app.getByRole('dialog', { name: 'Add a project' })).toBeVisible();
 });
 
 test('it shows my open tasks, the late one first, and opens it', async ({ browser }) => {

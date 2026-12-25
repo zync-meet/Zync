@@ -84,14 +84,14 @@ export const MyDay = ({ currentUser }: { currentUser: User }) => {
         </Section>
         <Section
           icon={FolderKanban} title="Projects" all="/dashboard/workspace" loading={isLoading} failed={isError} retry={refetch}
-          empty={<><p className="mb-3">No projects yet.</p><Button asChild size="sm"><Link to="/new-project"><Plus className="mr-1 h-4 w-4" />Create a project</Link></Button></>}
+          empty={<><p className="mb-3">No projects yet.</p><Button asChild size="sm"><Link to="/dashboard/workspace?action=create_project"><Plus className="mr-1 h-4 w-4" />Create a project</Link></Button></>}
         >
           {projects.slice(0, SHOWN).map((project) => {
             const tasks = flattenTasks([project]);
             const done = tasks.filter(({ status }) => status === 'Done').length;
             const id = project.id || project._id;
             return (
-              <Link key={id} to={`/projects/${id}`} className={ROW}>
+              <Link key={id} to={`/dashboard/workspace/project/${id}`} className={ROW}>
                 <span className="min-w-0 truncate font-medium">{project.name}</span>
                 <span className="shrink-0 text-xs text-muted-foreground">{done} of {tasks.length} done</span>
               </Link>

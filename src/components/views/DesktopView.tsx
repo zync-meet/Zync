@@ -153,6 +153,7 @@ import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useSectionTransitionLoader } from '@/loading/useSectionTransitionLoader';
 
+import { useGitHubInstallation } from '@/hooks/use-github-installation';
 import { useMe } from '@/hooks/useMe';
 import { useTaskUpdates } from '@/hooks/use-task-updates';
 
@@ -169,7 +170,6 @@ const CalendarView = lazyView(() => import('./CalendarView'));
 const DashboardView = lazyView(() => import('./DashboardView'));
 const PeopleView = lazyView(() => import('./PeopleView'));
 const ChatScreen = lazyView(() => import('@/components/chat/ChatScreen').then((module) => ({ default: module.ChatScreen })));
-const CreateProject = lazyView(() => import('@/components/dashboard/CreateProject'));
 const ProjectDetails = lazyView(() => import('@/pages/ProjectDetails'));
 const MeetView = lazyView(() => import('./MeetView'));
 const ArchitectureView = lazyView(() => import('@/components/zlam/ArchitectureView'));
@@ -290,7 +290,6 @@ const pathToSection: Record<string, string> = {
     '/dashboard/meet': 'Meet',
     '/dashboard/settings': 'Settings',
     '/dashboard/chat': 'Chat',
-    '/dashboard/new-project': 'New Project',
   };
 
 const sectionToPath: Record<string, string> = {
@@ -306,7 +305,6 @@ const sectionToPath: Record<string, string> = {
     Meet: '/dashboard/meet',
     Settings: '/dashboard/settings',
     Chat: '/dashboard/chat',
-    'New Project': '/dashboard/new-project',
   };
 
   useEffect(() => {
@@ -331,47 +329,7 @@ const sectionToPath: Record<string, string> = {
     }
   };
 
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const installationId = params.get('installation_id');
-
-    if (installationId && currentUser) {
-      const connectGitHub = async () => {
-        try {
-          const token = await currentUser.getIdToken();
-          const res = await fetch(`${API_BASE_URL}/api/github/install`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ installationId }),
-          });
-
-          if (!res.ok) {
-            const data = await res.json().catch(() => null);
-            throw new Error(data?.message || 'Failed to save GitHub installation.');
-          }
-
-          toast({
-            title: 'GitHub Connected',
-            description: 'App installation verified successfully.',
-          });
-        } catch (error) {
-          console.error('Failed to save installation ID', error);
-          toast({
-            title: 'Connection Failed',
-            description: (error as Error).message,
-            variant: 'destructive',
-          });
-        } finally {
-
-          navigate('/dashboard/workspace?action=create_project', { replace: true });
-        }
-      };
-      connectGitHub();
-    }
-  }, [location.search, currentUser, navigate, toast]);
+  useGitHubInstallation(currentUser?.uid);
 
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
   // Stable callback: NotesLayout calls this once the deep-link note has been
@@ -869,22 +827,7 @@ const sectionToPath: Record<string, string> = {
           }
           return <ProjectDetails />;
         }
-        return (
-          <Workspace
-            onNavigate={handleSectionChange}
-            onSelectProject={(id) =>
-              navigate(`/dashboard/workspace/project/${id}`, {
-                state: { from: '/dashboard/workspace' },
-              })
-            }
-            onOpenNote={(noteId) => {
-              setActiveNoteId(noteId);
-              handleSectionChange('Notes');
-            }}
-            currentUser={currentUser}
-            usersList={usersList}
-          />
-        );
+        return <Workspace />;
 
       case 'My Projects':
         return <MyProjectsView currentUser={currentUser} />;
@@ -912,9 +855,6 @@ const sectionToPath: Record<string, string> = {
             isPreview={isPreview}
           />
         );
-
-      case 'New Project':
-        return <CreateProject onProjectCreated={(data) => handleSectionChange('My Workspace')} />;
 
       case 'Activity log':
         return (
@@ -1055,7 +995,7 @@ const sectionToPath: Record<string, string> = {
                     'w-full bg-foreground text-background hover:bg-foreground/90 transition-colors font-medium rounded-xl',
                     isCollapsed ? 'px-0 justify-center' : 'justify-start gap-2'
                   )}
-                  onClick={() => handleSectionChange('New Project')}
+                  onClick={() => navigate('/dashboard/workspace?action=create_project')}
                 >
                   <Plus className="w-5 h-5" />
                   {!isCollapsed && 'New Project'}
