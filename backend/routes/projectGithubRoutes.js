@@ -3,6 +3,7 @@ const authMiddleware = require('../middleware/authMiddleware');
 const ProjectTask = require('../models/ProjectTask');
 const Step = require('../models/Step');
 const issues = require('../services/issueSyncService');
+const repos = require('../services/repoService');
 const tasks = require('../services/taskService');
 const { getInstallationOctokit } = require('../utils/githubInstallation');
 const { getProjectWithSteps } = require('../utils/projectHelper');
@@ -17,6 +18,32 @@ const loadAsOwner = async (req, message) => {
   if (project.ownerUid !== req.user.uid) throw new RequestError(403, message);
   return project;
 };
+
+// --- The repository of a project ------------------------------------------------
+
+/** Follows renamed repositories and marks deleted ones. */
+router.post('/sync', authMiddleware, handle(async (req, res) => {
+  res.json({ changed: await repos.checkRepos(req.user.uid) });
+}));
+
+router.get('/:projectId/repo', authMiddleware, handle(async (req, res) => {
+  res.json(await repos.readRepoDetails(await loadAsOwner(req, 'Only the owner of the project can change the repository')));
+}));
+
+router.put('/:projectId/repo', authMiddleware, handle(async (req, res) => {
+  await repos.updateRepo(await loadAsOwner(req, 'Only the owner of the project can change the repository'), req.body || {});
+  res.json({ message: 'Saved on GitHub' });
+}));
+
+/** Who in the project can also open its repository. */
+router.get('/:projectId/repo/people', authMiddleware, handle(async (req, res) => {
+  res.json(await repos.listAccess(await loadAsOwner(req, 'Only the owner of the project can manage the repository')));
+}));
+
+router.put('/:projectId/repo/people/:uid', authMiddleware, handle(async (req, res) => {
+  await repos.giveAccess(await loadAsOwner(req, 'Only the owner of the project can manage the repository'), req.params.uid);
+  res.json({ message: 'GitHub sent an invitation' });
+}));
 
 // --- Commits and pull requests of a task ------------------------------------
 

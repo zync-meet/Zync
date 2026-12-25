@@ -130,13 +130,7 @@ export function getUserName(user: any) {
 
 // Exports a utility to extract two uppercase initials from a user's profile for display in fallback avatars.
 export function getUserInitials(user: any) {
-  // Calls the getUserName utility to extract the best available display name first.
-  const name = getUserName(user);
-  // If the extracted name is just the fallback "User" but we have an email address available, use the email to generate initials instead.
-  if (name === "User" && user?.email) {
-    // Extracts the first two characters of the email and converts them to uppercase.
-    return user.email.substring(0, 2).toUpperCase();
-  }
-  // Otherwise, extracts the first two characters of the determined display name and converts them to uppercase.
-  return name.substring(0, 2).toUpperCase();
+  const name = getUserName(user).trim();
+  const [first = '', ...rest] = (name === 'User' && user?.email ? user.email : name).split(/\s+/);
+  return (rest.length ? first[0] + rest[rest.length - 1][0] : first.slice(0, 2)).toUpperCase() || '?';
 }

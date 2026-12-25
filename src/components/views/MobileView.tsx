@@ -98,6 +98,7 @@ import { Github } from '@/components/ui/GithubIcon';
 import { signOutAndClearState } from "@/lib/auth-signout";
 import { MobileLayout } from "@/components/layout/MobileLayout";
 import { API_BASE_URL, getFullUrl } from "@/lib/utils";
+import { useGitHubInstallation } from "@/hooks/use-github-installation";
 import { useMe } from "@/hooks/useMe";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { WifiOff, RefreshCw } from "lucide-react";
@@ -113,7 +114,9 @@ import { directChatId } from "@/lib/chat";
 const MobileActivityLogView = lazyView(() => import('@/components/views/mobile/MobileActivityLogView'));
 const MobileDashboardView = lazyView(() => import('@/components/views/mobile/MobileDashboardView'));
 const MobileTeamView = lazyView(() => import('@/components/views/mobile/MobileTeamView'));
-const MobileWorkspace = lazyView(() => import('@/components/views/mobile/MobileWorkspace'));
+const Workspace = lazyView(() => import('@/components/workspace/Workspace'));
+const ProjectDetails = lazyView(() => import('@/pages/ProjectDetails'));
+const ArchitectureView = lazyView(() => import('@/components/zlam/ArchitectureView'));
 const MobileTasks = lazyView(() => import('@/components/views/mobile/MobileTasks'));
 const MobileCalendar = lazyView(() => import('@/components/views/mobile/MobileCalendar'));
 const MobileNotes = lazyView(() => import('@/components/views/mobile/MobileNotes'));
@@ -136,7 +139,9 @@ const TAB_PATHS: Record<string, string> = {
   Settings: '/dashboard/settings',
   Messages: '/dashboard/chat',
 };
-const tabFor = (path: string) => Object.keys(TAB_PATHS).find((tab) => TAB_PATHS[tab] === path);
+const PROJECT_PATH = '/dashboard/workspace/project/';
+const tabFor = (path: string) =>
+  path.startsWith(PROJECT_PATH) ? 'My Workspace' : Object.keys(TAB_PATHS).find((tab) => TAB_PATHS[tab] === path);
 
 const MobileView = () => {
   const navigate = useNavigate();
@@ -157,6 +162,7 @@ const MobileView = () => {
   const [elapsedTime, setElapsedTime] = useState("00:00:00");
   const [sessionStartTime, setSessionStartTime] = useState<Date | null>(null);
   const { toast } = useToast();
+  useGitHubInstallation(currentUser?.uid);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user: any) => {
@@ -196,18 +202,6 @@ const MobileView = () => {
     const target = chatLink || (chatWith && currentUser ? directChatId(currentUser.uid, chatWith) : null);
     if (target) { setOpenChatId(target); }
   }, [chatWith, chatLink, currentUser]);
-
-  const handleNavigate = (path: string) => {
-    if (path === "New Project") {
-      navigate("/new-project");
-    } else if (path === "My Workspace" || path === "Projects") {
-      setActiveTab("My Workspace");
-    }
-  };
-
-  const handleSelectProject = (id: string) => {
-    navigate(`/projects/${id}`, { state: { from: '/dashboard/workspace' } });
-  };
 
   const buildActivityLogTasks = (projects: any[]) => {
     return projects.flatMap((project: any) =>
@@ -421,13 +415,9 @@ const MobileView = () => {
       case "Home":
         return currentUser ? <MobileDashboardView currentUser={currentUser} /> : null;
       case "My Workspace":
-        return currentUser ? (
-          <MobileWorkspace
-            currentUser={currentUser}
-            onNavigate={handleNavigate}
-            onSelectProject={handleSelectProject}
-          />
-        ) : null;
+        if (!currentUser) { return null; }
+        if (!location.pathname.startsWith(PROJECT_PATH)) { return <Workspace />; }
+        return location.pathname.endsWith('/architecture') ? <ArchitectureView /> : <ProjectDetails />;
       case "My Projects":
         return currentUser ? <MyProjectsView currentUser={currentUser} /> : null;
       case "Tasks":
@@ -548,7 +538,7 @@ const MobileView = () => {
             }
           : activeTab === 'Tasks'
             ? () => window.dispatchEvent(new CustomEvent('mobile-task-new'))
-            : () => navigate('/new-project')
+            : () => navigate('/dashboard/workspace?action=create_project')
       }
       user={currentUser ? {
         displayName: me?.displayName || currentUser.displayName || undefined,

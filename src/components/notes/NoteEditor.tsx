@@ -362,7 +362,7 @@ const NoteEditorInner: React.FC<
         { type: 'text' as const, text: task.title + ' ', styles: { bold: true } },
         {
           type: 'link' as const,
-          href: `/projects/${task.projectId}?task=${task.id}`,
+          href: `/dashboard/workspace/project/${task.projectId}?task=${task.id}`,
           content: [{ type: 'text' as const, text: '🔗', styles: {} }],
         },
       ],

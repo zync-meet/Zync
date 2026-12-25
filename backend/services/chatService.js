@@ -15,6 +15,7 @@ const files = require('./chatFiles');
 const { notify, markGroupRead } = require('./notificationService');
 const { describePeople, relatedUids } = require('./peopleService');
 const { socketsIn } = require('../sockets/cluster');
+const { emitToProjectMembers } = require('../utils/projectBroadcast');
 const { invalidateProjectCache } = require('../utils/projectCache');
 const { RequestError } = require('../utils/requestError');
 const { escapeRegExp } = require('../utils/regexUtils');
@@ -389,6 +390,7 @@ const joinProject = async (uid, messageId) => {
   await change(chat, message._id, { $set: { inviteUsedAt: new Date() } });
   invalidateProjectCache(project);
   emit([project.ownerUid, ...project.team], 'chats-changed', {});
+  emitToProjectMembers(namespace?.server, project, 'projectUpdate', { projectId: String(project._id) });
   return { projectId: String(project._id) };
 };
 

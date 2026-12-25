@@ -178,7 +178,7 @@ describe("utils.ts", () => {
 
   describe("getUserInitials", () => {
     test("should return first two letters of name in uppercase", () => {
-      expect(getUserInitials({ displayName: "John Doe" })).toBe("JO");
+      expect(getUserInitials({ displayName: "John Doe" })).toBe("JD");
     });
 
     test("should work with email-based names", () => {

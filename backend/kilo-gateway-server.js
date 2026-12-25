@@ -6,7 +6,6 @@
  * This server exposes ONLY the AI/architecture routes:
  *   POST /api/architecture-agent/chat
  *   GET  /api/architecture-agent/quota
- *   POST /api/generate-project         (architecture generation on project create)
  *   POST /api/projects/:id/analyze-architecture  (analyze from GitHub repo)
  *
  * It is deployed as a SEPARATE Render service (different account / instance)
@@ -126,7 +125,6 @@ app.get('/health', (req, res) => {
 app.use('/api/architecture-agent', require('./routes/architectureAgentRoutes'));
 // These routes read and write project documents, so they answer 503 while
 // MongoDB is unavailable instead of hanging or crashing the process.
-app.use('/api/generate-project',   requireDb, require('./routes/generateProjectRoutes'));
 // Project analyze-architecture endpoint lives inside projectRoutes but we
 // expose only that sub-path to avoid mounting the entire projects router.
 const projectRoutes = require('./routes/projectRoutes');

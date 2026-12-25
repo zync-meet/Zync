@@ -165,11 +165,10 @@ describe('Project Routes Security', () => {
     expect(mockAuthMiddlewareTracker).toHaveBeenCalled();
   });
 
-  it('POST /projects/:id/team should require auth', async () => {
+  it('DELETE /projects/:id/team/:uid should require auth', async () => {
     const projectId = createObjectId();
     await request(app)
-      .post(`/projects/${projectId}/team`)
-      .send({ userId: 'user2' });
+      .delete(`/projects/${projectId}/team/user2`);
     expect(mockAuthMiddlewareTracker).toHaveBeenCalled();
   });
 
