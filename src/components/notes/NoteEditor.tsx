@@ -80,14 +80,17 @@ import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/mantine';
 import '@blocknote/mantine/style.css';
 import { updateNote, Note } from '../../services/notesService';
-import { fetchProjects, Project, TaskSearchResult } from '../../api/projects';
+import { TaskSearchResult } from '../../api/projects';
 import { createTask } from '../../api/tasks';
 import { cn } from '@/lib/utils';
 
 import { useNotePresence } from '@/hooks/useNotePresence';
 import FixedToolbar from './FixedToolbar';
+import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
-import { EditorHeader } from './editor/EditorHeader';
+import { QUEUED } from '@/lib/outbox';
+import { useProjects } from '@/hooks/useProjects';
+import { EditorHeader, type SaveState } from './editor/EditorHeader';
 import { TaskDialogs } from './editor/TaskDialogs';
 
 import * as Y from 'yjs';
@@ -111,49 +114,36 @@ const NoteEditorInner: React.FC<
     notice?: string;
   }
 > = ({ note, user, onUpdate, className, doc, provider, isEditable, notice }) => {
+  const { resolvedTheme } = useTheme();
   const [title, setTitle] = useState(note.title || '');
   const titleTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const [status, setStatus] = useState<'Saved' | 'Saving...'>('Saved');
+  const [status, setStatus] = useState<SaveState>('saved');
 
-  const [projects, setProjects] = useState<Project[]>([]);
+  const { data: projects = [] } = useProjects();
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [taskLinkDialogOpen, setTaskLinkDialogOpen] = useState(false);
   const [selectedTaskText, setSelectedTaskText] = useState('');
 
   const { activeUsers, updateCursorPosition, remoteCursors } = useNotePresence(note.id, user);
 
-  useEffect(() => {
-    const handleOpenLinkTask = () => setTaskLinkDialogOpen(true);
 
-    window.addEventListener('open-link-task-dialog', handleOpenLinkTask);
 
-    return () => {
-      window.removeEventListener('open-link-task-dialog', handleOpenLinkTask);
-    };
-  }, []);
-
-  useEffect(() => {
-    setTitle(note.title || '');
-  }, [note.title]);
-
-  useEffect(() => {
-    if (user.uid) {
-      fetchProjects()
-        .then(setProjects)
-        .catch((e) => console.error(e));
-    }
-  }, [user.uid]);
 
   /** Title typed but not saved yet, so leaving the note right away does not lose it. */
   const pendingTitleRef = useRef<string | null>(null);
+  const onUpdateRef = useRef(onUpdate);
+  onUpdateRef.current = onUpdate;
+  useEffect(() => {
+    // What is being typed right now is newer than what comes from the server.
+    if (pendingTitleRef.current === null) {setTitle(note.title || '');}
+  }, [note.title]);
 
-  const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleTitleChange = (newTitle: string) => {
     if (!isEditable) {
       return;
     }
-    const newTitle = e.target.value;
     setTitle(newTitle);
-    setStatus('Saving...');
+    setStatus('saving');
     pendingTitleRef.current = newTitle;
 
     if (titleTimerRef.current) {
@@ -163,12 +153,13 @@ const NoteEditorInner: React.FC<
     titleTimerRef.current = setTimeout(async () => {
       pendingTitleRef.current = null;
       try {
-        await updateNote(note.id, { title: newTitle });
-        setStatus('Saved');
+        const answer = await updateNote(note.id, { title: newTitle });
+        setStatus(answer === QUEUED ? 'device' : 'saved');
         onUpdate({ ...note, title: newTitle });
       } catch (error) {
         console.error('Failed to save title', error);
-        toast.error('Failed to save the title');
+        setStatus('failed');
+        toast.error((error as Error).message);
       }
     }, 1000);
   };
@@ -179,6 +170,7 @@ const NoteEditorInner: React.FC<
         clearTimeout(titleTimerRef.current);
       }
       if (pendingTitleRef.current !== null) {
+        onUpdateRef.current({ ...note, title: pendingTitleRef.current });
         updateNote(note.id, { title: pendingTitleRef.current }).catch((e) =>
           console.error('Failed to save title', e)
         );
@@ -226,17 +218,18 @@ const NoteEditorInner: React.FC<
       if (!transaction.local) {
         return;
       }
-      setStatus('Saving...');
+      setStatus('saving');
       if (timer) {
         clearTimeout(timer);
       }
       timer = setTimeout(async () => {
         timer = null;
         try {
-          await save();
-          setStatus('Saved');
+          const answer = await save();
+          setStatus(answer === QUEUED ? 'device' : 'saved');
         } catch (error) {
-          toast.error('Failed to save changes');
+          setStatus('failed');
+          toast.error((error as Error).message);
         }
       }, 2000);
     };
@@ -325,7 +318,7 @@ const NoteEditorInner: React.FC<
     }
 
     if (!text) {
-      toast.error('Please put cursor on a line with text');
+      toast.error('Click on a line with text first');
       return;
     }
 
@@ -336,10 +329,10 @@ const NoteEditorInner: React.FC<
   const handleCreateTask = async (projectId: string) => {
     try {
       await createTask(projectId, null, { title: selectedTaskText.trim().slice(0, 200) });
-      toast.success('Task created in project!');
+      toast.success('Task created');
       setTaskDialogOpen(false);
-    } catch (e) {
-      toast.error('Failed to create task');
+    } catch (error) {
+      toast.error((error as Error).message);
     }
   };
 
@@ -405,7 +398,6 @@ const NoteEditorInner: React.FC<
           <div className="px-5 py-6 md:px-16 md:py-12">
             <EditorHeader
               note={note}
-              user={user}
               title={title}
               status={status}
               isEditable={isEditable}
@@ -423,7 +415,7 @@ const NoteEditorInner: React.FC<
                 editable={isEditable}
                 slashMenu={isEditable}
                 onSelectionChange={handleBlockFocus}
-                theme="dark"
+                theme={resolvedTheme === 'light' ? 'light' : 'dark'}
                 className="ZYNC-editor-overrides"
               />
             </div>

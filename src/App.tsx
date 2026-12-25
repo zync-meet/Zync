@@ -80,6 +80,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 // Imports the TooltipProvider to wrap the app and manage the state and positioning of tooltip components globally.
 import { TooltipProvider } from "@/components/ui/tooltip";
 // Imports the PersistQueryClientProvider from TanStack Query to enable caching of React Query data to local storage.
+import { defaultShouldDehydrateQuery } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 // Imports the custom query persister configuration that defines how TanStack Query data is serialized and stored locally.
 import { queryPersister } from "./lib/query-persister";
@@ -275,6 +276,7 @@ const App = () => (
       persister: queryPersister,
       // Sets the maximum age for persisted cache data to 7 days (calculated in milliseconds: 1000ms * 60s * 60m * 24h * 7d), after which it is discarded.
       maxAge: 1000 * 60 * 60 * 24 * 7,
+      dehydrateOptions: { shouldDehydrateQuery: (query) => defaultShouldDehydrateQuery(query) && !query.meta?.onlyInMemory },
     }}
   >
     {/* Wraps the app in the ThemeProvider to inject Tailwind dark/light CSS variables into the root HTML element. */}

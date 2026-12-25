@@ -179,7 +179,7 @@ const Board = ({ note, user, onUpdate, doc, provider, isEditable, notice }: Canv
         readOnly={!isEditable}
         maxLength={200}
         aria-label="Canvas title"
-        className="border-b border-border bg-transparent px-4 py-2 text-base font-semibold outline-none md:hidden"
+        className="border-b border-border bg-transparent px-4 py-2 text-base font-semibold outline-none"
       />
       {notice && <p role="status" className="border-b border-border bg-muted px-4 py-2 text-xs text-muted-foreground">{notice}</p>}
       <div className="min-h-0 flex-1">

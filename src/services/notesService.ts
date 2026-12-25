@@ -73,10 +73,7 @@
  * @license AGPL-3.0-only
  * ============================================================================
  */
-import { getAuthHeaders } from '@/lib/auth-headers';
-import { API_BASE_URL } from '@/lib/utils';
 import { apiRequest } from '@/lib/api-request';
-import { cachedRequest } from '@/lib/cached-request';
 import { sendLater } from '@/lib/outbox';
 
 export type ShareRole = 'viewer' | 'editor';
@@ -118,98 +115,6 @@ export interface Note {
 
 
 
-const LIST_REFRESH_MS = 30000;
-
-/** Run now, every 30s while the tab is visible, and when the user comes back to it. */
-const pollWhileVisible = (fetchNow: () => void) => {
-    const refresh = () => {
-        if (document.visibilityState === 'visible') {fetchNow();}
-    };
-    fetchNow();
-    const interval = setInterval(refresh, LIST_REFRESH_MS);
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-        clearInterval(interval);
-        document.removeEventListener('visibilitychange', refresh);
-    };
-};
-
-/**
- * A one-shot fetch + polling.
- * Returns an unsubscribe function to cancel the interval.
- */
-export const subscribeToFolders = (userId: string, callback: (folders: Folder[]) => void) => {
-    let cancelled = false;
-
-    const fetchFolders = async () => {
-        try {
-            const items = await cachedRequest<any[]>('folders', '/api/notes/folders');
-            if (!cancelled) {callback(items.map((item) => ({ ...item, id: item.id || item._id, _id: item.id || item._id })));}
-        } catch (err) {
-            console.error('[notesService] fetchFolders error:', err);
-        }
-    };
-
-    const stopPolling = pollWhileVisible(fetchFolders);
-
-    return () => {
-        cancelled = true;
-        stopPolling();
-    };
-};
-
-export const subscribeToNotes = (userId: string, sharedFolderIds: string[], callback: (notes: Note[]) => void) => {
-    let cancelled = false;
-
-    const fetchNotes = async () => {
-        try {
-            const items = await cachedRequest<any[]>('notes', '/api/notes');
-            if (!cancelled) {callback(items.map((item) => ({ ...item, id: item.id || item._id, _id: item.id || item._id })));}
-        } catch (err) {
-            console.error('[notesService] fetchNotes error:', err);
-        }
-    };
-
-    const stopPolling = pollWhileVisible(fetchNotes);
-
-    return () => {
-        cancelled = true;
-        stopPolling();
-    };
-};
-
-
-export const createFolder = async (data: Partial<Omit<Folder, 'id' | '_id'>>) => {
-    const h = await getAuthHeaders();
-    const res = await fetch(`${API_BASE_URL}/api/notes/folders`, {
-        method: 'POST',
-        headers: h,
-        body: JSON.stringify({
-            parentId: null,
-            type: 'personal',
-            color: '#3b82f6',
-            ...data
-        })
-    });
-    if (!res.ok) {throw new Error('Failed to create folder');}
-    return res.json();
-};
-
-export const createNote = async (data: Partial<Omit<Note, 'id' | '_id' | 'createdAt' | 'updatedAt'>>) => {
-    const h = await getAuthHeaders();
-    const res = await fetch(`${API_BASE_URL}/api/notes`, {
-        method: 'POST',
-        headers: h,
-        body: JSON.stringify({
-            folderId: null,
-            content: [],
-            ...data
-        })
-    });
-    if (!res.ok) {throw new Error('Failed to create note');}
-    return res.json();
-};
-
 /** `fromLiveDoc`: the content is a copy of the live document; without it the server refuses to replace one. */
 /** Also works without a connection: the newest value is kept on this device and sent later. */
 export const updateNote = (id: string, data: Partial<Note> & { fromLiveDoc?: boolean }) =>
@@ -222,66 +127,6 @@ export const updateNote = (id: string, data: Partial<Note> & { fromLiveDoc?: boo
         key: `note:${id}:${Object.keys(data).sort().join(',')}`,
         label: data.title || 'Note',
     });
-
-export const deleteNote = async (id: string) => {
-    const h = await getAuthHeaders();
-    const res = await fetch(`${API_BASE_URL}/api/notes/${id}`, {
-        method: 'DELETE',
-        headers: h
-    });
-    if (!res.ok) {throw new Error('Failed to delete note');}
-    return res.json();
-};
-
-export const updateFolder = async (id: string, data: Partial<Folder>) => {
-    const h = await getAuthHeaders();
-    const res = await fetch(`${API_BASE_URL}/api/notes/folders/${id}`, {
-        method: 'PUT',
-        headers: h,
-        body: JSON.stringify(data)
-    });
-    if (!res.ok) {throw new Error('Failed to update folder');}
-    return res.json();
-};
-
-export const deleteFolder = async (id: string) => {
-    const h = await getAuthHeaders();
-    const res = await fetch(`${API_BASE_URL}/api/notes/folders/${id}`, {
-        method: 'DELETE',
-        headers: h
-    });
-    if (!res.ok) {throw new Error('Failed to delete folder');}
-    return res.json();
-};
-
-export const shareFolder = async (folderId: string, collaboratorIds: string[]) => {
-    const h = await getAuthHeaders();
-    const res = await fetch(`${API_BASE_URL}/api/notes/folders/${folderId}/share`, {
-        method: 'POST',
-        headers: h,
-        body: JSON.stringify({ collaboratorIds })
-    });
-    if (!res.ok) {throw new Error('Failed to share folder');}
-    return res.json();
-};
-
-
-export const getNote = async (id: string): Promise<Note | null> => {
-    try {
-        const h = await getAuthHeaders();
-        const res = await fetch(`${API_BASE_URL}/api/notes/${id}`, { headers: h });
-        if (!res.ok) {return null;}
-        const data = await res.json();
-        return { ...data, id: data.id || data._id, _id: data.id || data._id };
-    } catch {
-        return null;
-    }
-};
-
-export const duplicateNote = async (id: string): Promise<Note> => {
-    const copy = await apiRequest(`/api/notes/${id}/duplicate`, { method: 'POST' });
-    return { ...copy, id: copy.id || copy._id };
-};
 
 type ShareTarget = { kind: 'note' | 'folder'; id: string };
 

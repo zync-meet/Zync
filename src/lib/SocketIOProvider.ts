@@ -165,6 +165,7 @@ export class SocketIOProvider extends Observable<string> {
     });
 
     this.socket.on('note-access-denied', () => this.deny());
+    this.socket.on('note-access-changed', () => this.sync());
 
     this.socket.on('yjs-awareness', ({ update }: { update: ArrayBuffer }) => {
       applyAwarenessUpdate(this.awareness, toBytes(update), this);

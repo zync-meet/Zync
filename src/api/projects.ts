@@ -65,7 +65,7 @@ export const fetchProject = async (projectId: string): Promise<Project> => {
 };
 
 export const searchTasks = (query: string, userId: string): Promise<TaskSearchResult[]> =>
-  apiRequest<TaskSearchResult[]>(`/api/projects/tasks/search?query=${encodeURIComponent(query)}&userId=${userId}`).catch(() => []);
+  apiRequest<TaskSearchResult[]>(`/api/projects/tasks/search?query=${encodeURIComponent(query)}&userId=${userId}`);
 
 /** With `newRepo`, a GitHub repository is made for the project. */
 export const createProject = (input: { name: string; description?: string; newRepo?: { isPrivate: boolean } } & Partial<RepoRef>) =>

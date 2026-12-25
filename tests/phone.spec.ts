@@ -36,3 +36,17 @@ test('tasks on the phone: every list, and what others do', async ({ browser }) =
   await app.getByRole('option', { name: 'Done' }).click();
   await expect.poll(async () => (await ana.api('GET', '/projects'))[0].steps[0].tasks[0].status).toBe('Done');
 });
+
+test('notes on the phone: folders, a note, and back', async ({ browser }) => {
+  const ana = await newPerson('Ana Lee');
+  const folder = await ana.api('POST', '/notes/folders', { name: 'Spring' });
+  await ana.api('POST', '/notes', { title: 'Seeds', folderId: folder.id });
+  const app = await openAs(browser, ana, '/dashboard/notes', phone);
+  await app.getByRole('button', { name: /^Seeds/ }).click();
+  await app.getByRole('textbox', { name: 'Title' }).fill('More seeds');
+  await app.getByRole('button', { name: 'Notes', exact: true }).first().click();
+  await expect(app.getByRole('button', { name: 'Spring 1' })).toBeVisible();
+  await expect(app.getByRole('button', { name: /^More seeds/ })).toBeVisible();
+  await app.getByRole('button', { name: 'Note', exact: true }).click();
+  await expect(app.getByRole('textbox', { name: 'Title' })).toHaveValue('Untitled');
+});
