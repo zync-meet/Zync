@@ -22,10 +22,10 @@ Complete breakdown of every technology, framework, library, and SDK used across 
 │ State:    TanStack Query 5 + Jotai                     │
 │ Cache:    localStorage persister + Dexie (IndexedDB)   │
 │ CRDT:     Yjs 13 + y-indexeddb + y-protocols           │
-│ Editor:   BlockNote 0.51 + react-markdown              │
+│ Editor:   BlockNote 0.59 + react-markdown              │
 │ DnD:      @dnd-kit/core + sortable                     │
 │ Charts:   recharts 3 + chart.js 4                      │
-│ Calendar: react-big-calendar + react-day-picker        │
+│ Calendar: react-big-calendar                           │
 │ Realtime: socket.io-client 4                           │
 │ PWA:      vite-plugin-pwa                              │
 │ Crop:     react-easy-crop 6                            │
@@ -37,38 +37,38 @@ Complete breakdown of every technology, framework, library, and SDK used across 
 └────────────────────────────────────────────────────────┘
 
 ┌─────────────────────── BACKEND ────────────────────────┐
-│ Node.js 22+ + Express 5 + CommonJS                     │
+│ Node.js 26 + Express 5 + CommonJS                      │
 │                                                        │
-│ Security:  helmet 8 + cors + express-rate-limit 8      │
+│ Security:  helmet 9 + cors + express-rate-limit 8      │
 │ Validation: zod 4                                      │
 │ Auth:      firebase-admin 14                           │
 │ Crypto:    crypto-js 4 (AES-256) + bcryptjs 3          │
 │                                                        │
 │ Database:  MongoDB Atlas (primary)                     │
 │   Mongoose 9 (flexible docs: Chat, Notes, AI)          │
-│ Cache:     redis 5 (cache + Pub/Sub)                   │
+│ Cache:     redis 6 (cache + Pub/Sub)                   │
 │                                                        │
 │ Realtime:  socket.io 4 (4 namespaces)                  │
 │ Upload:    multer 2 + cloudinary 2                     │
 │ Image:     sharp 0.35                                  │
 │                                                        │
 │ AI:        Kilo, Groq and Gemini (REST)                │
-│ Scrape:    puppeteer 25 + puppeteer-extra-stealth      │
+│ Scrape:    puppeteer 26 + puppeteer-extra-stealth      │
 │                                                        │
 │ Integrations:                                          │
 │   GitHub:   octokit 5                                  │
-│   Google:   googleapis 173                             │
-│   Email:    nodemailer 9                               │
+│   Google:   googleapis 191                             │
+│   Email:    nodemailer 11                              │
 └────────────────────────────────────────────────────────┘
 
 ┌─────────────────── DEVOPS & TESTING ───────────────────┐
 │ Dev:     concurrently 10 + wait-on 9 + nodemon 3       │
 │ Build:   Vite 8 (frontend)                             │
-│ Lint:    eslint 9 + typescript-eslint 8                │
+│ Lint:    eslint 10 + typescript-eslint 8               │
 │ Format:  prettier 3                                    │
-│ Test:    jest 30 (backend) + vitest 4 (frontend)       │
-│          playwright 1.49 (E2E)                         │
-│          mongodb-memory-server 11 (test DB)            │
+│ Test:    jest 30 (backend) + vitest 5 (frontend)       │
+│          playwright 1.66 (E2E)                         │
+│          mongodb-memory-server 12 (test DB)            │
 └────────────────────────────────────────────────────────┘
 ```
 

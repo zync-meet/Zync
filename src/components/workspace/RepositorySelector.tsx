@@ -93,10 +93,6 @@ export function RepositorySelector({ projectId, currentRepoIds = [] }: { project
   const [selectedRepoId, setSelectedRepoId] = useState<string>('');
   const { toast } = useToast();
 
-  useEffect(() => {
-    fetchRepos();
-  }, []);
-
   const fetchRepos = async () => {
     setLoading(true);
     try {
@@ -118,6 +114,10 @@ export function RepositorySelector({ projectId, currentRepoIds = [] }: { project
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchRepos();
+  }, []);
 
   const linkRepo = async () => {
     if (!selectedRepoId) {return;}

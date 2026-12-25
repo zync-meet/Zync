@@ -75,6 +75,7 @@
  */
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
+import { withCollaboration } from '@blocknote/core/yjs';
 import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/mantine';
 import '@blocknote/mantine/style.css';
@@ -187,16 +188,17 @@ const NoteEditorInner: React.FC<
   }, [note.id]);
 
   const editorOptions = useMemo(
-    () => ({
-      collaboration: {
-        provider,
-        fragment: doc.getXmlFragment(NOTE_FRAGMENT),
-        user: {
-          name: user.displayName || 'Anonymous',
-          color: getColorForUser(user.uid),
+    () =>
+      withCollaboration({
+        collaboration: {
+          provider,
+          fragment: doc.getXmlFragment(NOTE_FRAGMENT),
+          user: {
+            name: user.displayName || 'Anonymous',
+            color: getColorForUser(user.uid),
+          },
         },
-      },
-    }),
+      }),
     [provider, doc, user.uid, user.displayName]
   );
 

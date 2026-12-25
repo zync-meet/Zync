@@ -371,6 +371,7 @@ const sectionToPath: Record<string, string> = {
     }
   }, [location.search, currentUser, navigate, toast]);
 
+  const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
   // Stable callback: NotesLayout calls this once the deep-link note has been
   // opened, so we clear the id and it isn't re-selected on later visits.
   const handleInitialNoteConsumed = useCallback(() => {
@@ -403,7 +404,6 @@ const sectionToPath: Record<string, string> = {
   }, [location.search, currentUser, navigate]);
 
   const userStatuses = usePresence(currentUser?.uid);
-  const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
 
   const [sessionStartTime, setSessionStartTime] = useState<Date | null>(null);
   const [elapsedTime, setElapsedTime] = useState('00:00:00');

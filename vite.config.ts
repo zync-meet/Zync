@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react-swc';
 import path from 'path';
 import { VitePWA } from 'vite-plugin-pwa';
 
-const EXCALIDRAW_FONTS = path.resolve(__dirname, 'node_modules/@excalidraw/excalidraw/dist/prod/fonts');
+const EXCALIDRAW_FONTS = path.resolve(import.meta.dirname, 'node_modules/@excalidraw/excalidraw/dist/prod/fonts');
 
 /** Serves the canvas fonts from our own server, at /excalidraw/fonts. */
 const excalidrawFonts = (): Plugin => ({
@@ -82,10 +82,10 @@ export default defineConfig(({ mode: _mode }) => ({
   build: {
     rollupOptions: {
       input: {
-        main: path.resolve(__dirname, 'index.html'),
+        main: path.resolve(import.meta.dirname, 'index.html'),
         // Bundle the Firebase messaging SW through Vite so the `define`
         // placeholders get substituted from env at build time.
-        'firebase-messaging-sw': path.resolve(__dirname, 'src/firebase-messaging-sw.js'),
+        'firebase-messaging-sw': path.resolve(import.meta.dirname, 'src/firebase-messaging-sw.js'),
       },
       output: {
         // Keep the SW at a stable, predictable URL for registration.
@@ -156,7 +156,7 @@ export default defineConfig(({ mode: _mode }) => ({
   ],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
 }));

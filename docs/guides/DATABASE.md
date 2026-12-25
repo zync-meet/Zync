@@ -18,7 +18,7 @@ Never write the address in a file that goes to GitHub: it contains the password.
 
 ## 2. Move the data
 
-On your computer, with Node 22 or newer and this version of the project:
+On your computer, with Node 26 and this version of the project:
 
 1. In Oracle Cloud, start the database if it is stopped, and allow your own address in its access list.
 2. Suspend the Zync server in Render, so nothing changes during the copy.

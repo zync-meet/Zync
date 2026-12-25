@@ -23,14 +23,14 @@ ssh -i ssh-key-2026-03-05.key ubuntu@YOUR_VM_PUBLIC_IP
 
 ---
 
-## 2. Install Node.js 20 LTS
+## 2. Install Node.js 26
 
 ```bash
 # Update system
 sudo apt update && sudo apt upgrade -y
 
-# Install Node.js 20 via NodeSource
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+# Install Node.js 26 via NodeSource
+curl -fsSL https://deb.nodesource.com/setup_26.x | sudo -E bash -
 sudo apt install -y nodejs
 
 # Verify
