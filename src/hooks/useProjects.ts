@@ -2,7 +2,6 @@ import { useCallback, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { checkRepos, fetchProject, fetchProjects, type Project } from '@/api/projects';
 import { useMe } from '@/hooks/useMe';
-import { ApiError } from '@/lib/api-request';
 import { createAuthedSocket } from '@/lib/authed-socket';
 import { auth } from '@/lib/firebase';
 import { SOCKET_BASE_URL } from '@/lib/utils';
@@ -23,7 +22,6 @@ export const useProject = (id: string) =>
     queryFn: () => fetchProject(id),
     enabled: !!id,
     refetchOnMount: 'always',
-    retry: (failures, error) => !(error instanceof ApiError) && failures < 1,
   });
 
 /** Loads the list again, and one project when its id is given. */

@@ -21,3 +21,18 @@ test('projects on the phone: make one, add a task, open the plan', async ({ brow
   await app.getByRole('button', { name: 'Back' }).click();
   await expect(app.getByText('0 of 1 tasks done')).toBeVisible();
 });
+
+test('tasks on the phone: every list, and what others do', async ({ browser }) => {
+  const ana = await newPerson('Ana Lee');
+  const project = await ana.api('POST', '/projects', { name: 'Garden' });
+  await ana.api('POST', `/projects/${project.id}/steps/${project.steps[0]._id || project.steps[0].id}/tasks`, { title: 'Dig', assignedTo: ana.uid });
+  const app = await openAs(browser, ana, '/dashboard/tasks', phone);
+  await expect(app.getByRole('button', { name: 'Dig' })).toBeVisible();
+  await app.getByRole('button', { name: 'Assigned' }).click();
+  await expect(app.getByText('You gave no tasks to others')).toBeVisible();
+  await app.getByRole('button', { name: 'Board' }).click();
+  await app.getByText('Dig', { exact: true }).click();
+  await app.getByRole('dialog').getByLabel('Status').click();
+  await app.getByRole('option', { name: 'Done' }).click();
+  await expect.poll(async () => (await ana.api('GET', '/projects'))[0].steps[0].tasks[0].status).toBe('Done');
+});

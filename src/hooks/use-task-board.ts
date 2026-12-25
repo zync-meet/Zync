@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { fetchProjects, type Project } from '@/api/projects';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Project } from '@/api/projects';
 import { updateTask } from '@/api/tasks';
-import { useTaskUpdates } from '@/hooks/use-task-updates';
+import { useTasks } from '@/hooks/use-tasks';
+import { useRefreshProjects } from '@/hooks/useProjects';
 import { apiRequest } from '@/lib/api-request';
-import { byOrder, flattenTasks, planOrder, TaskItem, TaskStatus } from '@/lib/tasks';
+import { planOrder, TaskItem, TaskStatus } from '@/lib/tasks';
 
 export type PivotMode = 'user' | 'repo' | 'team';
 
@@ -16,52 +18,29 @@ export interface BoardTeam {
   logoId?: string;
 }
 
+const NO_TEAMS: BoardTeam[] = [];
+
 /** Everything the task board needs, shared by the desktop and the phone version. */
 export const useTaskBoard = (currentUser: any, users: any[] = []) => {
-  const [loading, setLoading] = useState(true);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [teams, setTeams] = useState<BoardTeam[]>([]);
+  const uid: string | undefined = currentUser?.uid;
+  const queryClient = useQueryClient();
+  const pendingMoves = useRef(0);
+  const refresh = useRefreshProjects();
+  // News that arrives during a move would put the card back for a moment.
+  const reload = useCallback(() => (pendingMoves.current > 0 ? undefined : refresh()), [refresh]);
+  const { projects, tasks: allTasks, loading, error, busy } = useTasks(uid, reload);
+  const { data: teams = NO_TEAMS } = useQuery({
+    queryKey: ['board-teams', uid],
+    queryFn: async () => {
+      const [owned, mine] = await Promise.all([apiRequest<BoardTeam[]>('/api/teams/owned'), apiRequest<BoardTeam[]>('/api/teams/mine')]);
+      return [...new Map([...owned, ...mine].map((team) => [team._id || team.id, team])).values()];
+    },
+    enabled: !!uid,
+  });
   const [pivotMode, setPivotMode] = useState<PivotMode>('repo');
   const [selectedUserId, setSelectedUserId] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [selectedTeamId, setSelectedTeamId] = useState('');
-  const uid: string | undefined = currentUser?.uid;
-
-  // While a move is being saved, an older list from the server must not undo it on screen.
-  const pendingMoves = useRef(0);
-  const latestLoad = useRef(0);
-
-  const reload = useCallback(async () => {
-    if (!uid) {return;}
-    const load = ++latestLoad.current;
-    const teamList = (path: string) => apiRequest<BoardTeam[]>(path).catch(() => []);
-    try {
-      const [fetchedProjects, owned, mine] = await Promise.all([
-        fetchProjects(),
-        teamList('/api/teams/owned'),
-        teamList('/api/teams/mine'),
-      ]);
-      if (load !== latestLoad.current || pendingMoves.current > 0) {return;}
-      setProjects(fetchedProjects);
-      setTeams([...new Map([...owned, ...mine].map((team) => [team._id || team.id, team])).values()]);
-    } catch (error) {
-      console.error('Failed to load task board data', error);
-    } finally {
-      setLoading(false);
-    }
-  }, [uid]);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  useTaskUpdates({
-    userId: uid,
-    projectIds: useMemo(() => projects.map((project) => project.id || project._id), [projects]),
-    onTaskChange: reload,
-  });
-
-  const allTasks = useMemo(() => flattenTasks(projects), [projects]);
 
   const userOptions = useMemo(() => {
     const options = new Map<string, { uid: string; displayName: string; photoURL?: string }>();
@@ -102,13 +81,13 @@ export const useTaskBoard = (currentUser: any, users: any[] = []) => {
       user: (task: TaskItem) => task.assignedTo === selectedUserId,
       team: (task: TaskItem) => Boolean(task.assignedTo) && teamUids.has(task.assignedTo!),
     }[pivotMode];
-    return allTasks.filter(shown).sort(byOrder);
+    return allTasks.filter(shown);
   }, [allTasks, teams, pivotMode, selectedProjectId, selectedTeamId, selectedUserId]);
 
   /** Changes tasks on screen at once, before the server has answered. */
   const patchTasks = (changes: Map<string, Partial<TaskItem>>) =>
-    setProjects((current) =>
-      current.map((project) => ({
+    queryClient.setQueryData<Project[]>(['projects', uid], (current) =>
+      current?.map((project) => ({
         ...project,
         steps: (project.steps || []).map((step) => ({
           ...step,
@@ -125,6 +104,7 @@ export const useTaskBoard = (currentUser: any, users: any[] = []) => {
       changes: { order, ...(item.id === task.id && item.status !== status ? { status } : {}) },
     }));
     pendingMoves.current += 1;
+    queryClient.cancelQueries({ queryKey: ['projects'] }, { revert: false });
     patchTasks(new Map(plan.map((step) => [step.task.id, step.changes])));
     try {
       for (const step of plan) {await updateTask(step.task, step.changes);}
@@ -135,7 +115,7 @@ export const useTaskBoard = (currentUser: any, users: any[] = []) => {
   };
 
   return {
-    loading, reload, projects, teams, allTasks, tasks, userOptions, moveTask,
+    loading, error, busy, reload, projects, teams, allTasks, tasks, userOptions, moveTask,
     pivotMode, setPivotMode,
     selectedUserId, setSelectedUserId,
     selectedProjectId, setSelectedProjectId,

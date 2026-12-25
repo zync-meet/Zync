@@ -86,33 +86,27 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Copy, Check, Terminal, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { TaskItem, taskKey } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
 interface GitCommandsDrawerProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    task: {
-        id: string;
-        title: string;
-        _id?: string;
-        projectName?: string;
-        githubBranchName?: string;
-        completionCommitMessage?: string;
-    } | null;
-    project: {
-        githubRepoOwner?: string;
-        githubRepoName?: string;
-    } | null;
+    /** A task of a project with a repository. */
+    task: TaskItem | null;
 }
 
 const CommandBlock = ({ label, command, stepNumber }: { label: string, command: string, stepNumber: number }) => {
     const [copied, setCopied] = useState(false);
 
     const handleCopy = () => {
-        navigator.clipboard.writeText(command);
-        setCopied(true);
-        toast.success("Command copied to clipboard");
-        setTimeout(() => setCopied(false), 2000);
+        navigator.clipboard.writeText(command).then(
+            () => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+            },
+            () => toast.error('Copying did not work. Please select the text and copy it.')
+        );
     };
 
     return (
@@ -150,7 +144,7 @@ const CommandBlock = ({ label, command, stepNumber }: { label: string, command: 
                 <Button
                     size="icon"
                     variant="ghost"
-                    className="absolute right-2 top-2 h-6 w-6 text-muted-foreground hover:text-foreground hover:bg-accent opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="absolute right-2 top-2 h-6 w-6 text-muted-foreground hover:text-foreground hover:bg-accent opacity-60 group-hover:opacity-100 transition-opacity"
                     onClick={handleCopy}
                 >
                     {copied ? <Check className="w-3 h-3 text-green-400" /> : <Copy className="w-3 h-3" />}
@@ -160,17 +154,15 @@ const CommandBlock = ({ label, command, stepNumber }: { label: string, command: 
     );
 };
 
-export const GitCommandsDrawer = ({ open, onOpenChange, task, project }: GitCommandsDrawerProps) => {
+export const GitCommandsDrawer = ({ open, onOpenChange, task }: GitCommandsDrawerProps) => {
     if (!task) {return null;}
 
 
-    const taskId = task._id || task.id;
-    const branchName = task.githubBranchName || `task/${task.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').substring(0, 30)}-${taskId}`;
-    const repoUrl = project?.githubRepoOwner && project?.githubRepoName
-        ? `https://github.com/${project.githubRepoOwner}/${project.githubRepoName}.git`
-        : "git remote add origin <your-repo-url>";
-
-    const commitMessage = task.completionCommitMessage || `Complete Task: ${taskId}`;
+    const slug = task.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 30);
+    const branchName = task.githubBranchName || ['task/' + (task.number || task.id), slug].filter(Boolean).join('-');
+    const repoUrl = `https://github.com/${task.githubRepoOwner}/${task.githubRepoName}.git`;
+    // The number links the commit to the task. Signs that a terminal would read as a command are left out.
+    const commitMessage = `${taskKey(task) || 'Task'} ${task.title.replace(/["$`\\!]/g, '')}`;
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
@@ -180,7 +172,7 @@ export const GitCommandsDrawer = ({ open, onOpenChange, task, project }: GitComm
                         <div className="p-2 rounded-md bg-foreground/5 text-foreground">
                             <Terminal className="w-4 h-4" />
                         </div>
-                        <SheetTitle className="text-lg font-medium tracking-tight">Git Command Assistant</SheetTitle>
+                        <SheetTitle className="text-lg font-medium tracking-tight">Git commands</SheetTitle>
                     </div>
                     <SheetDescription className="text-zinc-400 text-xs">
                         Execute these commands in sequence to set up, work on, and sync

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
-import { FileText, FolderKanban, Plus, WifiOff } from 'lucide-react';
+import { FileText, FolderKanban, Plus } from 'lucide-react';
 import type { Project } from '@/api/projects';
+import { LoadFailed } from '@/components/LoadFailed';
 import { AddProjectDialog } from '@/components/project/AddProjectDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -97,11 +98,7 @@ const Workspace = () => {
         )}
 
         {!projects ? (
-          <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed py-16 text-center">
-            <WifiOff className="h-8 w-8 text-muted-foreground" />
-            <p role="alert" className="text-sm text-muted-foreground">{error?.message}</p>
-            <Button variant="outline" disabled={isFetching} onClick={() => refetch()}>{isFetching ? 'Loading...' : 'Try again'}</Button>
-          </div>
+          <LoadFailed error={error} busy={isFetching} onRetry={refetch} />
         ) : projects.length === 0 ? (
           <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed px-4 py-16 text-center">
             <FolderKanban className="h-8 w-8 text-muted-foreground" />
