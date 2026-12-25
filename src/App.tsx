@@ -134,7 +134,7 @@ const TermsMobile = lazyView(() => import("./mobile/pages/TermsMobile"));
 // Dynamically imports the mobile-specific Welcome onboarding page component.
 const WelcomeToZyncMobile = lazyView(() => import("./mobile/pages/WelcomeToZyncMobile"));
 // Imports a custom hook to monitor user presence and activity levels within the application.
-import { useActivityTracker } from "./hooks/use-activity-tracker";
+import { useActivityTracker } from "./hooks/useActivity";
 // Imports a custom hook to listen for incoming chat messages and dispatch global toast notifications.
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { OfflineBar } from "@/components/OfflineBar";
@@ -150,7 +150,7 @@ import { WakeUpService } from "@/components/WakeUpService";
 
 // Defines the AppContent functional component which manages routing, background tracking, and page transitions for the inner application shell.
 const AppContent = () => {
-  // Invokes the useActivityTracker hook to initialize mouse/keyboard event listeners that detect if the user is currently active or idle.
+  // Counts the minutes in which somebody uses the app.
   useActivityTracker();
   // Invokes the useChatNotifications hook to subscribe to incoming real-time chat messages and trigger UI toast popups when they arrive.
   useChatNotifications();

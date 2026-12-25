@@ -1,116 +1,65 @@
-/**
- * @fileoverview session_security.test.js
- * @module session_security.test
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Server-Side API & Business Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
-
+/** Active time and the activity list: who may see what, and that time is counted once. */
 const express = require('express');
 const request = require('supertest');
-const path = require('path');
+const { useLiveDb } = require('./helpers/liveDb');
 
-jest.mock('../middleware/authMiddleware', () =>
-  jest.fn((req, res) => res.status(401).json({ message: 'Unauthorized' }))
-);
+jest.setTimeout(30000);
+jest.mock('../middleware/authMiddleware', () => (req, res, next) => {
+  const uid = req.headers['x-test-uid'];
+  if (!uid) return res.status(401).json({ message: 'Unauthorized' });
+  req.user = { uid };
+  next();
+});
 
-const sessionRoutes = require('../routes/sessionRoutes');
+const Session = require('../models/Session');
+const Team = require('../models/Team');
+const User = require('../models/User');
 
 const app = express();
 app.use(express.json());
+app.use('/api/sessions', require('../routes/sessionRoutes'));
+const today = new Date().toISOString().slice(0, 10);
+const call = (method, path, uid) => request(app)[method](`/api/sessions${path}`).set(uid ? { 'x-test-uid': uid } : {});
+const beat = (uid, day = today) => call('post', '/active', uid).send({ day });
+const seen = async (uid) => (await call('get', `?today=${today}`, uid)).body;
 
-app.use('/api/sessions', sessionRoutes);
+useLiveDb();
+beforeEach(async () => {
+  for (const uid of ['olga', 'adam', 'mate', 'stranger']) await User.create({ uid, email: `${uid}@t.com`, displayName: uid });
+  await Team.create({ name: 'T', inviteCode: 'CODE123', ownerId: 'olga', admins: ['adam'], members: ['olga', 'adam', 'mate'] });
+});
 
-describe('Session Routes Security', () => {
-  it('GET /:userId should require authentication', async () => {
-    const res = await request(app).get('/api/sessions/user123');
-    expect(res.status).toBe(401);
-  });
+test('without a login nothing answers', async () => {
+  expect((await call('get', `?today=${today}`)).status).toBe(401);
+  expect((await beat()).status).toBe(401);
+  expect((await call('delete', '')).status).toBe(401);
+});
 
-  it('POST /start should require authentication', async () => {
-    const res = await request(app)
-      .post('/api/sessions/start')
-      .send({ userId: 'user123' });
-    expect(res.status).toBe(401);
-  });
+test('a minute counts once, however many windows are open', async () => {
+  expect((await beat('mate')).body).toEqual({ seconds: 60 });
+  expect((await beat('mate')).body).toEqual({ seconds: 60 });
+  await Session.updateMany({}, { $set: { endTime: new Date(Date.now() - 60000) } });
+  expect((await beat('mate')).body).toEqual({ seconds: 120 });
+  expect((await seen('mate')).people).toEqual([expect.objectContaining({ uid: 'mate', days: { [today]: 120 } })]);
+});
 
-  it('POST /batch should require authentication', async () => {
-    const res = await request(app)
-      .post('/api/sessions/batch')
-      .send({ userIds: ['user123'] });
-    expect(res.status).toBe(401);
-  });
+test('only a day near today is accepted', async () => {
+  for (const day of [undefined, 'today', '2020-01-01', '2099-01-01', { $ne: '' }]) expect((await beat('mate', day === undefined ? null : day)).status).toBe(400);
+  expect((await call('get', '', 'mate')).status).toBe(400);
+});
 
-  it('DELETE /user/:userId should require authentication', async () => {
-    const res = await request(app).delete('/api/sessions/user/user123');
-    expect(res.status).toBe(401);
-  });
+test('the owner and admins see their team, members and strangers only themselves', async () => {
+  await beat('mate');
+  const uids = async (uid) => (await seen(uid)).people.map((person) => person.uid);
+  expect((await uids('olga')).sort()).toEqual(['adam', 'mate', 'olga']);
+  expect((await uids('adam')).sort()).toEqual(['adam', 'mate', 'olga']);
+  expect(await uids('mate')).toEqual(['mate']);
+  expect(await uids('stranger')).toEqual(['stranger']);
+});
+
+test('somebody can delete what was recorded about them, and only that', async () => {
+  await beat('mate');
+  await beat('olga');
+  expect((await call('delete', '', 'mate')).status).toBe(200);
+  expect((await Session.find().lean()).map((row) => row.userId)).toEqual(['olga']);
 });
