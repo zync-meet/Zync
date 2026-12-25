@@ -4,15 +4,15 @@ import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Meeting, scheduleMeeting, updateMeeting } from '@/api/meetings';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import type { Team } from '@/hooks/useTeams';
 import { meetingTimes, nextHalfHour } from '@/lib/meetings';
 import { toDay } from '@/lib/tasks';
-import { getUserName } from '@/lib/utils';
+import { PeoplePicker } from './PeoplePicker';
 
 const LENGTHS = [15, 30, 45, 60, 90, 120];
 const lengthLabel = (minutes: number) =>
@@ -23,8 +23,9 @@ interface MeetingDialogProps {
   onOpenChange: (open: boolean) => void;
   /** The meeting to change. Without it, a new one is scheduled. */
   meeting?: Meeting | null;
-  currentUid?: string;
-  users: any[];
+  /** Who can be invited. */
+  people: any[];
+  teams: Team[];
   onSaved: () => void;
 }
 
@@ -46,7 +47,7 @@ const formFrom = (meeting: Meeting) => {
   };
 };
 
-export const MeetingDialog = ({ open, onOpenChange, meeting, currentUid, users, onSaved }: MeetingDialogProps) => {
+export const MeetingDialog = ({ open, onOpenChange, meeting, people: known, teams, onSaved }: MeetingDialogProps) => {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
 
@@ -60,9 +61,9 @@ export const MeetingDialog = ({ open, onOpenChange, meeting, currentUid, users, 
 
   // People already invited stay listed even if they have since left the team.
   const invitedOnly = (meeting?.participants || [])
-    .filter((person) => person.uid && !users.some((user) => user.uid === person.uid))
+    .filter((person) => person.uid && !known.some((user) => user.uid === person.uid))
     .map((person) => ({ uid: person.uid!, displayName: person.name || 'Unknown' }));
-  const people = [...users.filter((user) => user.uid !== currentUid), ...invitedOnly];
+  const people = [...known, ...invitedOnly];
   const lengths = LENGTHS.includes(form.minutes) ? LENGTHS : [...LENGTHS, form.minutes].sort((a, b) => a - b);
 
   const submit = async (event: FormEvent) => {
@@ -143,23 +144,7 @@ export const MeetingDialog = ({ open, onOpenChange, meeting, currentUid, users, 
           </div>
           <fieldset className="space-y-1.5">
             <legend className="text-sm font-medium">People to invite</legend>
-            {people.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Add people on the People page first.</p>
-            ) : (
-              <div className="max-h-40 overflow-y-auto rounded-md border px-3">
-                {people.map((person) => (
-                  <label key={person.uid} className="flex min-h-10 cursor-pointer items-center gap-3 text-sm">
-                    <Checkbox
-                      checked={form.people.includes(person.uid)}
-                      onCheckedChange={(checked) => change({
-                        people: checked ? [...form.people, person.uid] : form.people.filter((uid) => uid !== person.uid),
-                      })}
-                    />
-                    <span className="truncate">{getUserName(person)}</span>
-                  </label>
-                ))}
-              </div>
-            )}
+            <PeoplePicker people={people} teams={teams} value={form.people} onChange={(uids) => change({ people: uids })} />
           </fieldset>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Close</Button>

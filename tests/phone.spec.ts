@@ -50,3 +50,14 @@ test('notes on the phone: folders, a note, and back', async ({ browser }) => {
   await app.getByRole('button', { name: 'Note', exact: true }).click();
   await expect(app.getByRole('textbox', { name: 'Title' })).toHaveValue('Untitled');
 });
+
+test('teams on the phone: a first team, the code, and leaving', async ({ browser }) => {
+  const app = await openAs(browser, await newPerson('Ana Lee'), '/dashboard/people', phone);
+  await app.getByRole('button', { name: 'New team' }).click();
+  await app.getByRole('dialog').getByLabel('Name').fill('Garden team');
+  await app.getByRole('dialog').getByRole('button', { name: 'Create team' }).click();
+  await expect(app.getByRole('heading', { name: 'Garden team' })).toBeVisible();
+  await expect(app.getByRole('region', { name: 'Team settings' }).locator('code')).toHaveText(/^\d{6}$/);
+  await expect(app.getByRole('button', { name: 'Invite by email' })).toBeVisible();
+  expect(await app.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

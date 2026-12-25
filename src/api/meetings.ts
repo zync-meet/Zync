@@ -1,4 +1,5 @@
 import { apiRequest } from '@/lib/api-request';
+import { cachedRequest } from '@/lib/cached-request';
 
 export interface Meeting {
   id: string;
@@ -21,7 +22,7 @@ export interface MeetingFields {
   participantIds: string[];
 }
 
-export const fetchMeetings = (uid: string) => apiRequest<Meeting[]>(`/api/meet/user/${uid}`);
+export const fetchMeetings = (uid: string) => cachedRequest<Meeting[]>('meetings', `/api/meet/user/${uid}`);
 
 export const scheduleMeeting = (fields: MeetingFields) =>
   apiRequest<Meeting>('/api/meet/schedule', { method: 'POST', body: fields });

@@ -4,12 +4,12 @@ import { API_BASE_URL } from './utils';
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-export async function uploadChatFile(file: File): Promise<{ fileUrl: string; originalname: string; size: number }> {
+export async function upload<T = any>(path: string, file: Blob, name: string): Promise<T> {
   const form = new FormData();
-  form.append('file', file);
+  form.append('file', file, name);
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}/api/upload`, {
+    response = await fetch(`${API_BASE_URL}${path}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${await getAuthToken()}` },
       body: form,
@@ -21,3 +21,5 @@ export async function uploadChatFile(file: File): Promise<{ fileUrl: string; ori
   if (!response.ok) {throw new ApiError(data?.message || 'This file could not be uploaded.', response.status);}
   return data;
 }
+
+export const uploadChatFile = (file: File) => upload<{ fileUrl: string; originalname: string; size: number }>('/api/upload', file, file.name);

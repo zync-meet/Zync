@@ -1,6 +1,15 @@
 const mongoose = require('mongoose');
 const Activity = require('../models/Activity');
 const { describePeople } = require('./peopleService');
+const Team = require('../models/Team');
+const { emit } = require('./notificationService');
+
+/** Tells everyone in the team, and whoever it is about, that something changed. */
+const tellTeam = async (teamId, actorId, targetId) => {
+  const team = await Team.findById(teamId).select('members pendingMembers').lean();
+  const uids = new Set([...(team?.members || []), ...(team?.pendingMembers || []), actorId, targetId]);
+  uids.forEach((uid) => uid && emit(uid, 'teams-changed', {}));
+};
 
 /**
  * Notes down something that happened in a team. A missing line in the activity
@@ -19,6 +28,7 @@ const recordActivity = async (teamId, actorId, action, { targetId = null, detail
       entityId: targetId || String(teamId),
       metadata: detail ? { detail: String(detail).slice(0, 200) } : {},
     });
+    await tellTeam(teamId, actorId, targetId);
   } catch (error) {
     console.error('[TeamActivity] Could not record:', error);
   }
@@ -46,4 +56,4 @@ const listActivity = async (teamId, { limit = 50, before } = {}) => {
   }));
 };
 
-module.exports = { listActivity, recordActivity };
+module.exports = { listActivity, recordActivity, tellTeam };

@@ -1,12 +1,15 @@
-import { Loader2, Video } from 'lucide-react';
+import { Video } from 'lucide-react';
 import { Meeting } from '@/api/meetings';
+import { LoadFailed } from '@/components/LoadFailed';
+import { ViewLoading } from '@/loading/ViewLoading';
 import { MeetingCard } from './MeetingCard';
 
 interface MeetingListProps {
   meetings: Meeting[];
   isLoading?: boolean;
-  isError?: boolean;
-  onRetry?: () => void;
+  error: Error | null;
+  busy?: boolean;
+  onRetry: () => void;
   users: any[];
   currentUid?: string;
   onEdit: (meeting: Meeting) => void;
@@ -19,17 +22,9 @@ const GROUPS = [
   { title: 'Past meetings', statuses: ['ended', 'cancelled'] },
 ];
 
-export const MeetingList = ({ meetings, isLoading, isError, onRetry, ...card }: MeetingListProps) => {
-  if (isLoading) {
-    return <Loader2 className="mx-auto my-12 h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading meetings" />;
-  }
-  if (isError && meetings.length === 0) {
-    return (
-      <p className="py-12 text-center text-sm text-muted-foreground">
-        Could not load your meetings. <button type="button" className="underline" onClick={onRetry}>Try again</button>
-      </p>
-    );
-  }
+export const MeetingList = ({ meetings, isLoading, error, busy, onRetry, ...card }: MeetingListProps) => {
+  if (isLoading) {return <ViewLoading />;}
+  if (error && meetings.length === 0) {return <LoadFailed error={error} busy={busy} onRetry={onRetry} />;}
   if (meetings.length === 0) {
     return (
       <div className="flex flex-col items-center rounded-2xl border border-dashed py-12 text-center text-muted-foreground">

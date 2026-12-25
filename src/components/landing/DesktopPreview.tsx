@@ -107,6 +107,7 @@ import { cn } from '@/lib/utils';
 
 import ActivityLogView from '@/components/views/ActivityLogView';
 import PeopleView from '@/components/views/PeopleView';
+import type { Meeting } from '@/api/meetings';
 import MeetView from '@/components/views/MeetView';
 import SettingsView from '@/components/views/SettingsView';
 import GitHubActivity from '@/components/dashboard/GitHubActivity';
@@ -115,6 +116,24 @@ import type { Folder, Note } from '@/services/notesService';
 import mockDesigns from './previewDesigns.json';
 
 /** Made once, so that the notes do not look new each time. */
+const HOUR = 60 * 60 * 1000;
+const sampleMeeting = (id: string, title: string, status: Meeting['status'], hours: number, organizerName: string): Meeting => ({
+  id,
+  title,
+  status,
+  startTime: new Date(Date.now() + hours * HOUR).toISOString(),
+  endTime: new Date(Date.now() + (hours + 1) * HOUR).toISOString(),
+  meetLink: '#',
+  participants: [],
+  organizerName,
+  organizerId: id,
+});
+const SAMPLE_MEETINGS = [
+  sampleMeeting('2', 'Design sync', 'live', -0.5, 'Sarah Connor'),
+  sampleMeeting('1', 'Daily standup', 'scheduled', 2, 'Alex'),
+  sampleMeeting('3', 'Project kickoff', 'ended', -3, 'John Doe'),
+];
+
 const SAMPLE_NOTES: { folders: Folder[]; notes: Note[] } = {
   folders: [
           {
@@ -657,60 +676,35 @@ const DesktopPreview = () => {
   const renderPeople = () => (
     <div className="h-full w-full overflow-hidden bg-background">
       <PeopleView
-        users={dummyUsers}
         userStatuses={{
-          '1': { isOnline: true },
-          '2': { isOnline: false, lastSeen: new Date(Date.now() - 3600000).toISOString() },
-          '3': { isOnline: true },
+          '1': { status: 'online' },
+          '2': { status: 'offline', lastSeen: new Date(Date.now() - 3600000).toISOString() },
+          '3': { status: 'online' },
         }}
         onChat={() => {}}
-        isPreview={true}
-        mockTeams={[
+        sample={{
+          people: dummyUsers,
+          teams: [
           { id: 'demo', name: 'Zync Studio', ownerId: '1', members: ['1', '2', '3'] } as any,
           { id: 'design', name: 'Design System', ownerId: '1', members: ['1', '4', '5'] } as any,
           { id: 'marketing', name: 'Marketing & SEO', ownerId: '2', members: ['1', '6'] } as any,
           { id: 'devops', name: 'DevOps Guild', ownerId: '7', members: ['1', '7', '3'] } as any,
-        ]}
-        mockMe={
-          {
+        ],
+          me: {
             uid: '1',
             displayName: mockName,
             email: mockEmail,
             photoURL: mockAvatar,
             closeFriends: ['2', '4', '5', '6'],
-          } as any
-        }
+          },
+        }}
       />
     </div>
   );
 
   const renderMeet = () => (
     <div className="h-full w-full overflow-hidden bg-background">
-      <MeetView
-        currentUser={null}
-        usersList={dummyUsers}
-        userStatuses={{
-          '1': { isOnline: true },
-          '2': { isOnline: false, lastSeen: new Date(Date.now() - 3600000).toISOString() },
-          '3': { isOnline: true },
-        }}
-        isPreview={true}
-        mockTeams={[
-          { id: 'demo', name: 'Zync Studio', ownerId: '1', members: ['1', '2', '3'] } as any,
-          { id: 'design', name: 'Design System', ownerId: '1', members: ['1', '4', '5'] } as any,
-          { id: 'marketing', name: 'Marketing & SEO', ownerId: '2', members: ['1', '6'] } as any,
-          { id: 'devops', name: 'DevOps Guild', ownerId: '7', members: ['1', '7', '3'] } as any,
-        ]}
-        mockMe={
-          {
-            uid: '1',
-            displayName: mockName,
-            email: mockEmail,
-            photoURL: mockAvatar,
-            closeFriends: ['2', '4', '5', '6'],
-          } as any
-        }
-      />
+      <MeetView uid="1" users={dummyUsers} sample={SAMPLE_MEETINGS} />
     </div>
   );
 

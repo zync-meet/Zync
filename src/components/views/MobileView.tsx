@@ -99,6 +99,7 @@ import { signOutAndClearState } from "@/lib/auth-signout";
 import { MobileLayout } from "@/components/layout/MobileLayout";
 import { API_BASE_URL, getFullUrl } from "@/lib/utils";
 import { useGitHubInstallation } from "@/hooks/use-github-installation";
+import { useContacts, useTeams } from '@/hooks/useTeams';
 import { useMe } from "@/hooks/useMe";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { WifiOff, RefreshCw } from "lucide-react";
@@ -113,14 +114,14 @@ import { directChatId } from "@/lib/chat";
 
 const MobileActivityLogView = lazyView(() => import('@/components/views/mobile/MobileActivityLogView'));
 const MobileDashboardView = lazyView(() => import('@/components/views/mobile/MobileDashboardView'));
-const MobileTeamView = lazyView(() => import('@/components/views/mobile/MobileTeamView'));
+const PeopleView = lazyView(() => import('@/components/views/PeopleView'));
 const Workspace = lazyView(() => import('@/components/workspace/Workspace'));
 const ProjectDetails = lazyView(() => import('@/pages/ProjectDetails'));
 const ArchitectureView = lazyView(() => import('@/components/zlam/ArchitectureView'));
 const MobileTasks = lazyView(() => import('@/components/views/mobile/MobileTasks'));
 const MobileCalendar = lazyView(() => import('@/components/views/mobile/MobileCalendar'));
 const NotesView = lazyView(() => import('@/components/notes/NotesView').then((module) => ({ default: module.NotesView })));
-const MobileMeet = lazyView(() => import('@/components/views/mobile/MobileMeet'));
+const MeetView = lazyView(() => import('@/components/views/MeetView'));
 const SettingsView = lazyView(() => import('./SettingsView'));
 const ChatScreen = lazyView(() => import('@/components/chat/ChatScreen').then((module) => ({ default: module.ChatScreen })));
 const MyProjectsView = lazyView(() => import('./MyProjectsView'));
@@ -150,15 +151,15 @@ const MobileView = () => {
   const setActiveTab = (tab: string) => navigate(TAB_PATHS[tab] || '/dashboard');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const { data: me, isError: userMeError, refetch: refetchMe } = useMe();
-  const [usersList, setUsersList] = useState<any[]>([]);
+  const usersList = useContacts();
   const userStatuses = usePresence(currentUser?.uid);
   const [openChatId, setOpenChatId] = useState<string | null>(null);
   const [activityLogs, setActivityLogs] = useState<any[]>([]);
   const [leaderTasks, setLeaderTasks] = useState<any[]>([]);
   const [teamTasks, setTeamTasks] = useState<any[]>([]);
   const [teamSessions, setTeamSessions] = useState<any[]>([]);
-  const [ownedTeams, setOwnedTeams] = useState<any[]>([]);
-  const [myTeams, setMyTeams] = useState<any[]>([]);
+  const { data: myTeams = [] } = useTeams();
+  const ownedTeams = myTeams.filter((team) => team.ownerId === currentUser?.uid);
   const [elapsedTime, setElapsedTime] = useState("00:00:00");
   const [sessionStartTime, setSessionStartTime] = useState<Date | null>(null);
   const { toast } = useToast();
@@ -172,25 +173,6 @@ const MobileView = () => {
   }, []);
 
 
-  useEffect(() => {
-    if (currentUser) {
-      const fetchUsers = async () => {
-        try {
-          const token = await currentUser.getIdToken();
-          const response = await fetch(`${API_BASE_URL}/api/users`, {
-            headers: { Authorization: `Bearer ${token}` }
-          });
-          if (response.ok) {
-            const data = await response.json();
-            setUsersList(data);
-          }
-        } catch (error) {
-          console.error("Error fetching users:", error);
-        }
-      };
-      fetchUsers();
-    }
-  }, [currentUser]);
 
   // Links to one chat or one note, as notifications have.
   const params = new URLSearchParams(location.search);
@@ -324,44 +306,6 @@ const MobileView = () => {
   }, [activeTab, currentUser, usersList]);
 
   // Global fetch for teams so `canViewActivityLog` is accurate even when on other pages
-  useEffect(() => {
-    if (!currentUser) {
-      return;
-    }
-    
-    let cancelled = false;
-    const fetchTeams = async () => {
-      try {
-        const token = await currentUser.getIdToken();
-        const [ownedTeamsRes, myTeamsRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/api/teams/owned`, { headers: { Authorization: `Bearer ${token}` } }),
-          fetch(`${API_BASE_URL}/api/teams/mine`, { headers: { Authorization: `Bearer ${token}` } }),
-        ]);
-
-        if (cancelled) {
-          return;
-        }
-
-        if (ownedTeamsRes.ok) {
-          const teams = await ownedTeamsRes.json();
-          setOwnedTeams(Array.isArray(teams) ? teams : []);
-        }
-        
-        if (myTeamsRes.ok) {
-          const teams = await myTeamsRes.json();
-          setMyTeams(Array.isArray(teams) ? teams : []);
-        }
-      } catch (err) {
-        console.error('Failed to fetch mobile teams for activity log visibility:', err);
-      }
-    };
-
-    fetchTeams();
-    
-    return () => {
-      cancelled = true;
-    };
-  }, [currentUser]);
 
   const handleDeleteLog = async (logId: string) => {
     if (!currentUser) { return; }
@@ -449,8 +393,8 @@ const MobileView = () => {
         );
       case "People":
         return (
-          <MobileTeamView
-            currentUser={currentUser}
+          <PeopleView
+            userStatuses={userStatuses}
             onChat={(user) => {
               setOpenChatId(currentUser ? directChatId(currentUser.uid, user.uid) : null);
               setActiveTab("Messages");
@@ -473,7 +417,7 @@ const MobileView = () => {
       case "Notes":
         return <NotesView phone user={currentUser ? { uid: currentUser.uid, displayName: currentUser.displayName || undefined, email: currentUser.email || undefined, photoURL: currentUser.photoURL || undefined } : null} users={usersList} initialNoteId={linkedNoteId} />;
       case "Meet":
-        return <MobileMeet currentUser={currentUser} usersList={usersList} />;
+        return <MeetView uid={currentUser?.uid} users={usersList} />;
       case "Settings":
         return <SettingsView />;
       default:
@@ -549,7 +493,7 @@ const MobileView = () => {
       rightHeaderAction={<NotificationBell uid={currentUser?.uid} />}
       headerTitle="Zync"
     >
-      {userMeError && currentUser && (
+      {userMeError && !me && currentUser && (
         <div className="p-3 border-b border-border/10 bg-transparent shrink-0">
           <Alert className="border border-destructive/20 bg-card/50 backdrop-blur-md text-foreground rounded-xl">
             <WifiOff className="h-4 w-4 text-destructive" />

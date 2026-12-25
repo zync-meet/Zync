@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { apiRequest } from '@/lib/api-request';
+import { useRefreshTeams } from '@/hooks/useTeams';
 import { createAuthedSocket } from '@/lib/authed-socket';
 import { SOCKET_BASE_URL } from '@/lib/utils';
 
@@ -27,6 +28,7 @@ interface Inbox {
 export const useNotifications = (uid: string | undefined, onOpen: (link: string) => void) => {
   const [inbox, setInbox] = useState<Inbox | null>(null);
   const [failed, setFailed] = useState(false);
+  const refreshTeams = useRefreshTeams();
   const openRef = useRef(onOpen);
   openRef.current = onOpen;
 
@@ -81,6 +83,7 @@ export const useNotifications = (uid: string | undefined, onOpen: (link: string)
     // Also after a lost connection, to catch up on what was missed.
     socket.on('connect', reload);
     socket.on('notifications-changed', reload);
+    socket.on('teams-changed', refreshTeams);
     socket.on('notification', (item: NotificationItem) => {
       reload();
       // Chat has its own pop-up.
@@ -96,7 +99,7 @@ export const useNotifications = (uid: string | undefined, onOpen: (link: string)
     return () => {
       socket.disconnect();
     };
-  }, [uid, reload, open]);
+  }, [uid, reload, open, refreshTeams]);
 
   return {
     items: inbox?.items || [],
