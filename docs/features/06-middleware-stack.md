@@ -167,7 +167,7 @@ http://localhost:3000
 | Category | Paths | Behavior |
 |---|---|---|
 | **Allowlist** (never shed) | `/api/auth`, `/api/sessions`, `/api/chat` | Always pass through |
-| **Heavy** (shed if over limit) | `/api/github-app/webhook`, `/api/webhooks/github`, `/api/generate-project`, `/api/design`, `/api/inspiration` | 503 if heap > threshold |
+| **Heavy** (shed if over limit) | `/api/github-app/webhook`, `/api/webhooks/github`, `/api/generate-project`, `/api/inspiration` | 503 if heap > threshold |
 | **Normal** (never shed) | Everything else | Always pass through |
 | **Custom** | `LOAD_SHED_HEAVY_PATHS` env var | Override heavy paths |
 
@@ -248,7 +248,6 @@ app.use(express.json());
 | 4 | `/api/link` | `linkRoutes.js` | verifyToken (per-route) |
 | 5 | `/api/users` | `userRoutes.js` | verifyToken (per-route) |
 | 6 | `/api/sessions` | `sessionRoutes.js` | verifyToken (per-route) |
-| 7 | `/api/design` | `designRoutes.js` | verifyToken (per-route) |
 | 8 | `/api/inspiration` | `inspirationRoutes.js` | verifyToken (per-route) |
 | 9 | `/api/notes` | `noteRoutes.js` | verifyToken (per-route) |
 | 10 | `/api/chat` | `chatRoutes.js` | verifyToken (per-route) |

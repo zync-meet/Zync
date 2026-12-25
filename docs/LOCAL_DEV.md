@@ -186,7 +186,7 @@ Sign in on the login page using the seeded demo credentials:
 
 Once authenticated, explore the fully populated workspace:
 - **Dashboard / Home:** View sprint metrics, active tasks count, and team activity timeline.
-- **My Workspace & Project Details:** Inspect the 3 projects, browse the Kanban board with cards in *Ready*, *In Progress*, *Review*, and *Done*, and check step hierarchies.
+- **Projects & Project Details:** Inspect the 3 projects, browse the Kanban board with cards in *Ready*, *In Progress*, *Review*, and *Done*, and check step hierarchies.
 - **Notes:** Open the pinned *"Architecture Plan"*, *"Sprint 14 Planning"*, or *"API Rate-Limit Design"* notes rendered via BlockNote.
 - **Chat:** View the conversational threads with Priya Sharma and Rahul Patel.
 - **Calendar & Meetings:** View scheduled meetings (Daily Standup, Architecture Review, Sprint 14 Demo, etc.).

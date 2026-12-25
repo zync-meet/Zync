@@ -33,7 +33,7 @@ To prevent documentation redundancy and maintain a single source of truth across
 * 📝 **[Real-Time Notes Editor](./realtime_notes_editor.md):** CRDT collaboration engine utilizing **Yjs** binary state relay over **Socket.IO** (`/notes` namespace), **IndexedDB** persistence, and **BlockNote** rich text canvas.
 * 💬 **[Instant Chat Messaging System](./instant_chat_system.md):** High-throughput real-time messaging engine hosted on **Socket.IO** (`/chat` namespace), featuring multi-tab socket multiplexing and an asynchronous offline catchup delivery engine.
 * 📋 **[Kanban Board & GitHub Sync](./kanban_github_sync.md):** Bidirectional synchronization pipeline linking drag-and-drop Kanban card states to GitHub repository commits, pull requests, and automated AI architectural impact analysis.
-* 🎨 **[Design Inspiration Service](./design_inspiration_service.md):** Stealth web scraping aggregation pipeline utilizing a virtualized **Puppeteer Extra** singleton with request interception and **Redis** caching.
+* 🎨 **[Design](../features/43-design-inspiration-system.md):** A saved collection of designs with a search.
 
 ### UI/UX & Presentation Design System
 * 🔮 **[Agentic Liquid Glass UI Design System](./agentic_liquid_glass_ui.md):** Definitive 2026 design token contract, mandatory 9-state component standards, Apple-inspired Liquid Glass aesthetics, and pre-output validation gates.
@@ -78,7 +78,6 @@ graph TD
         KiloGateway["Kilo Code Gateway (Architecture Agent: kilo-auto/free)"]
         GroqAPI["Groq LPU API (Project Scaffolding & Commit Analysis)"]
         GitHubAPI["GitHub API & Webhook Ingress (Octokit / Apps)"]
-        ScrapeTargets["Design Galleries (Dribbble, Awwwards, Godly, Lapa)"]
     end
 
     %% Client Internal Flow
@@ -112,7 +111,6 @@ graph TD
     Controllers -- "Project Scaffolding & Commit Analysis" --> GroqAPI
     Controllers <--> GitHubAPI
     Workers -- "HMAC SHA-256 Webhooks" --> GitHubAPI
-    Controllers -- "Puppeteer Stealth Singleton" --> ScrapeTargets
 ```
 
 ### 3.1 Tier 1: Presentation Layer (Local-First Client SPA)
@@ -198,14 +196,9 @@ sequenceDiagram
   * **Kilo Code Gateway (`kilo-auto/free`):** Deployed for the **Architecture Agent** (`/api/architecture-agent/chat`). The gateway accepts a natural-language user prompt and returns a structured JSON architecture map (frontend/backend/database/integrations). Configured via `KILO_CODE_GATEWAY_URL` / `KILO_CODE_GATEWAY_API_KEY`.
   * **Groq LPU (`groq-sdk`):** One of the AI services behind `backend/services/aiClient.js`. See `docs/features/26-kilo-code-gateway.md`.
 
-### 4.7 Decision 7: Stealth Virtualized Browser Pooling (Puppeteer Extra Singleton)
-* **Context:** The Design Inspiration Service (`/api/inspiration`) aggregates UI/UX showcases by scraping modern design galleries (Dribbble, Awwwards, Godly, Lapa Ninja).
-* **Rejected Alternative:** Executing simple HTTP GET requests via `axios` or `cheerio`, or launching a new headless browser process (`puppeteer.launch()`) on every incoming API request.
-* **Justification:** Modern design galleries utilize client-side JavaScript rendering and aggressive bot protection (Cloudflare, Akamai); simple HTTP requests return empty HTML shells or 403 Forbidden errors. However, launching a fresh Chromium instance per request consumes $>100$MB RAM and causes severe CPU spikes, rapidly exhausting backend server memory under concurrent load.
-* **Architecture Solution:** Zync implements a **Stealth Virtualized Browser Pool**:
-  * **Stealth Singleton Lifecycle:** Maintains a single, shared Chromium browser instance (`sharedBrowser`) configured with `puppeteer-extra-plugin-stealth` (`StealthPlugin`) and Windows Chrome User-Agents to bypass Cloudflare bot detection.
-  * **Request Interception & Optimization:** For heavy target galleries, `page.setRequestInterception(true)` is enabled to abort non-essential network requests (`font`, `stylesheet`, `media`, `image`), accelerating DOM readiness and reducing bandwidth by 80%.
-  * **Automated Idle Garbage Collection:** To prevent memory leaks during idle periods, an inactivity debounce timer (`scheduleSharedBrowserClose`) monitors scraping requests. If zero scrapes occur within **5 minutes** (`SHARED_BROWSER_IDLE_MS`), `closeSharedBrowser()` safely terminates the Chromium process, freeing system RAM until the next request arrives.
+### 4.7 Decision 7: A saved collection of designs
+* **Context:** The Design page shows designs from Dribbble, SiteInspire, Lapa Ninja and Awwwards.
+* **Decision:** The server searches a saved file (`backend/data/inspiration.json`). It does not open the sites live: that needs a browser, which the live server does not have. See [Design](../features/43-design-inspiration-system.md).
 
 ### 4.8 Decision 8: Dynamic Load Shedding & Redis Caching Tiers
 * **Context:** As a real-time collaborative platform, Zync must protect its Node.js Event Loop from becoming blocked during unexpected traffic spikes or complex synchronous tasks.
@@ -353,7 +346,6 @@ To guarantee 100% technical accuracy and eliminate documentation drift, the foll
 | **Authentication Provider** | Identity management and JWT verification handled by Firebase Admin SDK. | `backend/package.json`<br>`backend/index.js` | `firebase-admin@^11.11.1`, `firebase@^12.9.0` | ✅ **Verified:** Thin-Auth pattern active; Firebase Admin validates tokens on protected endpoints. |
 | **Socket.IO Namespaces** | Real-time traffic isolated across 4 dedicated namespaces: `/notes`, `/presence`, `/chat`, `/tasks`. | `backend/index.js` lines 135-140<br>`backend/sockets/*.js` | `socket.io@^4.8.3`, `socket.io-client@^4.8.3` | ✅ **Verified & Clarified:** Legacy docs inconsistently listed 3 namespaces; codebase audit confirms **all 4 namespaces** are independently initialized and active. |
 | **Generative AI Engines** | Heterogeneous routing: Kilo Gateway for architecture agent; Groq LPU for project scaffolding + commit analysis. | `backend/package.json`<br>`backend/services/aiClient.js`<br>`backend/utils/taskGenerator.js` | `groq-sdk@^0.36.0`, custom HTTP client to `KILO_CODE_GATEWAY_URL` | ✅ **Verified:** Kilo Gateway for architecture agent; Groq SDK for fast structured JSON. |
-| **Scraping & Automation** | Virtualized browser pooling via Puppeteer Extra with Stealth plugin and Cheerio parser. | `backend/package.json`<br>`backend/services/scraperService.js` | `puppeteer@^24.35.0`, `puppeteer-extra@^3.3.6`, `puppeteer-extra-plugin-stealth@^2.10.4`, `cheerio@^1.0.0-rc.12` | ✅ **Verified:** Stealth singleton pattern implemented with 5-minute idle auto-close. |
 | **GitHub Webhook Ingress** | Bidirectional Kanban sync with cryptographic HMAC SHA-256 raw buffer validation. | `backend/package.json`<br>`backend/index.js` lines 243-249 | `octokit@^5.0.4`, custom `express.json` verify buffer | ✅ **Verified:** `webhookJsonParser` captures `req.rawBody` exclusively on `/api/webhooks` and `/api/github-app` for signature verification. |
 | **Rate Limiting & Defense** | DDoS protection throttling IPs to 100 requests/15min in production; dynamic load shedding. | `backend/index.js` lines 225-240<br>`backend/middleware/loadShedding.js` | `express-rate-limit@^8.3.1` | ✅ **Verified:** Rate limiter and `loadSheddingMiddleware` globally applied to `/api/*`. |
 | **Testing & Tooling Stack** | E2E browser testing via Playwright, unit testing via Jest, UI sandbox via Storybook. | `package.json` (root)<br>`backend/package.json` | `@playwright/test@^1.49.1`, `jest@^30.4.2`, `storybook@^10.3.3`, `concurrently@^9.2.1` | ✅ **Verified:** Complete monorepo test scripts and concurrent dev orchestrators active. |

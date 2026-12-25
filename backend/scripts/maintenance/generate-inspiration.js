@@ -78,11 +78,10 @@ const path = require('path');
 const {
     launchBrowser,
     scrapeLapaNinja,
-    scrapeGodly,
     scrapeSiteInspire,
     scrapeDribbble,
     scrapeAwwwards
-} = require('../services/scraperService');
+} = require('../../services/scraperService');
 
 
 const CATEGORIES = [
@@ -130,7 +129,7 @@ const CATEGORIES = [
     'ai'
 ];
 
-const OUTPUT_FILE = path.join(__dirname, '../data/inspiration.json');
+const OUTPUT_FILE = path.join(__dirname, '../../data/inspiration.json');
 
 async function generateCache() {
     console.log('🚀 Starting Inspiration Cache Generation...');
@@ -149,7 +148,6 @@ async function generateCache() {
 
             const results = await Promise.allSettled([
                 scrapeLapaNinja(browser, category),
-                scrapeGodly(browser, category),
                 scrapeSiteInspire(browser, category),
                 scrapeDribbble(browser, category),
                 scrapeAwwwards(browser, category)
@@ -158,7 +156,7 @@ async function generateCache() {
 
             const batchedItems = [];
             results.forEach((res, index) => {
-                const sourceName = ['Lapa', 'Godly', 'SiteInspire', 'Dribbble', 'Awwwards'][index];
+                const sourceName = ['Lapa', 'SiteInspire', 'Dribbble', 'Awwwards'][index];
                 if (res.status === 'fulfilled') {
                     console.log(`   ✅ ${sourceName}: ${res.value.length} items`);
                     batchedItems.push(...res.value);
@@ -209,6 +207,11 @@ async function generateCache() {
         }
 
 
+        // Sites change and block; a poor harvest must not replace a good collection.
+        const before = fs.existsSync(OUTPUT_FILE) ? JSON.parse(fs.readFileSync(OUTPUT_FILE, 'utf-8')).filter((item) => item.source !== 'Godly').length : 0;
+        if (allItems.length < before / 2) {
+            throw new Error(`Only ${allItems.length} designs found, there were ${before}. The old collection was kept.`);
+        }
         fs.writeFileSync(OUTPUT_FILE, JSON.stringify(allItems, null, 2));
         console.log(`\n✅ SUCCESS! Cache saved to ${OUTPUT_FILE}`);
         console.log(`📊 Total Unique Items: ${allItems.length}`);

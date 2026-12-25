@@ -79,7 +79,7 @@ Zync's security architecture spans four layers: Firebase JWT authentication, HTT
 **File:** `backend/middleware/loadShedding.js:75-135`
 - Monitors `process.memoryUsage().heapUsed`
 - Threshold: `LOAD_SHED_HEAP_LIMIT_MB` (default 400MB)
-- Only sheds "heavy" paths: `/api/github-app/webhook`, `/api/webhooks/github`, `/api/generate-project`, `/api/design`, `/api/inspiration`
+- Only sheds "heavy" paths: `/api/github-app/webhook`, `/api/webhooks/github`, `/api/generate-project`, `/api/inspiration`
 - Allowlist (never shed): `/api/auth`, `/api/sessions`, `/api/chat`
 - Returns 503 with `Retry-After` header
 

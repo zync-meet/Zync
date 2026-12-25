@@ -74,7 +74,7 @@ Zync integrates several advanced services to automate project management and pro
 - **Groq** (`groq-sdk`): High-speed, low-latency AI completions for architecture, task ideas and commit matching (`backend/services/aiClient.js`). Configured via `GROQ_API_KEY`.
 
 ### Web Scraping & Orchestration
-- **Puppeteer** (`puppeteer`, `puppeteer-extra-plugin-stealth`): Used for headless browser automation (e.g., the Design Inspiration service scraping Behance/Dribbble).
+- **Puppeteer** (only for development): renews the saved collection of designs.
 
 ### Third-Party API Integrations
 - **GitHub API** (`octokit`): Enables Zync's bidirectional Kanban sync, allowing tasks to reflect automatically as GitHub Issues and PRs.

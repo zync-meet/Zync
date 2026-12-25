@@ -73,7 +73,7 @@
  * @license AGPL-3.0-only
  * ============================================================================
  */
-const { escapeRegExp } = require('./utils/regexUtils');
+const { escapeRegExp } = require('../../utils/regexUtils');
 
 const redosPayload = '(a+)+$';
 const safeString = 'aaaaa';
