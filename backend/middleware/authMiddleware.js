@@ -110,6 +110,8 @@ const verifyToken = async (req, res, next) => {
     req.user = {
       uid: decodedToken.uid,
       email: decodedToken.email,
+      loggedInAt: decodedToken.auth_time,
+      emailVerified: decodedToken.email_verified === true,
     };
     next();
   } catch (error) {

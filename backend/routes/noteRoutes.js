@@ -85,7 +85,7 @@ const { paginateArray, setPaginationHeaders } = require('../utils/pagination'); 
 const User = require('../models/User'); // Declares a constant variable named 'User' and assigns it the Mongoose 'User' model. Used to resolve an invitee's email to a uid when sharing a note.
 const { sendZyncEmail } = require('../services/mailer'); // Declares a constant variable named 'sendZyncEmail' and assigns it the email-sending helper. Used to notify an invited user that a note was shared with them.
 const { getNoteSharedEmailHtml } = require('../utils/emailTemplates'); // Declares a constant variable named 'getNoteSharedEmailHtml' and assigns it the note-sharing email HTML builder.
-const { escapeRegExp } = require('../utils/regexUtils'); // Declares a constant variable named 'escapeRegExp' and assigns it the regex-escaping helper used to build a safe email matcher.
+const { byEmail } = require('../utils/findByEmail'); // Declares a constant variable named 'escapeRegExp' and assigns it the regex-escaping helper used to build a safe email matcher.
 
 const mongoose = require('mongoose');
 const { notify } = require('../services/notificationService');
@@ -522,10 +522,10 @@ router.post('/:id/share', verifyToken, async (req, res) => { // Invites a user (
 
     // Resolve the invitee's email to a uid (case-insensitive exact match).
     const invitee = await User.findOne(
-      isUid(userId) ? { uid: userId } : { email: { $regex: `^${escapeRegExp(email.trim())}$`, $options: 'i' } }
+      isUid(userId) ? { uid: userId } : byEmail(email)
     ).lean();
     if (!invitee) {
-      return res.status(404).json({ error: 'No Zync user with that email address' });
+      return res.status(404).json({ error: 'Nobody with this confirmed email address uses Zync yet' });
     }
 
     if (invitee.uid === note.ownerId) {

@@ -36,7 +36,11 @@ jest.mock('../middleware/authMiddleware', () =>
 );
 jest.mock('../utils/encryption', () => ({ encrypt: (v) => v, decrypt: (v) => v }));
 jest.mock('../utils/regexUtils', () => ({ escapeRegExp: (v) => v }));
-jest.mock('../services/mailer', () => ({ sendZyncEmail: jest.fn(() => Promise.resolve({})) }));
+jest.mock('../services/mailer', () => {
+  const sendZyncEmail = jest.fn(() => Promise.resolve({}));
+  const sendToAny = async (people, ...mail) => (await Promise.all(people.map((to) => sendZyncEmail(to, ...mail)))).some(Boolean);
+  return { listOf: () => [], sendToAny, sendZyncEmail, supportAddresses: () => ['help@x.com'] };
+});
 jest.mock('../services/sheetLogger', () => ({ appendRow: jest.fn(() => Promise.resolve()) }));
 jest.mock('../utils/normalize', () => ({ normalizeDoc: (d) => d, normalizeDocs: (d) => d }));
 jest.mock('../utils/emailTemplates', () => ({
@@ -191,11 +195,19 @@ describe('public forms', () => {
   });
 
   test('collaborator: does not say that it was sent when no mail is set up', async () => {
+    sendZyncEmail.mockResolvedValueOnce(null);
     const res = await request(app)
       .post('/api/collaborator')
       .send({ githubUsername: 'octocat', email: 'o@x.com', githubProfileUrl: 'javascript:alert(1)' });
     expect(res.status).toBe(503);
     expect(res.body.success).toBeUndefined();
+    expect(sendZyncEmail.mock.calls[0][2]).not.toContain('javascript:');
+  });
+
+  test('support: does not say that it was sent when it was not', async () => {
+    sendZyncEmail.mockResolvedValueOnce(null);
+    const res = await request(app).post('/api/support').send({ firstName: 'A', email: 'a@x.com', message: 'hi' });
+    expect(res.status).toBe(503);
   });
 });
 

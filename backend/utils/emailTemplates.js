@@ -73,6 +73,7 @@
  * @license AGPL-3.0-only
  * ============================================================================
  */
+const LOGO = `${process.env.FRONTEND_URL || 'https://zync-meet.vercel.app'}/zync-dark.webp`;
 const { renderEmailTemplate, escapeHtml } = require('./emailTemplateLoader'); // WHAT: Import template rendering functions. WHY: To compile HTML emails with dynamic data.
 
 /** Google Meet invite HTML — `email template/meet-invitation.html` */
@@ -83,7 +84,7 @@ const getMeetingEmailHtml = ({
   date,
   time,
   meetingLink,
-  logoUrl = 'https://zync-meet.vercel.app/zync-dark.webp',
+  logoUrl = LOGO,
 }) => {
   return renderEmailTemplate('meet-invitation.html', { // WHAT: Call the template renderer with the 'meet-invitation.html' file. WHY: To produce the final HTML for a meeting invite.
     inviterName: inviterName ?? '', // WHAT: Pass the inviter's name, defaulting to empty string. WHY: To safely inject the sender's name into the template without null errors.
@@ -150,7 +151,7 @@ const getSupportNotificationTemplate = ({
   phone,
   message,
   timestamp = new Date(),
-  logoUrl = 'https://zync-pd9r.onrender.com/zync-dark.webp',
+  logoUrl = LOGO,
 }) => {
   const formattedDate = new Date(timestamp).toLocaleString('en-US', { // WHAT: Format the timestamp into a readable date and time string. WHY: So support agents know exactly when the request was made.
     weekday: 'long',
@@ -246,7 +247,7 @@ const getTestReportEmailHtml = ({
   duration,
   testOutput,
   repoUrl = 'https://github.com/zync-meet/Zync/actions',
-  logoUrl = 'https://zync-meet.vercel.app/zync-dark.webp',
+  logoUrl = LOGO,
 }) => {
   const date = new Date().toLocaleDateString('en-US', { // WHAT: Generate today's date formatted nicely. WHY: To timestamp the report.
     weekday: 'long',

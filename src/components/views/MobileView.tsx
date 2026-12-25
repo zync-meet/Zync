@@ -118,7 +118,7 @@ const MobileTasks = lazyView(() => import('@/components/views/mobile/MobileTasks
 const MobileCalendar = lazyView(() => import('@/components/views/mobile/MobileCalendar'));
 const MobileNotes = lazyView(() => import('@/components/views/mobile/MobileNotes'));
 const MobileMeet = lazyView(() => import('@/components/views/mobile/MobileMeet'));
-const MobileSettings = lazyView(() => import('@/components/views/mobile/MobileSettings'));
+const SettingsView = lazyView(() => import('./SettingsView'));
 const ChatScreen = lazyView(() => import('@/components/chat/ChatScreen').then((module) => ({ default: module.ChatScreen })));
 const MyProjectsView = lazyView(() => import('./MyProjectsView'));
 
@@ -144,7 +144,7 @@ const MobileView = () => {
   const activeTab = tabFor(location.pathname) || 'Home';
   const setActiveTab = (tab: string) => navigate(TAB_PATHS[tab] || '/dashboard');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const { isError: userMeError, refetch: refetchMe } = useMe();
+  const { data: me, isError: userMeError, refetch: refetchMe } = useMe();
   const [usersList, setUsersList] = useState<any[]>([]);
   const userStatuses = usePresence(currentUser?.uid);
   const [openChatId, setOpenChatId] = useState<string | null>(null);
@@ -485,7 +485,7 @@ const MobileView = () => {
       case "Meet":
         return <MobileMeet currentUser={currentUser} usersList={usersList} />;
       case "Settings":
-        return <MobileSettings />;
+        return <SettingsView />;
       default:
         return null;
     }
@@ -551,9 +551,9 @@ const MobileView = () => {
             : () => navigate('/new-project')
       }
       user={currentUser ? {
-        displayName: currentUser.displayName || undefined,
+        displayName: me?.displayName || currentUser.displayName || undefined,
         email: currentUser.email || undefined,
-        photoURL: currentUser.photoURL ? getFullUrl(currentUser.photoURL) : undefined
+        photoURL: getFullUrl(me?.photoURL || currentUser.photoURL) || undefined
       } : null}
       drawerContent={DrawerContent}
       rightHeaderAction={<NotificationBell uid={currentUser?.uid} />}

@@ -170,7 +170,7 @@ describe('note-level sharing', () => {
         .set(OWNER)
         .send({ email: 'nobody@zync.dev' });
       expect(res.status).toBe(404);
-      expect(res.body.error).toMatch(/No Zync user/i);
+      expect(res.body.error).toMatch(/Nobody with this confirmed email/);
       expect(mockSendZyncEmail).not.toHaveBeenCalled();
     });
 

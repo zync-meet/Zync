@@ -123,9 +123,7 @@ const WelcomeToZync = lazyView(() => import("./pages/WelcomeToZync"));
 // Dynamically imports the mobile-specific Index page component for responsive layout splitting.
 const IndexMobile = lazyView(() => import("./mobile/pages/IndexMobile"));
 // Dynamically imports the mobile-specific Login page component for optimized mobile authentication.
-const LoginMobile = lazyView(() => import("./mobile/pages/LoginMobile"));
 // Dynamically imports the mobile-specific Signup page component.
-const SignupMobile = lazyView(() => import("./mobile/pages/SignupMobile"));
 // Dynamically imports the mobile-specific NotFound page component.
 const NotFoundMobile = lazyView(() => import("./mobile/pages/NotFoundMobile"));
 // Dynamically imports the mobile-specific Dashboard page component tailored for smaller viewports.
@@ -147,6 +145,7 @@ import { useActivityTracker } from "./hooks/use-activity-tracker";
 // Imports a custom hook to listen for incoming chat messages and dispatch global toast notifications.
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { OfflineBar } from "@/components/OfflineBar";
+import { RequireLogin } from "@/components/auth/RequireLogin";
 import { useChatNotifications } from "./hooks/use-chat-notifications";
 // Imports a custom hook to keep the local user profile state in sync with the remote database.
 import { useUserSync } from "./hooks/use-user-sync";
@@ -213,47 +212,45 @@ const AppContent = () => {
             <Routes location={location}>
               {/* Defines the root '/' route and renders the Index component when the user visits the homepage. */}
               <Route path="/" element={<Index />} />
-              {/* Defines the '/login' route, conditionally rendering the mobile or desktop Login component based on the isMobile boolean flag. */}
-              <Route path="/login" element={isMobile ? <LoginMobile /> : <Login />} />
-              {/* Defines the '/signup' route, conditionally rendering the mobile or desktop Signup component. */}
-              <Route path="/signup" element={isMobile ? <SignupMobile /> : <Signup />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/signup" element={<Signup />} />
               {/* Defines the '/welcome' route for onboarding, conditionally rendering the mobile or desktop WelcomeToZync component. */}
-              <Route path="/welcome" element={isMobile ? <WelcomeToZyncMobile /> : <WelcomeToZync />} />
+              <Route path="/welcome" element={<RequireLogin>{isMobile ? <WelcomeToZyncMobile /> : <WelcomeToZync />}</RequireLogin>} />
               {/* Defines the base '/dashboard' route, conditionally rendering the mobile or desktop Dashboard shell component. */}
-              <Route path="/dashboard" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+              <Route path="/dashboard" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
               {/* Defines the '/dashboard/workspace' route to render the Dashboard component with the workspace view active. */}
-              <Route path="/dashboard/workspace" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+              <Route path="/dashboard/workspace" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
               {/* Defines a dynamic route '/dashboard/workspace/project/:id' to render the Dashboard component and load a specific project by ID. */}
-               <Route path="/dashboard/workspace/project/:id" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
-               <Route path="/dashboard/workspace/project/:id/architecture" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+               <Route path="/dashboard/workspace/project/:id" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
+               <Route path="/dashboard/workspace/project/:id/architecture" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
               {/* Defines the '/dashboard/projects' route to render the Dashboard component with the projects list view active. */}
-              <Route path="/dashboard/projects" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+              <Route path="/dashboard/projects" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
               {/* Defines the '/dashboard/calendar' route to render the Dashboard component with the calendar view active. */}
-              <Route path="/dashboard/calendar" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+              <Route path="/dashboard/calendar" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
               {/* Defines the '/dashboard/design' route to render the Dashboard component with the design view active. */}
-              <Route path="/dashboard/design" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+              <Route path="/dashboard/design" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
               {/* Defines the '/dashboard/tasks' route to render the Dashboard component with the tasks view active. */}
-              <Route path="/dashboard/tasks" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+              <Route path="/dashboard/tasks" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
               {/* Defines the '/dashboard/notes' route to render the Dashboard component with the notes view active. */}
-              <Route path="/dashboard/notes" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+              <Route path="/dashboard/notes" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
               {/* Defines the '/dashboard/files' route to render the Dashboard component with the files view active. */}
-              <Route path="/dashboard/files" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+              <Route path="/dashboard/files" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
               {/* Defines the '/dashboard/activity' route to render the Dashboard component with the activity log view active. */}
-              <Route path="/dashboard/activity" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+              <Route path="/dashboard/activity" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
               {/* Defines the '/dashboard/people' route to render the Dashboard component with the team members view active. */}
-              <Route path="/dashboard/people" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+              <Route path="/dashboard/people" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
               {/* Defines the '/dashboard/meet' route to render the Dashboard component with the video meeting integration active. */}
-              <Route path="/dashboard/meet" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+              <Route path="/dashboard/meet" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
               {/* Defines the '/dashboard/settings' route to render the Dashboard component with the user settings view active. */}
-              <Route path="/dashboard/settings" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+              <Route path="/dashboard/settings" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
               {/* Defines the '/dashboard/chat' route to render the Dashboard component with the messaging interface active. */}
-              <Route path="/dashboard/chat" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+              <Route path="/dashboard/chat" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
                {/* Defines the '/dashboard/new-project' route to render the Dashboard component overlayed with a new project creation modal. */}
-               <Route path="/dashboard/new-project" element={isMobile ? <DashboardMobile /> : <Dashboard />} />
+               <Route path="/dashboard/new-project" element={<RequireLogin>{isMobile ? <DashboardMobile /> : <Dashboard />}</RequireLogin>} />
                {/* Defines a standalone '/new-project' route outside the dashboard shell for a dedicated creation flow. */}
-              <Route path="/new-project" element={isMobile ? <NewProjectMobile /> : <NewProject />} />
+              <Route path="/new-project" element={<RequireLogin>{isMobile ? <NewProjectMobile /> : <NewProject />}</RequireLogin>} />
               {/* Defines a standalone '/projects/:id' dynamic route for viewing project details outside the standard dashboard shell. */}
-              <Route path="/projects/:id" element={isMobile ? <ProjectDetailsMobile /> : <ProjectDetails />} />
+              <Route path="/projects/:id" element={<RequireLogin>{isMobile ? <ProjectDetailsMobile /> : <ProjectDetails />}</RequireLogin>} />
 
               {/* Defines the '/privacy-policy' route to render the primary PrivacyPolicy page component. */}
               <Route path="/privacy-policy" element={isMobile ? <PrivacyPolicyMobile /> : <PrivacyPolicy />} />

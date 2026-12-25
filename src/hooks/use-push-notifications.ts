@@ -1,73 +1,40 @@
-import { useEffect, useRef } from 'react';
-import { auth, messaging, getToken } from '@/lib/firebase';
-import { API_BASE_URL } from '@/lib/utils';
+import { useEffect } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { apiRequest } from '@/lib/api-request';
+import { auth, getToken, messaging } from '@/lib/firebase';
 
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY as string | undefined;
+// Built from src/firebase-messaging-sw.js. It shows what arrives while Zync is closed.
+const WORKER_URL = `${import.meta.env.BASE_URL}firebase-messaging-sw.js`;
 
-// The Firebase messaging SW is emitted at dist/assets/firebase-messaging-sw-*.js
-// (built from src/firebase-messaging-sw.js). getToken() needs it registered
-// so background notifications arrive.
-const FIREBASE_SW_URL = new URL(
-  import.meta.env.BASE_URL + 'firebase-messaging-sw.js',
-  import.meta.url
-);
+export const pushAvailable = () =>
+  Boolean(messaging && VAPID_KEY) && typeof Notification !== 'undefined' && 'serviceWorker' in navigator;
 
-async function registerFirebaseMessagingSw() {
-  if (!('serviceWorker' in navigator)) { return; }
-  try {
-    const registration = await navigator.serviceWorker.register(FIREBASE_SW_URL);
-    return registration;
-  } catch (err) {
-    console.warn('Firebase messaging SW registration failed:', err);
-    return undefined;
-  }
-}
+const registered = new Map<string, string>();
 
+/** Tells the server which device to send notifications to. The person has allowed them already. */
+export const registerPush = async (user: User) => {
+  if (!pushAvailable() || Notification.permission !== 'granted') { return; }
+  const token = await getToken(messaging!, {
+    vapidKey: VAPID_KEY,
+    serviceWorkerRegistration: await navigator.serviceWorker.register(WORKER_URL),
+  });
+  if (!token || registered.get(user.uid) === token) { return; }
+  await apiRequest('/api/users/fcm-token', { method: 'POST', body: { token, platform: 'web' } });
+  registered.set(user.uid, token);
+};
+
+/** After logging out, this device must not show messages of that person any more. */
+export const forgetPush = async (uid?: string) => {
+  const token = uid && registered.get(uid);
+  if (!token) { return; }
+  registered.delete(uid);
+  await apiRequest('/api/users/fcm-token', { method: 'DELETE', body: { token } });
+};
+
+/** While the app is open, the live inbox (use-notifications) shows what arrives. */
 export const usePushNotifications = () => {
-  const registeredTokenRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!messaging || !VAPID_KEY) { return; }
-
-    const messagingInstance = messaging;
-
-    const unsubscribeAuth = auth.onAuthStateChanged(async (user: any) => {
-      if (!user) {
-        registeredTokenRef.current = null;
-        return;
-      }
-
-      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
-        return;
-      }
-
-      try {
-        const swRegistration = (await registerFirebaseMessagingSw()) || (await navigator.serviceWorker.ready);
-        const token = await getToken(messagingInstance, {
-          vapidKey: VAPID_KEY,
-          serviceWorkerRegistration: swRegistration,
-        });
-
-        if (token && token !== registeredTokenRef.current) {
-          registeredTokenRef.current = token;
-          const firebaseToken = await user.getIdToken();
-          await fetch(`${API_BASE_URL}/api/users/fcm-token`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${firebaseToken}`,
-            },
-            body: JSON.stringify({ token, platform: 'web' }),
-          });
-        }
-      } catch (err) {
-        console.warn('[PushNotifications] Failed to register FCM token:', err);
-      }
-    });
-
-    // While the app is open, the live inbox (use-notifications) shows what arrives.
-    return () => {
-      unsubscribeAuth();
-    };
-  }, []);
+  useEffect(() => onAuthStateChanged(auth, (user) => {
+    if (user) { registerPush(user).catch((error) => console.warn('Push notifications are not registered:', error)); }
+  }), []);
 };

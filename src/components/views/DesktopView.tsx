@@ -75,6 +75,7 @@
  */
 import { lazyView } from '@/lib/lazy-view';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { ConfirmEmailBar } from '@/components/auth/ConfirmEmailBar';
 import { ViewLoading } from '@/loading/ViewLoading';
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -1001,9 +1002,9 @@ const sectionToPath: Record<string, string> = {
   };
   return (
     <div className="h-screen w-full flex flex-col overflow-hidden bg-sidebar">
-      {/* Top Banner (if any) */}
+      <ConfirmEmailBar />
 
-      <div className="relative z-[1] flex h-full w-full bg-sidebar overflow-hidden">
+      <div className="relative z-[1] flex min-h-0 flex-1 w-full bg-sidebar overflow-hidden">
         {/* Sidebar Panel - The Base Tray */}
         <div
           className={cn(

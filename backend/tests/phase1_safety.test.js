@@ -96,7 +96,8 @@ describe('user data', () => {
     User.findOne.mockReturnValue(mockLean({ uid: 'eve', email: 'eve@token.com' }));
     Team.find.mockReturnValue(mockLean([]));
     User.findOneAndUpdate.mockResolvedValue({
-      uid: 'eve', country: 'X', fcmTokens: [1], googleIntegration: { accessToken: 'a', refreshToken: 'r', email: 'g' },
+      lastErrorObject: { updatedExisting: true },
+      value: { uid: 'eve', country: 'X', fcmTokens: [1], googleIntegration: { accessToken: 'a', refreshToken: 'r', email: 'g' } },
     });
     const res = await request(app).post('/users/sync').set(as('eve')).send({ uid: 'eve', email: 'victim@x.com' });
     expect(res.status).toBe(200);
