@@ -152,7 +152,7 @@ router.post('/invite', verifyToken, handle(async (req, res) => {
 
   const meetLink = await createInstantMeet();
   const project = projectId
-    ? await Project.findByIdAndUpdate(projectId, { $set: { meetLink } }, { returnDocument: 'after', lean: true })
+    ? await Project.findByIdAndUpdate(String(projectId), { $set: { meetLink } }, { returnDocument: 'after', lean: true })
     : null;
   const now = new Date();
   const meeting = await meetings.createMeeting({
