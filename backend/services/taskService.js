@@ -6,7 +6,6 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Project = require('../models/Project');
 const ProjectTask = require('../models/ProjectTask');
-const Session = require('../models/Session');
 const Step = require('../models/Step');
 const TaskComment = require('../models/TaskComment');
 const Team = require('../models/Team');
@@ -19,6 +18,7 @@ const { emitToProjectMembers } = require('../utils/projectBroadcast');
 const { getProjectWithSteps } = require('../utils/projectHelper');
 const { RequestError } = require('../utils/requestError');
 const { reserveTaskNumbers } = require('../utils/taskNumbers');
+const { logTask } = require('./activityService');
 const googleCalendar = require('./googleCalendar');
 const { sendZyncEmail } = require('./mailer');
 const { notify } = require('./notificationService');
@@ -194,25 +194,7 @@ const announceAssignment = async ({ project, step, task, assignee, requester }) 
     actorId: requester.uid,
   });
 
-  const now = new Date();
-  await Session.create({
-    userId: assignee.uid,
-    startTime: now,
-    endTime: now,
-    duration: 0,
-    activeDuration: 0,
-    date: now.toISOString().split('T')[0],
-    eventType: 'task-assigned',
-    title: `New task assigned: ${task.title}`,
-    source: project.name || 'Workspace',
-    actorName: assignedBy,
-    metadata: {
-      projectId: String(project._id),
-      projectName: project.name || null,
-      taskIds: [String(task._id)],
-      assignedToName: nameOf(assignee),
-    },
-  }).catch((err) => console.error('Could not log task assignment:', err));
+  await logTask({ uid: assignee.uid, type: 'task-assigned', title: `New task: ${task.title}`, project, actorName: assignedBy });
 };
 
 const loadRequester = async (uid) => (await User.findOne({ uid }).lean()) || { uid };
@@ -371,6 +353,7 @@ const updateTask = async ({ app, project, step, task, requesterUid, fields, assi
 
   if (changes.status === 'Done' && task.status !== 'Done') {
     const requester = await loadRequester(requesterUid);
+    await logTask({ uid: requesterUid, type: 'task-done', title: `Finished: ${saved.title}`, project, actorName: null });
     notify({
       userIds: [task.assignedBy, task.createdBy].filter((uid) => isProjectMember(project, uid)),
       type: 'task-done',

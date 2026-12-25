@@ -1,13 +1,11 @@
 /**
  * Regression tests for the previously-open issues:
- *  1. /api/sessions/batch only exposes self + teammates, with caps
- *  2. array updates are atomic ($push/$pull/$addToSet), not read-modify-write
- *  3. project broadcasts are scoped to owner/team, not global io.emit
+ *  1. array updates are atomic ($push/$pull/$addToSet), not read-modify-write
+ *  2. project broadcasts are scoped to owner/team, not global io.emit
  */
 const request = require('supertest');
 const express = require('express');
 
-const mockSession = { find: jest.fn() };
 const mockTeam = { find: jest.fn(), updateMany: jest.fn(async () => ({})) };
 const mockUser = {
   findOne: jest.fn(),
@@ -16,9 +14,7 @@ const mockUser = {
 };
 const mockTask = { findOne: jest.fn(), updateOne: jest.fn(async () => ({})) };
 const mockStep = { find: jest.fn() };
-const mockSessionInsert = jest.fn(async () => ({}));
 
-jest.mock('../models/Session', () => ({ find: (...a) => mockSession.find(...a), insertMany: (...a) => mockSessionInsert(...a) }));
 jest.mock('../models/Team', () => ({ find: (...a) => mockTeam.find(...a), updateMany: (...a) => mockTeam.updateMany(...a) }));
 jest.mock('../models/User', () => ({
   findOne: (...a) => mockUser.findOne(...a),
@@ -59,41 +55,12 @@ jest.mock('../utils/emailTemplates', () => ({
 jest.mock('../services/cloudinaryService', () => ({ deleteCloudinaryAsset: jest.fn(async () => {}) }));
 jest.mock('../services/geoService', () => ({ resolveIp: jest.fn(async () => null) }));
 
-const sessionChain = (rows) => ({ sort: () => ({ limit: () => ({ lean: async () => rows }) }) });
 const leanChain = (v) => ({ lean: async () => v });
 const AUTH = { Authorization: 'Bearer alice' };
 
 beforeEach(() => {
   jest.clearAllMocks();
   mockTeam.find.mockReturnValue({ select: () => ({ lean: async () => [{ members: ['alice', 'bob'] }] }) });
-});
-
-describe('POST /api/sessions/batch authorization', () => {
-  const app = express();
-  app.use(express.json());
-  app.use('/api/sessions', require('../routes/sessionRoutes'));
-
-  test('only self + teammates are queried; strangers are dropped', async () => {
-    mockSession.find.mockReturnValue(sessionChain([{ userId: 'bob' }]));
-    const res = await request(app).post('/api/sessions/batch').set(AUTH).send({ userIds: ['alice', 'bob', 'mallory-victim'] });
-    expect(res.status).toBe(200);
-    const [query] = mockSession.find.mock.calls[0];
-    expect(query.userId.$in.sort()).toEqual(['alice', 'bob']);
-  });
-
-  test('requesting only strangers returns [] without touching sessions', async () => {
-    const res = await request(app).post('/api/sessions/batch').set(AUTH).send({ userIds: ['victim1', 'victim2'] });
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual([]);
-    expect(mockSession.find).not.toHaveBeenCalled();
-  });
-
-  test('too many ids / non-string ids are rejected', async () => {
-    let res = await request(app).post('/api/sessions/batch').set(AUTH).send({ userIds: Array.from({ length: 101 }, (_, i) => `u${i}`) });
-    expect(res.status).toBe(400);
-    res = await request(app).post('/api/sessions/batch').set(AUTH).send({ userIds: [{ $ne: 'x' }] });
-    expect(res.status).toBe(400);
-  });
 });
 
 describe('atomic array updates in user routes', () => {

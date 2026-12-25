@@ -153,14 +153,17 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useSectionTransitionLoader } from '@/loading/useSectionTransitionLoader';
 
 import { useGitHubInstallation } from '@/hooks/use-github-installation';
-import { useContacts, useTeams } from '@/hooks/useTeams';
+import { useQueryClient } from '@tanstack/react-query';
+import { useActiveToday } from '@/hooks/useActivity';
+import { formatDuration } from '@/lib/duration';
+import { useContacts } from '@/hooks/useTeams';
 import { useMe } from '@/hooks/useMe';
 import { useTaskUpdates } from '@/hooks/use-task-updates';
 
 const NotesView = lazyView(() => import('@/components/notes/NotesView').then((module) => ({ default: module.NotesView })));
 const TasksView = lazyView(() => import('./TasksView'));
 const TaskBoardView = lazyView(() => import('./TaskBoardView'));
-const ActivityLogView = lazyView(() => import('./ActivityLogView'));
+const ActivityView = lazyView(() => import('./ActivityView'));
 const Workspace = lazyView(() => import('@/components/workspace/Workspace'));
 const SettingsView = lazyView(() => import('./SettingsView'));
 const DesignView = lazyView(() => import('./DesignView'));
@@ -363,280 +366,18 @@ const sectionToPath: Record<string, string> = {
   }, [location.search, currentUser, navigate]);
 
   const userStatuses = usePresence(currentUser?.uid);
-
-  const [sessionStartTime, setSessionStartTime] = useState<Date | null>(null);
-  const [elapsedTime, setElapsedTime] = useState('00:00:00');
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [activityLogs, setActivityLogs] = useState<any[]>([]);
-  const [leaderTasks, setLeaderTasks] = useState<any[]>([]);
-  const [teamSessions, setTeamSessions] = useState<any[]>([]);
-  const { data: myTeams = [] } = useTeams(!isPreview);
-  const ownedTeams = myTeams.filter((team) => team.ownerId === currentUser?.uid);
-  const activityFetchLastRunRef = useRef(0);
-
-  const buildActivityLogTasks = (projects: any[]) => {
-    return projects.flatMap((project: any) =>
-      (project.steps || []).flatMap((step: any) =>
-        (step.tasks || []).map((task: any) => ({
-          ...task,
-          projectId: project._id || project.id,
-          projectName: project.name,
-          githubRepoName: project.githubRepoName,
-          githubRepoOwner: project.githubRepoOwner,
-          githubRepo: project.githubRepo,
-          repoIds: project.githubRepoIds,
-          projectOwnerId: project.ownerUid || project.ownerId,
-        }))
-      )
-    );
-  };
-
-  const filterCommitCapableTasks = (tasks: any[], userId: string) => {
-    return tasks.filter((task: any) => {
-      const assignedTo = task?.assignedTo;
-      const assignedUserIds = Array.isArray(task?.assignedUserIds) ? task.assignedUserIds : [];
-      const hasRepoLink = Boolean(
-        task?.githubRepoOwner ||
-        task?.githubRepoName ||
-        task?.githubRepo ||
-        (Array.isArray(task?.repoIds) && task.repoIds.length > 0)
-      );
-      const hasCommitCode = Boolean(task?.commitCode);
-
-      return (
-        hasRepoLink && hasCommitCode && (assignedTo === userId || assignedUserIds.includes(userId))
-      );
-    });
-  };
-
-  useEffect(() => {
-    if (currentUser && !isPreview) {
-      const storedSession = localStorage.getItem('currentSession');
-      let shouldStartNew = true;
-
-      if (storedSession) {
-        const { id, startTime } = JSON.parse(storedSession);
-        const start = new Date(startTime);
-
-        if (new Date().getTime() - start.getTime() < 12 * 60 * 60 * 1000) {
-          setSessionId(id);
-          setSessionStartTime(start);
-          shouldStartNew = false;
-        }
-      }
-
-      if (shouldStartNew && !sessionId) {
-        const startSession = async () => {
-          if (!currentUser?.uid) {
-            console.error('Cannot start session: User ID is missing');
-            return;
-          }
-          try {
-            const token = await currentUser.getIdToken();
-            const response = await fetch(`${API_BASE_URL}/api/sessions/start`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${token}`,
-              },
-              body: JSON.stringify({ userId: currentUser.uid }),
-            });
-
-            if (response.ok) {
-              const data = await response.json();
-              setSessionId(data._id);
-              setSessionStartTime(new Date(data.startTime));
-              localStorage.setItem(
-                'currentSession',
-                JSON.stringify({
-                  id: data._id,
-                  startTime: data.startTime,
-                })
-              );
-            } else {
-              const errorData = await response.json();
-              console.error('Failed to start session:', response.status, errorData);
-            }
-          } catch (error) {
-            console.error('Failed to start session (network error):', error);
-          }
-        };
-        startSession();
-      }
-    }
-  }, [currentUser, isPreview]);
-
-  useEffect(() => {
-    if (!sessionStartTime) {
-      return;
-    }
-
-    const timerInterval = setInterval(() => {
-      const now = new Date();
-      const diff = Math.floor((now.getTime() - sessionStartTime.getTime()) / 1000);
-
-      const hours = Math.floor(diff / 3600)
-        .toString()
-        .padStart(2, '0');
-      const minutes = Math.floor((diff % 3600) / 60)
-        .toString()
-        .padStart(2, '0');
-      const seconds = (diff % 60).toString().padStart(2, '0');
-
-      setElapsedTime(`${hours}:${minutes}:${seconds}`);
-    }, 1000);
-
-    return () => {
-      clearInterval(timerInterval);
-    };
-  }, [sessionStartTime]);
-
-  useEffect(() => {
-    if (activeSection !== 'Activity log' || !currentUser || isPreview) {
-      return;
-    }
-
-    let cancelled = false;
-
-    const fetchData = async () => {
-      const now = Date.now();
-
-      if (now - activityFetchLastRunRef.current < 20_000) {
-        return;
-      }
-      activityFetchLastRunRef.current = now;
-
-      try {
-        const token = await currentUser.getIdToken();
+  const queryClient = useQueryClient();
+  const activeToday = useActiveToday(isPreview ? undefined : currentUser?.uid);
 
 
-        const [sessionsRes, projectsRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/api/sessions/${currentUser.uid}`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
-          fetch(`${API_BASE_URL}/api/projects`, { headers: { Authorization: `Bearer ${token}` } }),
-        ]);
 
-        if (cancelled) {
-          return;
-        }
-
-        if (sessionsRes.ok) {
-          const logsData = await sessionsRes.json();
-          setActivityLogs(logsData);
-        }
-
-        if (projectsRes.ok) {
-          const projects = await projectsRes.json();
-          if (Array.isArray(projects)) {
-            const allTasks = buildActivityLogTasks(projects);
-            const myTasks = filterCommitCapableTasks(allTasks, currentUser.uid);
-            const receivedTasks = myTasks.filter(
-              (t: any) => t.assignedBy !== currentUser.uid && t.createdBy !== currentUser.uid
-            );
-            setLeaderTasks(receivedTasks);
-          }
-        }
-
-
-        if (usersList.length > 0) {
-          const teamSessionsRes = await fetch(`${API_BASE_URL}/api/sessions/batch`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ userIds: usersList.map((u) => u.uid) }),
-          });
-          if (!cancelled && teamSessionsRes.ok) {
-            const sessions = await teamSessionsRes.json();
-            setTeamSessions(sessions);
-          }
-        }
-      } catch (error) {
-        if (!cancelled) {
-          console.error('Interval analytics fetch failed:', error);
-        }
-      }
-    };
-
-    fetchData();
-    const intervalId = setInterval(fetchData, 30000);
-
-    return () => {
-      cancelled = true;
-      clearInterval(intervalId);
-    };
-  }, [activeSection, currentUser, isPreview, usersList]);
-
-  // Global fetch for teams so `canViewActivityLog` is accurate even when on other pages
-
-  const handleDeleteLog = async (logId: string) => {
-    if (!currentUser) {
-      return;
-    }
-    try {
-      const token = await currentUser.getIdToken();
-      const response = await fetch(`${API_BASE_URL}/api/sessions/${logId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (response.ok) {
-        setActivityLogs((prev) => prev.filter((log) => log._id !== logId));
-        toast({ title: 'Success', description: 'Log deleted successfully.' });
-      } else {
-        throw new Error('Failed to delete');
-      }
-    } catch (error) {
-      console.error(error);
-      toast({ title: 'Error', description: 'Failed to delete log.', variant: 'destructive' });
-    }
-  };
-
-  const handleClearLogs = async () => {
-    if (!currentUser) {
-      return;
-    }
-    try {
-      const token = await currentUser.getIdToken();
-      const response = await fetch(`${API_BASE_URL}/api/sessions/user/${currentUser.uid}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (response.ok) {
-        setActivityLogs([]);
-        toast({ title: 'Success', description: 'All logs cleared successfully.' });
-      } else {
-        throw new Error('Failed to clear');
-      }
-    } catch (error) {
-      console.error(error);
-      toast({ title: 'Error', description: 'Failed to clear logs.', variant: 'destructive' });
-    }
-  };
 
 
 
 
   useTaskUpdates({
     userId: currentUser?.uid,
-    onTaskChange: (event) => {
-
-      if (activeSection === 'Activity log' && currentUser && !isPreview) {
-        const refreshLogs = async () => {
-          try {
-            const token = await currentUser.getIdToken();
-            const response = await fetch(`${API_BASE_URL}/api/sessions/${currentUser.uid}`, {
-              headers: { Authorization: `Bearer ${token}` },
-            });
-            if (response.ok) {
-              const data = await response.json();
-              setActivityLogs(data);
-            }
-          } catch (error) {
-            console.error('Failed to refresh activity logs', error);
-          }
-        };
-        refreshLogs();
-      }
-    },
+    onTaskChange: () => queryClient.invalidateQueries({ queryKey: ['activity'] }),
   });
 
   useEffect(() => {
@@ -646,19 +387,6 @@ const sectionToPath: Record<string, string> = {
 
     return () => unsubscribe();
   }, [isPreview]);
-
-  const [githubProfile, setGithubProfile] = useState<any>(null);
-
-  useEffect(() => {
-    if (userData?.githubIntegration?.connected && userData?.githubIntegration?.username) {
-      const username = userData.githubIntegration.username;
-      fetch(`https://api.github.com/users/${username}`)
-        .then((ghRes) => ghRes.json())
-        .then((ghData) => setGithubProfile(ghData))
-        .catch((err) => console.error('Failed to fetch GitHub profile:', err));
-    }
-  }, [userData]);
-
 
   const [isGenerating, setIsGenerating] = useState(false);
 
@@ -766,45 +494,7 @@ const sectionToPath: Record<string, string> = {
         );
 
       case 'Activity log':
-        return (
-          <div className="h-[96%] flex overflow-hidden rounded-3xl m-2 sm:m-4 mt-1 bg-transparent border-none shadow-none relative">
-            <div className="relative z-10 w-full h-full overflow-y-auto">
-              <ActivityLogView
-                activityLogs={activityLogs}
-                elapsedTime={elapsedTime}
-                handleClearLogs={handleClearLogs}
-                handleDeleteLog={handleDeleteLog}
-                tasks={leaderTasks}
-                users={usersList}
-                teamSessions={teamSessions}
-                currentTeamId={
-                  typeof userData?.teamId === 'object'
-                    ? userData?.teamId?.id || userData?.teamId?._id
-                    : userData?.teamId
-                }
-                currentTeamName={
-                  typeof userData?.teamId === 'object' ? userData?.teamId?.name : undefined
-                }
-                currentTeamOwnerId={
-                  typeof userData?.teamId === 'object'
-                    ? userData?.teamId?.ownerId ||
-                    userData?.teamId?.ownerUid ||
-                    userData?.teamId?.leaderId
-                    : undefined
-                }
-                currentTeamLogoId={
-                  typeof userData?.teamId === 'object' ? userData?.teamId?.logoId : undefined
-                }
-                ownedTeams={ownedTeams}
-                myTeams={myTeams}
-                currentUserId={currentUser?.uid}
-                currentUserDisplayName={getUserName(pickUserForDisplay(userData, currentUser))}
-                currentUserPhotoURL={currentUser?.photoURL || userData?.photoURL || null}
-                currentUserEmail={currentUser?.email || userData?.email || undefined}
-              />
-            </div>
-          </div>
-        );
+        return currentUser ? <ActivityView uid={currentUser.uid} /> : null;
 
       case 'Meet':
         return (
@@ -1059,12 +749,15 @@ const sectionToPath: Record<string, string> = {
                 </div>
                 <div className="flex items-center gap-4">
                   {/* Header Actions */}
-                  <div className="flex items-center gap-2 px-3 py-1.5 bg-card/50 rounded-full border border-border/10">
-                    <Clock className="w-4 h-4 text-zinc-400" />
-                    <span className="text-xs font-medium text-zinc-300 tracking-wide">
-                      {elapsedTime}
-                    </span>
-                  </div>
+                  {activeToday !== undefined && (
+                    <button
+                      type="button"
+                      onClick={() => handleSectionChange('Activity log')}
+                      className="flex items-center gap-2 rounded-full border border-border/10 bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground"
+                    >
+                      <Clock className="h-4 w-4" /> {formatDuration(activeToday)} today
+                    </button>
+                  )}
                   {!isPreview && <NotificationBell uid={currentUser?.uid} />}
                 </div>
               </div>

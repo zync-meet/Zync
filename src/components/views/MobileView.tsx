@@ -90,7 +90,7 @@ import {
   FileText,
   Video,
   Settings,
-  Bell,
+  Bell, Clock,
   MessageSquare,
   LogOut
 } from "lucide-react";
@@ -99,7 +99,7 @@ import { signOutAndClearState } from "@/lib/auth-signout";
 import { MobileLayout } from "@/components/layout/MobileLayout";
 import { API_BASE_URL, getFullUrl } from "@/lib/utils";
 import { useGitHubInstallation } from "@/hooks/use-github-installation";
-import { useContacts, useTeams } from '@/hooks/useTeams';
+import { useContacts } from '@/hooks/useTeams';
 import { useMe } from "@/hooks/useMe";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { WifiOff, RefreshCw } from "lucide-react";
@@ -112,7 +112,7 @@ import { usePresence } from "@/hooks/usePresence";
 import { useUnreadChats } from "@/hooks/useChats";
 import { directChatId } from "@/lib/chat";
 
-const MobileActivityLogView = lazyView(() => import('@/components/views/mobile/MobileActivityLogView'));
+const ActivityView = lazyView(() => import('@/components/views/ActivityView'));
 const MobileDashboardView = lazyView(() => import('@/components/views/mobile/MobileDashboardView'));
 const PeopleView = lazyView(() => import('@/components/views/PeopleView'));
 const Workspace = lazyView(() => import('@/components/workspace/Workspace'));
@@ -154,14 +154,6 @@ const MobileView = () => {
   const usersList = useContacts();
   const userStatuses = usePresence(currentUser?.uid);
   const [openChatId, setOpenChatId] = useState<string | null>(null);
-  const [activityLogs, setActivityLogs] = useState<any[]>([]);
-  const [leaderTasks, setLeaderTasks] = useState<any[]>([]);
-  const [teamTasks, setTeamTasks] = useState<any[]>([]);
-  const [teamSessions, setTeamSessions] = useState<any[]>([]);
-  const { data: myTeams = [] } = useTeams();
-  const ownedTeams = myTeams.filter((team) => team.ownerId === currentUser?.uid);
-  const [elapsedTime, setElapsedTime] = useState("00:00:00");
-  const [sessionStartTime, setSessionStartTime] = useState<Date | null>(null);
   const { toast } = useToast();
   useGitHubInstallation(currentUser?.uid);
 
@@ -185,172 +177,18 @@ const MobileView = () => {
     if (target) { setOpenChatId(target); }
   }, [chatWith, chatLink, currentUser]);
 
-  const buildActivityLogTasks = (projects: any[]) => {
-    return projects.flatMap((project: any) =>
-      (project.steps || []).flatMap((step: any) =>
-        (step.tasks || []).map((task: any) => ({
-          ...task,
-          projectId: project._id || project.id,
-          projectName: project.name,
-          githubRepoName: project.githubRepoName,
-          githubRepoOwner: project.githubRepoOwner,
-          githubRepo: project.githubRepo,
-          repoIds: project.githubRepoIds,
-          projectOwnerId: project.ownerUid || project.ownerId,
-        }))
-      )
-    );
-  };
-
-  const filterCommitCapableTasks = (tasks: any[], userId: string) => {
-    return tasks.filter((task: any) => {
-      const assignedTo = task?.assignedTo;
-      const assignedUserIds = Array.isArray(task?.assignedUserIds) ? task.assignedUserIds : [];
-      const hasRepoLink = Boolean(
-        task?.githubRepoOwner ||
-        task?.githubRepoName ||
-        task?.githubRepo ||
-        (Array.isArray(task?.repoIds) && task.repoIds.length > 0)
-      );
-      const hasCommitCode = Boolean(task?.commitCode);
-
-      return hasRepoLink && hasCommitCode && (assignedTo === userId || assignedUserIds.includes(userId));
-    });
-  };
-
-  useEffect(() => {
-    const storedSession = localStorage.getItem("currentSession");
-    if (!storedSession) { return; }
-    try {
-      const parsed = JSON.parse(storedSession);
-      if (parsed?.startTime) {
-        setSessionStartTime(new Date(parsed.startTime));
-      }
-    } catch {
-
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!sessionStartTime) { return; }
-    const timer = setInterval(() => {
-      const now = new Date();
-      const diff = Math.max(0, Math.floor((now.getTime() - sessionStartTime.getTime()) / 1000));
-      const hours = Math.floor(diff / 3600).toString().padStart(2, "0");
-      const minutes = Math.floor((diff % 3600) / 60).toString().padStart(2, "0");
-      const seconds = (diff % 60).toString().padStart(2, "0");
-      setElapsedTime(`${hours}:${minutes}:${seconds}`);
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [sessionStartTime]);
-
-  useEffect(() => {
-    if (activeTab !== "Activity" || !currentUser) { return; }
-
-    let cancelled = false;
-    const fetchActivityData = async () => {
-      try {
-        const token = await currentUser.getIdToken();
-        const [sessionsRes, projectsRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/api/sessions/${currentUser.uid}`, { headers: { Authorization: `Bearer ${token}` } }),
-          fetch(`${API_BASE_URL}/api/projects`, { headers: { Authorization: `Bearer ${token}` } }),
-        ]);
-
-        if (cancelled) { return; }
-
-        if (sessionsRes.ok) {
-          const logsData = await sessionsRes.json();
-          setActivityLogs(Array.isArray(logsData) ? logsData : []);
-        }
-
-        if (projectsRes.ok) {
-          const projects = await projectsRes.json();
-          if (Array.isArray(projects)) {
-            const allTasks = buildActivityLogTasks(projects);
-            setTeamTasks(allTasks);
-            const myTasks = filterCommitCapableTasks(allTasks, currentUser.uid);
-            const receivedTasks = myTasks.filter(
-              (task: any) => task.assignedBy !== currentUser.uid && task.createdBy !== currentUser.uid
-            );
-            setLeaderTasks(receivedTasks);
-          }
-        }
-
-        // Fetch teams globally instead of here to fix visibility issues
-
-        if (usersList.length > 0) {
-          const teamSessionsRes = await fetch(`${API_BASE_URL}/api/sessions/batch`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ userIds: usersList.map((user) => user.uid) }),
-          });
-          if (!cancelled && teamSessionsRes.ok) {
-            const sessions = await teamSessionsRes.json();
-            setTeamSessions(Array.isArray(sessions) ? sessions : []);
-          }
-        }
-      } catch (error) {
-        if (!cancelled) {
-          console.error("Failed to load mobile activity data:", error);
-        }
-      }
-    };
-
-    fetchActivityData();
-    const intervalId = setInterval(fetchActivityData, 30000);
-    return () => {
-      cancelled = true;
-      clearInterval(intervalId);
-    };
-  }, [activeTab, currentUser, usersList]);
-
-  // Global fetch for teams so `canViewActivityLog` is accurate even when on other pages
-
-  const handleDeleteLog = async (logId: string) => {
-    if (!currentUser) { return; }
-    try {
-      const token = await currentUser.getIdToken();
-      const response = await fetch(`${API_BASE_URL}/api/sessions/${logId}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (response.ok) {
-        setActivityLogs((prev) => prev.filter((log) => log._id !== logId));
-      } else {
-        throw new Error("Failed to delete log");
-      }
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to delete log.", variant: "destructive" });
-    }
-  };
-
-  const handleClearLogs = async () => {
-    if (!currentUser) { return; }
-    try {
-      const token = await currentUser.getIdToken();
-      const response = await fetch(`${API_BASE_URL}/api/sessions/user/${currentUser.uid}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (response.ok) {
-        setActivityLogs([]);
-      } else {
-        throw new Error("Failed to clear logs");
-      }
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to clear logs.", variant: "destructive" });
-    }
-  };
 
 
-  const drawerItems = [
+
+
+
+const drawerItems = [
     { id: 'My Workspace', label: 'My Workspace', icon: FolderKanban },
     { id: 'My Projects', label: 'My Projects', icon: Github },
     { id: 'Calendar', label: 'Calendar', icon: Calendar },
     { id: 'Notes', label: 'Notes', icon: FileText },
     { id: 'Messages', label: 'Messages', icon: MessageSquare },
-    { id: 'Activity', label: 'Activity', icon: Bell },
+    { id: 'Activity', label: 'Activity', icon: Clock },
     { id: 'Settings', label: 'Settings', icon: Settings },
   ];
 
@@ -367,30 +205,7 @@ const MobileView = () => {
       case "Tasks":
         return currentUser ? <MobileTasks currentUser={currentUser} users={usersList} /> : null;
       case "Activity":
-        return (
-          <MobileActivityLogView
-            activityLogs={activityLogs}
-            tasks={leaderTasks}
-            users={usersList}
-            teamSessions={teamSessions}
-            ownedTeams={ownedTeams}
-            myTeams={myTeams}
-            currentUserId={currentUser?.uid}
-            currentUserProfile={
-              currentUser
-                ? {
-                  displayName: currentUser.displayName || undefined,
-                  email: currentUser.email || undefined,
-                  photoURL: currentUser.photoURL || undefined,
-                }
-                : null
-            }
-            teamTasks={teamTasks}
-            elapsedTime={elapsedTime}
-            onClearLogs={handleClearLogs}
-            onDeleteLog={handleDeleteLog}
-          />
-        );
+        return currentUser ? <ActivityView uid={currentUser.uid} /> : null;
       case "People":
         return (
           <PeopleView

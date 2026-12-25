@@ -19,6 +19,7 @@ const cache = require('../utils/cache');
 const { sendZyncEmail } = require('../services/mailer');
 const { sendPushNotification } = require('../services/pushNotificationService');
 const Project = require('../models/Project');
+const ProjectTask = require('../models/ProjectTask');
 const Session = require('../models/Session');
 const Team = require('../models/Team');
 const User = require('../models/User');
@@ -76,4 +77,13 @@ test('nobody is told about a task they gave to themselves', async () => {
 
 test('a stranger cannot be given a task', async () => {
   expect((await give('stranger')).status).toBe(400);
+});
+
+test('finishing a task is in the activity of who did it', async () => {
+  const { body } = await give('mate');
+  const { stepId } = await ProjectTask.findById(body.task._id || body.task.id).lean();
+  const id = body.task._id || body.task.id;
+  const { status } = await request(app).put(`/projects/${project._id}/steps/${stepId}/tasks/${id}`).set('x-test-uid', 'mate').send({ status: 'Done' });
+  expect(status).toBe(200);
+  await until(() => Session.exists({ eventType: 'task-done', userId: 'mate', title: 'Finished: Write the copy' }));
 });

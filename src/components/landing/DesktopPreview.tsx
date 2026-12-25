@@ -105,7 +105,9 @@ import 'react-big-calendar/lib/css/react-big-calendar.css';
 import '@/components/views/CalendarView.css';
 import { cn } from '@/lib/utils';
 
-import ActivityLogView from '@/components/views/ActivityLogView';
+import { isWeekend, subDays } from 'date-fns';
+import ActivityView from '@/components/views/ActivityView';
+import { type TaskItem, toDay } from '@/lib/tasks';
 import PeopleView from '@/components/views/PeopleView';
 import type { Meeting } from '@/api/meetings';
 import MeetView from '@/components/views/MeetView';
@@ -133,6 +135,32 @@ const SAMPLE_MEETINGS = [
   sampleMeeting('1', 'Daily standup', 'scheduled', 2, 'Alex'),
   sampleMeeting('3', 'Project kickoff', 'ended', -3, 'John Doe'),
 ];
+
+/** A made-up time for each of the last 14 days, less at the weekend. */
+const sampleDays = (hours: number) =>
+  Object.fromEntries(Array.from({ length: 14 }, (_, ago) => {
+    const date = subDays(new Date(), ago);
+    return [toDay(date), Math.round(hours * (isWeekend(date) ? 0.2 : 0.8 + (ago % 3) * 0.15) * 3600)];
+  }));
+const sampleTask = (id: string, assignedTo: string, status: string, dueDate?: string) => ({ id, _id: id, title: 'Task', status, assignedTo, dueDate }) as TaskItem;
+const SAMPLE_ACTIVITY = {
+  people: [
+    { uid: '2', name: 'Sarah Connor', days: sampleDays(4) },
+    { uid: '3', name: 'John Doe', days: sampleDays(6) },
+  ],
+  events: ['Finished: Set up the login page', 'New task: Write the release notes', 'Finished: Fix the menu on phones'].map((title, index) => ({
+    id: String(index),
+    uid: '1',
+    title,
+    project: 'Zync Studio',
+    actorName: title.startsWith('New') ? 'Sarah Connor' : null,
+    at: new Date(Date.now() - (index * 5 + 1) * HOUR).toISOString(),
+  })),
+  tasks: [
+    sampleTask('1', '1', 'In Progress'), sampleTask('2', '1', 'Ready', '2020-01-01'), sampleTask('3', '1', 'Done'), sampleTask('4', '1', 'Done'),
+    sampleTask('5', '2', 'Active'), sampleTask('6', '2', 'Done'), sampleTask('7', '3', 'In Progress'),
+  ],
+};
 
 const SAMPLE_NOTES: { folders: Folder[]; notes: Note[] } = {
   folders: [
@@ -616,62 +644,11 @@ const DesktopPreview = () => {
     </div>
   );
 
-  const renderActivityLog = () => {
-    const fakeLogs = Array.from({ length: 45 }).map((_, i) => {
-      const date = new Date();
-      date.setDate(date.getDate() - (i % 14));
-      return {
-        _id: 'log' + i,
-        userId: '1',
-        startTime: date.toISOString(),
-        endTime: date.toISOString(),
-        date: date.toISOString(),
-        eventType: i % 3 === 0 ? 'Code Commit' : i % 3 === 1 ? 'Task Completed' : 'Meeting',
-        title:
-          i % 3 === 0 ? 'Pushed to main branch' : i % 3 === 1 ? 'Finished Setup' : 'Daily Standup',
-        actorName: mockName,
-      };
-    });
-
-    return (
-      <div className="h-full w-full overflow-hidden custom-scrollbar bg-background rounded-[2rem]">
-        <ActivityLogView
-          activityLogs={fakeLogs}
-          elapsedTime="142h 15m"
-          handleClearLogs={() => {}}
-          handleDeleteLog={() => {}}
-          tasks={[
-            { id: '1', name: 'Active Task 1', status: 'In Progress' },
-            { id: '2', name: 'Active Task 2', status: 'In Progress' },
-            {
-              id: '3',
-              name: 'Done Task',
-              status: 'Done',
-              commitUrl: 'yes',
-              dueDate: new Date(Date.now() - 86400000).toISOString(),
-            },
-            { id: '4', name: 'Done Task', status: 'Done' },
-            { id: '5', name: 'Done Task', status: 'Done' },
-            {
-              id: '6',
-              name: 'Overdue Task',
-              status: 'In Progress',
-              dueDate: new Date(Date.now() - 86400000).toISOString(),
-              commitUrl: 'yes',
-            },
-          ]}
-          users={dummyUsers}
-          myTeams={[{ id: 'demo', name: 'Zync Studio', ownerId: '1' }]}
-          currentTeamId="demo"
-          currentTeamName="Zync Studio"
-          currentUserId="1"
-          currentUserDisplayName={mockName}
-          currentUserPhotoURL={mockAvatar}
-          currentUserEmail={mockEmail}
-        />
-      </div>
-    );
-  };
+  const renderActivityLog = () => (
+    <div className="h-full w-full overflow-hidden bg-background">
+      <ActivityView uid="1" sample={{ ...SAMPLE_ACTIVITY, people: [{ uid: '1', name: mockName, photoURL: mockAvatar, days: sampleDays(5) }, ...SAMPLE_ACTIVITY.people] }} />
+    </div>
+  );
 
   const renderPeople = () => (
     <div className="h-full w-full overflow-hidden bg-background">
