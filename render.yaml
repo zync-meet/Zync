@@ -18,15 +18,13 @@ services:
     plan: free
     branch: main
     rootDir: backend
-    buildCommand: HUSKY=0 npm ci
+    buildCommand: npm ci
     startCommand: node index.js
     # Not /health: a restart does not bring back a lost database.
     healthCheckPath: /livez
     envVars:
       - key: NODE_ENV
         value: production
-      - key: HUSKY
-        value: "0"
       # Set these secrets in the Render dashboard (not here):
       #   MONGO_URI, REDIS_URL, FIREBASE_SERVICE_ACCOUNT,
       #   GITHUB_APP_ID, GITHUB_PRIVATE_KEY, GITHUB_WEBHOOK_SECRET,

@@ -89,21 +89,6 @@ jest.mock('../middleware/authMiddleware', () => {
   });
 });
 
-const mockGroqCreate = jest.fn(() =>
-  Promise.resolve({
-    choices: [
-      { message: { content: JSON.stringify({ architecture: {}, steps: [] }) } },
-    ],
-  })
-);
-const MockGroq = class {
-  constructor() {
-    this.chat = { completions: { create: mockGroqCreate } };
-  }
-};
-
-jest.mock('groq-sdk', () => MockGroq);
-
 jest.mock('axios', () => ({
   post: jest.fn(() => Promise.resolve({ data: { name: 'Test Project', owner: { login: 'test-user' } } })),
   // fetchRepoContext calls `contents` which returns an array; a bare object

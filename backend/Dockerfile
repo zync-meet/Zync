@@ -5,8 +5,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # npm ci for reproducible installs; omit dev deps for a smaller image.
-# prisma generate must run after install (the generated client is not committed).
-RUN npm ci --omit=dev && npx prisma generate
+RUN npm ci --omit=dev
 
 COPY . .
 

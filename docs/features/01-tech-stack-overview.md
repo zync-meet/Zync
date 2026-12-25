@@ -45,7 +45,6 @@ Complete breakdown of every technology, framework, library, and SDK used across 
 │ Crypto:    crypto-js 4 (AES-256) + bcryptjs 3          │
 │                                                        │
 │ Database:  MongoDB Atlas (primary)                     │
-│   Prisma 5  (relational queries: Projects, Teams)      │
 │   Mongoose 9 (flexible docs: Chat, Notes, AI)          │
 │ Cache:     redis 5 (cache + Pub/Sub)                   │
 │                                                        │
@@ -53,28 +52,23 @@ Complete breakdown of every technology, framework, library, and SDK used across 
 │ Upload:    multer 2 + cloudinary 2                     │
 │ Image:     sharp 0.35                                  │
 │                                                        │
-│ AI:        groq-sdk 0.36 + Kilo Code Gateway (REST)    │
+│ AI:        Kilo, Groq and Gemini (REST)                │
 │ Scrape:    puppeteer 25 + puppeteer-extra-stealth      │
-│            rss-parser 3                                │
 │                                                        │
 │ Integrations:                                          │
 │   GitHub:   octokit 5                                  │
 │   Google:   googleapis 173                             │
 │   Email:    nodemailer 9                               │
-│   PDF:      pg 8 (PostgreSQL for sheet logging)        │
 └────────────────────────────────────────────────────────┘
 
 ┌─────────────────── DEVOPS & TESTING ───────────────────┐
 │ Dev:     concurrently 10 + wait-on 9 + nodemon 3       │
-│ Build:   Vite 8 (frontend) + Prisma generate (backend) │
+│ Build:   Vite 8 (frontend)                             │
 │ Lint:    eslint 9 + typescript-eslint 8                │
-│ Format:  prettier 3 + husky 9 + lint-staged 17         │
+│ Format:  prettier 3                                    │
 │ Test:    jest 30 (backend) + vitest 4 (frontend)       │
 │          playwright 1.49 (E2E)                         │
 │          mongodb-memory-server 11 (test DB)            │
-│          msw 2 (mock service worker)                   │
-│ Storybook: 10.3                                        │
-│ Commits:  commitizen + cz-conventional-changelog       │
 └────────────────────────────────────────────────────────┘
 ```
 
@@ -137,7 +131,6 @@ Complete breakdown of every technology, framework, library, and SDK used across 
 | `recharts` | ^3.8.1 | Chart library |
 | `chart.js` | ^4.5.1 | Canvas charts |
 | `@xyflow/react` | ^12.11.2 | Architecture diagram flow |
-| `elkjs` | ^0.12.0 | Layout algorithm for flow |
 
 ### Calendar & Date
 | Package | Version | Purpose |
@@ -185,9 +178,7 @@ Complete breakdown of every technology, framework, library, and SDK used across 
 | Package | Version | Purpose |
 |---|---|---|
 | `mongoose` | 9.9.2 | MongoDB ODM |
-| `@prisma/client` | ^5.22.0 | MongoDB ORM |
 | `redis` | ^5.10.0 | Cache + Pub/Sub |
-| `pg` | ^8.16.3 | PostgreSQL (sheet logging) |
 
 ### Auth & Security
 | Package | Version | Purpose |
@@ -207,11 +198,9 @@ Complete breakdown of every technology, framework, library, and SDK used across 
 ### AI & Scraping
 | Package | Version | Purpose |
 |---|---|---|
-| `groq-sdk` | ^0.36.0 | Groq LPU API client |
 | `puppeteer` | ^25.6.0 | Headless browser |
 | `puppeteer-extra` | ^3.3.6 | Puppeteer plugins |
 | `puppeteer-extra-plugin-stealth` | ^2.10.4 | Stealth evasion |
-| `rss-parser` | ^3.13.0 | RSS feed parsing |
 
 ### Integrations
 | Package | Version | Purpose |
@@ -232,14 +221,10 @@ Complete breakdown of every technology, framework, library, and SDK used across 
 | `vitest` | ^4.1.9 | Frontend unit tests |
 | `@playwright/test` | ^1.49.1 | E2E tests |
 | `mongodb-memory-server` | ^11.2.0 | In-memory MongoDB for tests |
-| `msw` | ^2.12.10 | Mock service worker |
 | `supertest` | ^7.2.2 | HTTP assertion tests |
 | `eslint` | ^9.39.5 | Code linting |
 | `prettier` | ^3.4.2 | Code formatting |
-| `husky` | ^9.1.7 | Git hooks |
-| `lint-staged` | 17.0.8 | Staged file linting |
 | `concurrently` | 10.0.3 | Parallel dev servers |
-| `storybook` | ^10.3.3 | Component documentation |
 | `vite-plugin-pwa` | ^1.2.0 | PWA manifest + service worker |
 
 ---
@@ -261,7 +246,6 @@ Complete breakdown of every technology, framework, library, and SDK used across 
 |---|---|---|
 | `start` | `node index.js` | Start API server |
 | `dev:watch` | `nodemon index.js` | Auto-restart on changes |
-| `build` | `npx prisma generate` | Generate Prisma client |
 | `test` | `jest` | Run backend tests |
 
 ---
@@ -269,5 +253,5 @@ Complete breakdown of every technology, framework, library, and SDK used across 
 ## Cross-References
 
 - [04-service-inventory.md](./04-service-inventory.md) — Cloud services and hosting
-- [05-database-schema-and-models.md](./05-database-schema-and-models.md) — Prisma + Mongoose schema
+- [05-database-schema-and-models.md](./05-database-schema-and-models.md) — Mongoose schema
 - [06-middleware-stack.md](./06-middleware-stack.md) — Express middleware chain

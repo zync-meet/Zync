@@ -38,7 +38,7 @@ Before pushing, run the same checks CI runs:
 ```bash
 npm run lint
 npm run typecheck
-npm run test:jest
+npm run test:frontend
 npm test --prefix backend
 npm run build
 ```

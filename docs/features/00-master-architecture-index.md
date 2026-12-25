@@ -43,7 +43,7 @@ This document serves as the **master index** for all 62 feature architecture doc
 ┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌──────────────────────┐
 │  MongoDB     │ │  Redis       │ │  Firebase    │ │  External APIs       │
 │  Atlas       │ │  Cache +     │ │  Auth +      │ │  GitHub, Google,     │
-│  Prisma +    │ │  Pub/Sub     │ │  Firestore + │ │  Cloudinary, Groq,   │
+│  Mongoose    │ │  Pub/Sub     │ │  Firestore + │ │  Cloudinary, Groq,   │
 │  Mongoose    │ │              │ │  FCM + Store │ │  Kilo Gateway, HIBP  │
 └──────────────┘ └──────────────┘ └──────────────┘ └──────────────────────┘
 ```
@@ -191,7 +191,6 @@ This document serves as the **master index** for all 62 feature architecture doc
 | `backend/models/` | Mongoose ODM models (13 files) | `User.js`, `Project.js`, `Message.js`, `Note.js`, `Team.js` |
 | `backend/middleware/` | Express middleware (4 files) | `authMiddleware.js`, `loadShedding.js`, `validation.js`, `verifyGithub.js` |
 | `backend/utils/` | Utility functions (21 files) | `encryption.js`, `redisClient.js`, `githubAppAuth.js`, `cache.js` |
-| `backend/prisma/` | Prisma schema + generated client | `schema.prisma` |
 | `src/components/views/` | Main UI views (27+ files) | `DashboardView.tsx`, `ChatView.tsx`, `TaskBoardView.tsx`, `SettingsView.tsx` |
 | `src/hooks/` | React hooks (21 files) | `useNotes.ts`, `usePresence.ts`, `useProjects.ts`, `use-task-updates.ts` |
 | `src/lib/` | Frontend utilities (14 files) | `firebase.ts`, `SocketIOProvider.tsx`, `db.ts`, `query-client.ts` |

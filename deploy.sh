@@ -48,16 +48,14 @@ rsync -avz --progress \
   --exclude 'node_modules' \
   --exclude '.env' \
   --exclude 'uploads/*' \
-  --exclude 'prisma/generated' \
   --exclude 'package-lock.json' \
   ./backend/ $VM_USER@$VM_IP:$REMOTE_DIR/
 
-# ── 2. Install deps + regenerate Prisma client on the VM ─────────────
+# ── 2. Install dependencies on the VM ─────────────
 echo "📥 Installing dependencies on VM..."
 $SSH_CMD << 'EOF'
   cd /home/ubuntu/zync-backend
   npm install --production
-  npx prisma generate
 EOF
 
 # ── 3. Restart PM2 ──────────────────────────────────────────────────
