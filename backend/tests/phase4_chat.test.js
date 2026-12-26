@@ -119,6 +119,16 @@ describe('one to one', () => {
     expect(await Message.countDocuments()).toBe(1);
   });
 
+  test('looking for a message sent before does not read all the others', async () => {
+    await Message.syncIndexes();
+    const find = jest.spyOn(Message, 'findOne');
+    await say('ana', 'ana_ben', 'new', { clientId: 'client-id-2' });
+    const [asked] = find.mock.calls.find(([filter]) => filter.clientId);
+    find.mockRestore();
+    const plan = await Message.find(asked).explain('queryPlanner');
+    expect(JSON.stringify(plan.queryPlanner.winningPlan)).toContain('"indexName":"senderId_1_clientId_1"');
+  });
+
   test('delivered, seen, unread and the inbox follow what really happens', async () => {
     const ana = await connect('ana');
     const first = await say('ana', 'ana_ben', 'are you there');

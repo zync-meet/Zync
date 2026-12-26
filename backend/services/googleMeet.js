@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const { google } = require('googleapis');
+const google = require('@googleapis/meet');
 
 /** The Google account of Zync itself. It makes the meeting links and sends the emails. */
 const googleClient = new google.auth.OAuth2(

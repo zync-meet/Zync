@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 const messageSchema = new mongoose.Schema(
   {
-    chatId: { type: String, required: true, index: true },
+    chatId: { type: String, required: true },
     text: { type: String, default: null },
     senderId: { type: String, required: true },
     senderName: { type: String, default: 'User' },
@@ -45,7 +45,6 @@ const messageSchema = new mongoose.Schema(
   }
 );
 
-messageSchema.index({ chatId: 1, createdAt: 1 });
 messageSchema.index({ receiverId: 1, delivered: 1 });
 messageSchema.index({ receiverId: 1, createdAt: -1 });
 messageSchema.index({ receiverId: 1, seen: 1 }); // unread counts

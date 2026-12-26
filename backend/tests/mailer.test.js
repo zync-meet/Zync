@@ -5,11 +5,9 @@ jest.mock('nodemailer', () => ({
     options.streamTransport ? jest.requireActual('nodemailer').createTransport(options) : { sendMail: mockSend }
   ),
 }));
-jest.mock('googleapis', () => ({
-  google: {
-    auth: { OAuth2: class { setCredentials() {} } },
-    gmail: () => ({ users: { messages: { send: mockGmail } } }),
-  },
+jest.mock('@googleapis/gmail', () => ({
+  auth: { OAuth2: class { setCredentials() {} } },
+  gmail: () => ({ users: { messages: { send: mockGmail } } }),
 }));
 
 const { sendToAny, sendZyncEmail, supportAddresses } = require('../services/mailer');

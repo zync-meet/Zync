@@ -6,7 +6,7 @@
  * from the meeting or task, so writing the same one twice can never duplicate it.
  */
 const crypto = require('crypto');
-const { google } = require('googleapis');
+const google = require('@googleapis/calendar');
 const Meeting = require('../models/Meeting');
 const Project = require('../models/Project');
 const ProjectTask = require('../models/ProjectTask');

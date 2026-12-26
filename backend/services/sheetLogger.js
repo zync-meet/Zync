@@ -1,5 +1,5 @@
 require('dotenv').config({ quiet: true });
-const { google } = require('googleapis');
+const google = require('@googleapis/sheets');
 
 const SPREADSHEET_ID = '1dSLg9N40XzLgPxogA-sHyFXhN3GL5MVWcoxxnvVug7E';
 

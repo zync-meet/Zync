@@ -6,7 +6,7 @@
  */
 require('dotenv').config({ path: require('node:path').join(__dirname, '../../.env'), quiet: true });
 const readline = require('node:readline/promises');
-const { google } = require('googleapis');
+const google = require('@googleapis/calendar');
 
 const SCOPES = ['https://www.googleapis.com/auth/meetings.space.created', 'https://www.googleapis.com/auth/gmail.send'];
 

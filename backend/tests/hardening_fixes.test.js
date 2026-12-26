@@ -51,7 +51,6 @@ jest.mock('../utils/emailTemplates', () => ({
   getSupportNotificationTemplate: jest.fn(() => '<html></html>'),
 }));
 jest.mock('../services/cloudinaryService', () => ({ deleteCloudinaryAsset: jest.fn(() => Promise.resolve()) }));
-jest.mock('../services/geoService', () => ({ resolveIp: jest.fn(() => Promise.resolve(null)) }));
 
 const bcrypt = require('bcryptjs');
 const User = jest.requireMock('../models/User');

@@ -115,7 +115,8 @@ const start = async () => {
 
   const { listOf, supportAddresses } = load('./services/mailer.js');
   const sendZyncEmail = async (to, subject, html, text) => {
-    mails.push({ to, subject, html, text });
+    // The load test sends thousands, and nobody reads them.
+    if (!process.env.LOAD_TEST_KEY) mails.push({ to, subject, html, text });
     return { id: String(mails.length) };
   };
   const sendToAny = async (people, ...mail) => {
@@ -133,6 +134,11 @@ const start = async () => {
     .listen(5001, '127.0.0.1');
 
   load('./index.js');
+  // The load test has no emulator: it signs its own logins.
+  if (process.env.LOAD_TEST_KEY) {
+    load('firebase-admin/auth').getAuth().verifyIdToken = async (token) =>
+      load('jsonwebtoken').verify(token, process.env.LOAD_TEST_KEY, { algorithms: ['RS256'] });
+  }
 };
 
 start();

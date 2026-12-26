@@ -18,7 +18,6 @@ const PUBLIC_USER_FIELDS = [
   'timezone',
   'country',
   'countryCode',
-  'city',
   'role',
   'teamMemberships',
   'githubIntegration.connected',

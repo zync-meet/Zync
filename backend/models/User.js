@@ -44,7 +44,6 @@ const userSchema = new mongoose.Schema(
     timezone: { type: String, default: null },
     country: { type: String, default: null },
     countryCode: { type: String, default: null },
-    city: { type: String, default: null },
 
     role: { type: String, default: 'user' },
 
