@@ -1,6 +1,6 @@
 import { eachDayOfInterval, formatISO } from "date-fns";
 import { GitFork, Clock, GitCommit, GitPullRequest, Star, AlertCircle } from 'lucide-react';
-import { Github } from '@/components/ui/GithubIcon';;
+import { Github } from '@/components/ui/GithubIcon';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ContributionGraph,
@@ -14,6 +14,7 @@ import type { User } from "firebase/auth";
 import { ConnectGitHub } from "@/components/dashboard/ConnectGitHub";
 import { MyDay } from "@/components/dashboard/MyDay";
 import { useMe } from "@/hooks/useMe";
+;
 
 const formatEventType = (type: string) => {
   const typeMap: Record<string, { label: string; icon: React.JSX.Element }> = {

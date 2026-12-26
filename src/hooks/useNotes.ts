@@ -101,4 +101,3 @@ export const useNotes = (uid?: string, sample?: { notes: Note[]; folders: Folder
   }, [queryClient, uid, sample, enabled, notes, folders]);
 };
 
-export type NotesApi = ReturnType<typeof useNotes>;

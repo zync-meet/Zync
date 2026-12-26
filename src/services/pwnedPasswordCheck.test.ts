@@ -84,7 +84,6 @@ describe('checkPwnedPassword (k-anonymity, fail-open)', () => {
   });
 
   it('reports not compromised when the suffix is absent from the range', async () => {
-    const sha1 = await sha1HexUpper('safepass');
     globalThis.fetch = vi.fn(async () => new Response('DEADBEEF:7', { status: 200 })) as any;
 
     await expect(checkPwnedPassword('safepass')).resolves.toEqual({

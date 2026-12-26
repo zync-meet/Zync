@@ -1,78 +1,3 @@
-/**
- * @fileoverview MobileView.tsx
- * @module MobileView
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Client-Side Presentation & Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
 import { lazyView } from '@/lib/lazy-view';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ViewLoading } from '@/loading/ViewLoading';
@@ -80,31 +5,17 @@ import { useState, useEffect, Suspense } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged, User } from "firebase/auth";
-import {
-  LayoutDashboard,
-  Folder,
-  FolderKanban,
-  Star,
-  CheckSquare,
-  Users,
-  Calendar,
-  FileText,
-  Video,
-  Settings,
-  Bell, Clock,
-  MessageSquare,
-  LogOut
-} from "lucide-react";
+import { FolderKanban, Star, Calendar, FileText, Settings, Clock, MessageSquare, LogOut } from "lucide-react";
 import { Github } from '@/components/ui/GithubIcon';
 import { signOutAndClearState } from "@/lib/auth-signout";
 import { MobileLayout } from "@/components/layout/MobileLayout";
-import { API_BASE_URL, getFullUrl } from "@/lib/utils";
+import { getFullUrl } from "@/lib/utils";
 import { useGitHubInstallation } from "@/hooks/use-github-installation";
 import { useContacts } from '@/hooks/useTeams';
 import { useMe } from "@/hooks/useMe";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { WifiOff, RefreshCw } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
@@ -157,7 +68,6 @@ const MobileView = () => {
   const usersList = useContacts();
   const userStatuses = usePresence(currentUser?.uid);
   const [openChatId, setOpenChatId] = useState<string | null>(null);
-  const { toast } = useToast();
   useGitHubInstallation(currentUser?.uid);
 
   useEffect(() => {
@@ -166,8 +76,6 @@ const MobileView = () => {
     });
     return () => unsubscribe();
   }, []);
-
-
 
   // Links to one chat or one note, as notifications have.
   const params = new URLSearchParams(location.search);
@@ -179,11 +87,6 @@ const MobileView = () => {
     const target = chatLink || (chatWith && currentUser ? directChatId(currentUser.uid, chatWith) : null);
     if (target) { setOpenChatId(target); }
   }, [chatWith, chatLink, currentUser]);
-
-
-
-
-
 
 const drawerItems = [
     { id: 'Projects', label: 'Projects', icon: FolderKanban },
@@ -312,7 +215,6 @@ const drawerItems = [
       } : null}
       drawerContent={DrawerContent}
       rightHeaderAction={<NotificationBell uid={currentUser?.uid} />}
-      headerTitle="Zync"
     >
       {userMeError && !me && currentUser && (
         <div className="p-3 border-b border-border/10 bg-transparent shrink-0">

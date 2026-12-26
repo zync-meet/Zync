@@ -1,91 +1,11 @@
-/**
- * @fileoverview DesktopView.tsx
- * @module DesktopView
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Client-Side Presentation & Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
 import { lazyView } from '@/lib/lazy-view';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ConfirmEmailBar } from '@/components/auth/ConfirmEmailBar';
 import { ViewLoading } from '@/loading/ViewLoading';
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { API_BASE_URL } from '@/lib/utils';
-import { apiRequest } from '@/lib/api-request';
 import {
-  Search,
-  Bell,
   Plus,
-  ChevronDown,
   Home,
   FolderKanban,
   Calendar,
@@ -96,16 +16,10 @@ import {
   Settings,
   MoreHorizontal,
   Video,
-  MessageSquare,
-  Circle,
   LogOut,
   WifiOff,
   RefreshCw,
   Star,
-  Trash2,
-  Send,
-   ChevronsLeft,
-  ChevronsRight,
   PanelLeft,
 } from 'lucide-react';
 import { Github } from '@/components/ui/GithubIcon';
@@ -113,16 +27,9 @@ import { getUserName, getUserInitials, pickUserForDisplay } from '@/lib/utils';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { TaskLinkDialog } from '@/components/tasks/TaskLinkDialog';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
-import { useToast } from '@/hooks/use-toast';
-import { ThemeToggle } from '@/components/ThemeToggle';
-import { useTheme } from 'next-themes';
-import { useNavigate, useLocation, useParams } from 'react-router-dom';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
+
+import { useNavigate, useLocation } from 'react-router-dom';
 import { auth } from '@/lib/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { signOutAndClearState } from '@/lib/auth-signout';
@@ -134,17 +41,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
 
-import { Switch } from '@/components/ui/switch';
 import { useUnreadChats } from '@/hooks/useChats';
 import { directChatId } from '@/lib/chat';
 import { usePresence } from '@/hooks/usePresence';
@@ -177,7 +74,6 @@ const MeetView = lazyView(() => import('./MeetView'));
 const ArchitectureView = lazyView(() => import('@/components/zlam/ArchitectureView'));
 
 const DesktopView = ({ isPreview = false }: { isPreview?: boolean }) => {
-  const { resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [isExiting, setIsExiting] = useState(false);
 
@@ -215,23 +111,10 @@ const DesktopView = ({ isPreview = false }: { isPreview?: boolean }) => {
   }, [tasksSubView, isPreview]);
 
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [isLocked, setIsLocked] = useState(true);
   const usersList = useContacts(!isPreview);
 
   const toggleSidebar = () => {
     setIsCollapsed(prev => !prev);
-  };
-
-  const handleMouseEnter = () => {
-    if (!isLocked && isCollapsed) {
-      setIsCollapsed(false);
-    }
-  };
-
-  const handleMouseLeave = () => {
-    if (!isLocked && !isCollapsed) {
-      setIsCollapsed(true);
-    }
   };
 
   useEffect(() => {
@@ -240,7 +123,6 @@ const DesktopView = ({ isPreview = false }: { isPreview?: boolean }) => {
     }
   }, [activeSection, isPreview]);
 
-  const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -369,12 +251,6 @@ const sectionToPath: Record<string, string> = {
   const queryClient = useQueryClient();
   const activeToday = useActiveToday(isPreview ? undefined : currentUser?.uid);
 
-
-
-
-
-
-
   useTaskUpdates({
     userId: currentUser?.uid,
     onTaskChange: () => queryClient.invalidateQueries({ queryKey: ['activity'] }),
@@ -387,8 +263,6 @@ const sectionToPath: Record<string, string> = {
 
     return () => unsubscribe();
   }, [isPreview]);
-
-  const [isGenerating, setIsGenerating] = useState(false);
 
   const sidebarItems = [
     { icon: Home, label: 'Dashboard', active: activeSection === 'Dashboard' },
@@ -408,9 +282,6 @@ const sectionToPath: Record<string, string> = {
     { icon: Video, label: 'Meet', active: activeSection === 'Meet' },
     { icon: Settings, label: 'Settings', active: activeSection === 'Settings' },
   ];
-
-  const tasks: any[] = [];
-  const waitingList: any[] = [];
 
   const mockUsers = [
     {
@@ -554,8 +425,6 @@ const sectionToPath: Record<string, string> = {
           {/* Sidebar Content */}
           <div
             className="flex flex-col h-full w-full"
-            onMouseEnter={handleMouseEnter}
-            onMouseLeave={handleMouseLeave}
           >
             <div
               className={cn(
@@ -761,8 +630,6 @@ const sectionToPath: Record<string, string> = {
                   {!isPreview && <NotificationBell uid={currentUser?.uid} />}
                 </div>
               </div>
-
-
 
               {userMeError && !userData && !isPreview && (
                 <div className="px-4 pt-3 shrink-0 z-30">
