@@ -36,7 +36,11 @@ jest.mock('../middleware/authMiddleware', () =>
 );
 jest.mock('../utils/encryption', () => ({ encrypt: (v) => v, decrypt: (v) => v }));
 jest.mock('../utils/regexUtils', () => ({ escapeRegExp: (v) => v }));
-jest.mock('../services/mailer', () => ({ sendZyncEmail: jest.fn(() => Promise.resolve({})) }));
+jest.mock('../services/mailer', () => {
+  const sendZyncEmail = jest.fn(() => Promise.resolve({}));
+  const sendToAny = async (people, ...mail) => (await Promise.all(people.map((to) => sendZyncEmail(to, ...mail)))).some(Boolean);
+  return { listOf: () => [], sendToAny, sendZyncEmail, supportAddresses: () => ['help@x.com'] };
+});
 jest.mock('../services/sheetLogger', () => ({ appendRow: jest.fn(() => Promise.resolve()) }));
 jest.mock('../utils/normalize', () => ({ normalizeDoc: (d) => d, normalizeDocs: (d) => d }));
 jest.mock('../utils/emailTemplates', () => ({
@@ -46,8 +50,7 @@ jest.mock('../utils/emailTemplates', () => ({
   getAccountDeletionCodeEmailHtml: jest.fn(() => ''),
   getSupportNotificationTemplate: jest.fn(() => '<html></html>'),
 }));
-jest.mock('../services/cloudinaryService', () => ({ deleteCloudinaryAsset: jest.fn(() => Promise.resolve()) }));
-jest.mock('../services/geoService', () => ({ resolveIp: jest.fn(() => Promise.resolve(null)) }));
+jest.mock('../services/cloudinaryService', () => ({ deletePhoto: jest.fn(() => Promise.resolve()) }));
 
 const bcrypt = require('bcryptjs');
 const User = jest.requireMock('../models/User');
@@ -136,8 +139,10 @@ describe('security PIN', () => {
         lean: () => Promise.resolve({ uid: 'alice', securityPin: hash, pinFailedAttempts: 4, pinLockedUntil: null }),
       }),
     });
+    User.findOneAndUpdate = jest.fn(() => ({ select: () => Promise.resolve({ uid: 'alice', pinFailedAttempts: 5 }) }));
     const res = await request(app).post('/api/users/verify-pin').set(AUTH).send({ pin: '0000' });
     expect(res.status).toBe(401);
+    expect(User.findOneAndUpdate.mock.calls[0][1]).toEqual({ $inc: { pinFailedAttempts: 1 } });
     const [, update] = User.updateOne.mock.calls[0];
     expect(update.$set.pinLockedUntil).toBeInstanceOf(Date);
   });
@@ -188,11 +193,20 @@ describe('public forms', () => {
     expect(res.status).toBe(400);
   });
 
-  test('collaborator: valid signup succeeds (no SMTP configured)', async () => {
+  test('collaborator: does not say that it was sent when no mail is set up', async () => {
+    sendZyncEmail.mockResolvedValueOnce(null);
     const res = await request(app)
       .post('/api/collaborator')
       .send({ githubUsername: 'octocat', email: 'o@x.com', githubProfileUrl: 'javascript:alert(1)' });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(503);
+    expect(res.body.success).toBeUndefined();
+    expect(sendZyncEmail.mock.calls[0][2]).not.toContain('javascript:');
+  });
+
+  test('support: does not say that it was sent when it was not', async () => {
+    sendZyncEmail.mockResolvedValueOnce(null);
+    const res = await request(app).post('/api/support').send({ firstName: 'A', email: 'a@x.com', message: 'hi' });
+    expect(res.status).toBe(503);
   });
 });
 
@@ -229,5 +243,18 @@ describe('LinkedIn OAuth state', () => {
     // Either not configured, or rejected for invalid state; never proceeds to token exchange.
     expect(res.status).toBe(302);
     expect(res.headers.location).toMatch(/error=/);
+  });
+});
+
+describe('questions for the database in a request', () => {
+  const { refuseOperators } = require('../utils/noOperators');
+  const app = express().use(express.json(), refuseOperators, (req, res) => res.json({ ok: true }));
+
+  test.each([[{ $ne: null }], [{ a: [{ uid: { $gt: '' } }] }]])('%j is refused', async (body) => {
+    expect((await request(app).post('/').send(body)).status).toBe(400);
+  });
+  test('ordinary text and lists pass', async () => {
+    const body = { text: 'costs $5', list: ['$ne', { price$: 1 }], none: null };
+    expect((await request(app).post('/').send(body)).status).toBe(200);
   });
 });

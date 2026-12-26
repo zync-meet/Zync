@@ -6,7 +6,6 @@
  * This server exposes ONLY the AI/architecture routes:
  *   POST /api/architecture-agent/chat
  *   GET  /api/architecture-agent/quota
- *   POST /api/generate-project         (architecture generation on project create)
  *   POST /api/projects/:id/analyze-architecture  (analyze from GitHub repo)
  *
  * It is deployed as a SEPARATE Render service (different account / instance)
@@ -34,15 +33,19 @@
  */
 
 'use strict';
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
+if (require.main === module) {
+  require('./utils/logger').takeOverConsole();
+  require('./utils/errorReports').start();
+}
 
 const express    = require('express');
 const http       = require('http');
 const cors       = require('cors');
 const helmet     = require('helmet');
-const rateLimit  = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const mongoose   = require('mongoose');
-const { connectWithRetry, requireDb, dbStatus } = require('./utils/gatewayDb');
+const { connectWithRetry, requireDb, dbStatus } = require('./utils/database');
 
 // Fail fast instead of buffering queries for 10s while MongoDB is down. Set
 // before the routes load their models.
@@ -122,7 +125,6 @@ app.get('/health', (req, res) => {
 app.use('/api/architecture-agent', require('./routes/architectureAgentRoutes'));
 // These routes read and write project documents, so they answer 503 while
 // MongoDB is unavailable instead of hanging or crashing the process.
-app.use('/api/generate-project',   requireDb, require('./routes/generateProjectRoutes'));
 // Project analyze-architecture endpoint lives inside projectRoutes but we
 // expose only that sub-path to avoid mounting the entire projects router.
 const projectRoutes = require('./routes/projectRoutes');
@@ -134,7 +136,7 @@ app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 // ─── Error handler ────────────────────────────────────────────────────────────
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, _next) => {
-  console.error('[kilo-gateway] Unhandled error:', err.message);
+  console.error('[kilo-gateway] Unhandled error:', err);
   res.status(500).json({ error: 'Internal server error' });
 });
 
@@ -142,7 +144,8 @@ app.use((err, req, res, _next) => {
 // Connects in the background with backoff. A Mongo outage must not stop the
 // AI proxy, so nothing here exits the process.
 if (require.main === module) {
-  connectWithRetry(process.env.MONGO_URI);
+  const uri = process.env.MONGO_URI;
+  connectWithRetry(uri, { label: 'kilo-gateway', connectOptions: uri && require('./config/mongo').connectOptions(uri) });
 }
 
 // ─── Start ────────────────────────────────────────────────────────────────────

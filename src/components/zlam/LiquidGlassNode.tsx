@@ -43,8 +43,8 @@ const LiquidGlassNode: React.FC<NodeProps> = ({ data, selected }) => {
   return (
     <div
       className={`
-        bg-surface-glass-regular backdrop-blur-regular rounded-2xl border border-border/20 p-3 min-w-[160px] max-w-[240px]
-        transition-all duration-200 hover:shadow-lg hover:border-border/40
+        bg-surface-glass-regular backdrop-blur-regular rounded-2xl border border-border p-3 min-w-[160px] max-w-[240px]
+        transition-all duration-200 hover:shadow-lg hover:border-border
         ${selected ? 'ring-2 ring-primary shadow-lg' : ''}
       `}
       style={{ boxShadow: 'var(--shadow-md), var(--glass-bevel)' }}
@@ -74,7 +74,7 @@ const LiquidGlassNode: React.FC<NodeProps> = ({ data, selected }) => {
         </div>
       )}
       
-      <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/10">
+      <div className="flex items-center justify-between mt-2 pt-2 border-t border-border">
         <div className="flex items-center gap-1.5">
           {nodeData.tasks !== null && nodeData.tasks !== undefined && (
             <span className="text-[9px] bg-secondary/50 px-1.5 py-0.5 rounded-full text-muted-foreground">

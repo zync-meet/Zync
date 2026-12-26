@@ -96,7 +96,7 @@ jobs:
       # -----------------------------------------------------------------------
       
       - name: 📥 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       # -----------------------------------------------------------------------
       # Step 2: Validate YAML Structure
@@ -257,7 +257,7 @@ jobs:
       # -----------------------------------------------------------------------
       
       - name: 📥 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       # -----------------------------------------------------------------------
       # Step 2: Sync Labels using GitHub CLI
@@ -345,7 +345,7 @@ jobs:
       # -----------------------------------------------------------------------
       
       - name: 📥 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       # -----------------------------------------------------------------------
       # Step 2: Compare Labels

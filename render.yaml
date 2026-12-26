@@ -1,13 +1,11 @@
 # Render Blueprint — apply in the Render dashboard or link this repo.
 # https://render.com/docs/blueprint-spec
 #
-# Two services ship from this single repo:
+# One service: the backend, AI included. Render's free hours are enough for one
+# service that never sleeps, not for two. How it is kept awake and watched:
+# docs/guides/UPTIME.md
 #
-#   zync          — Main Zync backend (projects, users, sockets, GitHub, etc.)
-#   zync-kilo-gw  — Kilo Code Gateway micro-service (AI architecture agent)
-#                   Deploy this on the NEW Render account / workspace.
-#
-# Each service requires its own set of env vars configured in the Render
+# Its env vars are configured in the Render
 # dashboard (or via render.yaml `envVars` for non-secret values).
 # Secrets (API keys, DB URIs) should ALWAYS be set via the dashboard,
 # never committed to this file.
@@ -20,14 +18,13 @@ services:
     plan: free
     branch: main
     rootDir: backend
-    buildCommand: HUSKY=0 npm install
+    buildCommand: npm ci
     startCommand: node index.js
-    healthCheckPath: /health
+    # Not /health: a restart does not bring back a lost database.
+    healthCheckPath: /livez
     envVars:
       - key: NODE_ENV
         value: production
-      - key: HUSKY
-        value: "0"
       # Set these secrets in the Render dashboard (not here):
       #   MONGO_URI, REDIS_URL, FIREBASE_SERVICE_ACCOUNT,
       #   GITHUB_APP_ID, GITHUB_PRIVATE_KEY, GITHUB_WEBHOOK_SECRET,
@@ -36,34 +33,5 @@ services:
       #   CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET,
       #   GROQ_API_KEY, GEMINI_API_KEY_SECONDARY,
       #   KILO_CODE_GATEWAY_URL, KILO_CODE_GATEWAY_API_KEY,
+      #   SENTRY_DSN (optional, docs/guides/ERROR_REPORTS.md),
       #   FRONTEND_URL (set to your Vercel app URL)
-
-  # ─── Kilo Code Gateway (AI Architecture Service) ───────────────────────────
-  # Deploy this on the NEW Render account.
-  # Build & start from the same repo — just a different entry point.
-  - type: web
-    name: zync-kilo-gw
-    runtime: node
-    plan: free
-    branch: main
-    rootDir: backend
-    buildCommand: HUSKY=0 npm install
-    startCommand: node kilo-gateway-server.js
-    healthCheckPath: /health
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: HUSKY
-        value: "0"
-      - key: KILO_CODE_GATEWAY_MODEL
-        value: kilo-auto/free
-      # Set these secrets in the Render dashboard (not here):
-      #   MONGO_URI               — same Atlas cluster as main backend
-      #   REDIS_URL               — same Redis instance (quota tracking)
-      #   REDIS_TLS               — true if rediss://
-      #   FIREBASE_SERVICE_ACCOUNT — for Firebase token verification
-      #   GCP_SERVICE_ACCOUNT_KEY  — alias used by firebaseAdmin.js
-      #   KILO_CODE_GATEWAY_URL   — your Kilo gateway base URL
-      #   KILO_CODE_GATEWAY_API_KEY — your Kilo API key
-      #   FRONTEND_URL            — your Vercel app URL (CORS)
-      #   ALLOWED_ORIGINS         — any extra origins (comma-separated)

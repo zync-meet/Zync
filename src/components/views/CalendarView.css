@@ -13,7 +13,7 @@
 
 .rbc-toolbar button {
     color: hsl(var(--foreground));
-    border: 1px solid hsl(var(--border) / 0.1);
+    border: 1px solid hsl(var(--border));
     background-color: transparent;
     padding: 0.5rem 1rem;
     border-radius: var(--radius);
@@ -75,25 +75,25 @@
     padding: 10px 0;
     font-weight: 600;
     color: hsl(var(--muted-foreground));
-    border-bottom: 1px solid hsl(var(--border) / 0.1) !important;
+    border-bottom: 1px solid hsl(var(--border)) !important;
 }
 
 .rbc-header+.rbc-header {
-    border-left: 1px solid hsl(var(--border) / 0.1) !important;
+    border-left: 1px solid hsl(var(--border)) !important;
 }
 
 .rbc-month-view {
-    border: 1px solid hsl(var(--border) / 0.1);
+    border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
     background-color: transparent;
 }
 
 .rbc-month-row+.rbc-month-row {
-    border-top: 1px solid hsl(var(--border) / 0.1);
+    border-top: 1px solid hsl(var(--border));
 }
 
 .rbc-day-bg+.rbc-day-bg {
-    border-left: 1px solid hsl(var(--border) / 0.1);
+    border-left: 1px solid hsl(var(--border));
 }
 
 
@@ -139,12 +139,12 @@
 
 
 .rbc-agenda-view table.rbc-agenda-table {
-    border: 1px solid hsl(var(--border) / 0.1);
+    border: 1px solid hsl(var(--border));
     background-color: transparent;
 }
 
 .rbc-agenda-view table.rbc-agenda-table tbody>tr>td {
-    border-top: 1px solid hsl(var(--border) / 0.1);
+    border-top: 1px solid hsl(var(--border));
     padding: 10px;
 }
 
@@ -163,21 +163,21 @@
 
 
 .rbc-time-view {
-    border: 1px solid hsl(var(--border) / 0.1);
+    border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
     background-color: transparent;
 }
 
 .rbc-timeslot-group {
-    border-bottom: 1px solid hsl(var(--border) / 0.1);
+    border-bottom: 1px solid hsl(var(--border));
 }
 
 .rbc-time-content {
-    border-top: 1px solid hsl(var(--border) / 0.1);
+    border-top: 1px solid hsl(var(--border));
 }
 
 .rbc-day-slot .rbc-time-slot {
-    border-top: 1px solid hsl(var(--border) / 0.5);
+    border-top: 1px solid hsl(var(--border));
 }
 
 .rbc-label {
@@ -188,4 +188,16 @@
 
 .rbc-current-time-indicator {
     background-color: hsl(var(--destructive));
+}
+
+.rbc-time-header-content,
+.rbc-time-content > * + * > *,
+.rbc-day-slot .rbc-time-slot,
+.rbc-time-header.rbc-overflowing {
+    border-color: hsl(var(--border));
+}
+
+.rbc-event:has(:focus-visible) {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 1px;
 }

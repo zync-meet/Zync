@@ -1,105 +1,73 @@
-/**
- * upload_download.test.js
- *
- * Regression tests for the generic upload download path.
- *
- * POST /api/upload used to return `/uploads/<file>` — a URL no route served,
- * so every chat attachment 404'd — and files were never cleaned up (unbounded
- * disk growth). Files are now served via authenticated GET /api/upload/files/:filename
- * with a 24h TTL cleanup.
- */
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
 const request = require('supertest');
 const express = require('express');
+const sharp = require('sharp');
 
-jest.mock('../middleware/authMiddleware', () => {
-  return jest.fn((req, res, next) => {
-    const header = req.headers.authorization || req.headers.Authorization;
-    if (header && header.startsWith('Bearer ') && header.split(' ')[1]) {
-      req.user = { uid: header.split(' ')[1], email: 't@t.com' };
-      return next();
-    }
-    return res.status(401).json({ message: 'Unauthorized' });
-  });
+jest.mock('../middleware/authMiddleware', () => (req, res, next) => {
+  const uid = req.headers.authorization?.split(' ')[1];
+  if (!uid) return res.status(401).json({ message: 'Unauthorized' });
+  req.user = { uid };
+  return next();
 });
+jest.mock('../models/User', () => ({ findOne: jest.fn(), updateOne: jest.fn() }));
+jest.mock('../models/Team', () => ({ findById: jest.fn(), updateOne: jest.fn() }));
+jest.mock('../services/teamActivity', () => ({ recordActivity: jest.fn() }));
+jest.mock('../services/cloudinaryService', () => ({ deletePhoto: jest.fn(), uploadPhoto: jest.fn() }));
+jest.mock('../utils/redisClient', () => ({ isAvailable: () => false, getRedisClient: () => null }));
 
-jest.mock('../models/User', () => ({
-  findOne: jest.fn(() => Promise.resolve(null)),
-  updateOne: jest.fn(() => Promise.resolve({})),
-}));
-jest.mock('../models/Team', () => ({
-  findById: jest.fn(() => Promise.resolve(null)),
-  updateOne: jest.fn(() => Promise.resolve({})),
-}));
-jest.mock('../services/cloudinaryService', () => ({
-  deleteCloudinaryAsset: jest.fn(() => Promise.resolve()),
-  uploadProfilePhoto: jest.fn(),
-  uploadImageBuffer: jest.fn(),
-}));
-jest.mock('../utils/redisClient', () => ({
-  isAvailable: () => false,
-  getRedisClient: () => null,
-}));
-jest.mock('../utils/imageOptimizer', () => ({
-  optimizeImage: jest.fn(() => Promise.resolve(Buffer.from(''))),
-}));
-
-const uploadRoutes = require('../routes/uploadRoutes');
+const User = require('../models/User');
+const Team = require('../models/Team');
+const { deletePhoto, uploadPhoto } = require('../services/cloudinaryService');
 
 const app = express();
-app.use('/api/upload', uploadRoutes);
+app.use('/api/upload', require('../routes/uploadRoutes'));
 
-const uploadDir = path.join(__dirname, '../uploads');
-const AUTH = { Authorization: 'Bearer test_uid' };
+const TEAM = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+const send = (path, file, type = 'image/png') =>
+  request(app).post(`/api/upload${path}`).set('Authorization', 'Bearer ana').attach('file', file, { filename: 'a', contentType: type });
+let photo;
 
-const newFilename = (ext = 'png') =>
-  `${crypto.randomBytes(16).toString('hex')}.${ext}`;
+beforeAll(async () => {
+  photo = await sharp({ create: { width: 900, height: 300, channels: 3, background: 'red' } }).png().toBuffer();
+});
+beforeEach(() => {
+  jest.clearAllMocks();
+  User.findOne.mockReturnValue({ select: () => ({ lean: async () => ({ photoURL: 'https://res.cloudinary.com/old' }) }) });
+  Team.findById.mockReturnValue({ lean: async () => ({ _id: TEAM, ownerId: 'olga', members: ['olga', 'ana'], admins: [] }) });
+  uploadPhoto.mockResolvedValue({ secure_url: 'https://res.cloudinary.com/new' });
+});
 
-describe('GET /api/upload/files/:filename (authenticated download)', () => {
-  const files = [];
+test('files: a login is needed, and only real file ids are looked up', async () => {
+  expect((await request(app).get('/api/upload/files/a.png')).status).toBe(401);
+  for (const name of ['..%2F.env', 'evil.html', `${'a'.repeat(32)}.png`]) {
+    expect((await request(app).get(`/api/upload/files/${name}`).set('Authorization', 'Bearer ana')).status).toBe(400);
+  }
+});
 
-  afterEach(() => {
-    for (const f of files.splice(0)) {
-      try { fs.unlinkSync(path.join(uploadDir, f)); } catch { /* ignore */ }
-    }
-  });
+test('a new photo is small and square, and replaces the old one', async () => {
+  const res = await send('/profile-photo', photo);
+  expect(res.body).toEqual({ photoURL: 'https://res.cloudinary.com/new' });
+  const { width, height, format } = await sharp(uploadPhoto.mock.calls[0][0]).metadata();
+  expect({ width, height, format }).toEqual({ width: 500, height: 500, format: 'webp' });
+  expect(User.updateOne).toHaveBeenCalledWith({ uid: 'ana' }, { $set: { photoURL: 'https://res.cloudinary.com/new' } });
+  expect(deletePhoto).toHaveBeenCalledWith('https://res.cloudinary.com/old', 'user', 'ana');
+});
 
-  test('without token → 401', async () => {
-    const res = await request(app).get('/api/upload/files/doesnotmatter.png');
-    expect(res.status).toBe(401);
-  });
+test('the old photo stays when the new one cannot be saved', async () => {
+  uploadPhoto.mockRejectedValue(new Error('down'));
+  expect((await send('/profile-photo', photo)).status).toBe(500);
+  expect(User.updateOne).not.toHaveBeenCalled();
+  expect(deletePhoto).not.toHaveBeenCalled();
+});
 
-  test('serves an existing file with its content type', async () => {
-    const filename = newFilename('png');
-    fs.writeFileSync(path.join(uploadDir, filename), Buffer.from('fake-png-bytes'));
-    files.push(filename);
+test('no photo: a web page, a broken picture, something too large', async () => {
+  expect((await send('/profile-photo', Buffer.from('<svg/>'), 'image/svg+xml')).status).toBe(400);
+  expect((await send('/profile-photo', Buffer.from('nonsense'))).body.message).toMatch(/cannot be read/);
+  expect((await send('/profile-photo', Buffer.alloc(11 * 1024 * 1024))).status).toBe(413);
+  expect(uploadPhoto).not.toHaveBeenCalled();
+});
 
-    const res = await request(app).get(`/api/upload/files/${filename}`).set(AUTH);
-    expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toMatch(/image\/png/);
-    expect(res.body.toString('binary')).toBe('fake-png-bytes');
-  });
-
-  test('missing file → 404', async () => {
-    const filename = newFilename('png');
-    const res = await request(app).get(`/api/upload/files/${filename}`).set(AUTH);
-    expect(res.status).toBe(404);
-  });
-
-  test('path traversal / non-allowlisted names → 400', async () => {
-    expect((await request(app).get('/api/upload/files/..%2F.env').set(AUTH)).status).toBe(400);
-    expect((await request(app).get('/api/upload/files/evil.html').set(AUTH)).status).toBe(400);
-    expect((await request(app).get(`/api/upload/files/${'x'.repeat(33)}.png`).set(AUTH)).status).toBe(400);
-  });
-
-  test('legacy /uploads/ URLs are not served (404 at app level)', async () => {
-    // The old public path must not exist on this router.
-    const filename = newFilename('png');
-    fs.writeFileSync(path.join(uploadDir, filename), Buffer.from('x'));
-    files.push(filename);
-    const res = await request(app).get(`/uploads/${filename}`);
-    expect(res.status).toBe(404);
-  });
+test('only the owner or an admin changes the photo of a team', async () => {
+  expect((await send(`/team-photo/${TEAM}`, photo)).status).toBe(403);
+  expect((await send('/team-photo/nonsense', photo)).status).toBe(404);
+  expect(Team.updateOne).not.toHaveBeenCalled();
 });

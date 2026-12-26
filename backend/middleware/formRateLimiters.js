@@ -3,7 +3,7 @@
  * trigger outbound email. The global /api limiter alone is too generous for
  * endpoints that can be used to spam inboxes.
  */
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 const isProduction = process.env.NODE_ENV === 'production';
 

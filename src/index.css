@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap');
-
 @import 'tailwindcss';
 @config "../tailwind.config.ts";
 
@@ -25,12 +23,13 @@
     --secondary-foreground: 215 20% 10%;
 
     --muted: 215 16% 96%;
-    --muted-foreground: 215 16% 45%;
+    --muted-foreground: 215 16% 40%;
 
     --accent: 0 0% 96%;
     --accent-foreground: 0 0% 9%;
 
-    --destructive: 0 84% 60%;
+    --destructive: 0 72% 45%;
+    --destructive-text: 0 72% 42%;
     --destructive-foreground: 0 0% 100%;
 
     --border: 0 0% 89%;
@@ -43,6 +42,8 @@
 
     --task-orange: 25 95% 53%;
     --task-green: 142 71% 45%;
+    --task-orange-text: 25 95% 35%;
+    --task-green-text: 142 71% 27%;
     --task-teal: 173 80% 40%;
     --task-pink: 330 81% 60%;
     --task-purple: 258 90% 66%;
@@ -111,6 +112,7 @@
     --gradient-card: linear-gradient(180deg, hsl(0 0% 11%) 0%, hsl(0 0% 8%) 100%);
 
     --destructive: 0 63% 31%;
+    --destructive-text: 0 90% 72%;
     --destructive-foreground: 0 0% 98%;
 
     --border: 0 0% 18%;
@@ -141,6 +143,8 @@
 
     --task-orange: 25 70% 60%;
     --task-green: 142 50% 55%;
+    --task-orange-text: var(--task-orange);
+    --task-green-text: var(--task-green);
     --task-teal: 173 55% 50%;
     --task-pink: 330 60% 68%;
     --task-purple: 258 65% 72%;
@@ -168,6 +172,12 @@
     @apply bg-background text-foreground font-sans antialiased;
   }
 
+  /* Where the keyboard is. */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
   html {
     scroll-behavior: smooth;
     scrollbar-width: none;
@@ -191,6 +201,8 @@
   /* xyflow Controls look white-boxed: buttons keep default background: #fefefe.
      Theme them to match the glass surface. */
   .react-flow__controls-button {
+    min-width: 26px;
+    min-height: 26px;
     background: var(--glass-regular) !important;
     border: none !important;
     border-bottom: none !important;
@@ -716,5 +728,17 @@
     display: none !important;
     width: 0 !important;
     height: 0 !important;
+  }
+}
+
+/* For people who asked their device for less movement. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

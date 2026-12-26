@@ -29,51 +29,37 @@ export interface AuthedSocketOptions {
  * Create an authenticated Socket.IO connection.
  *
  * The socket is returned immediately (handlers can be attached right away);
- * the actual connect() happens once a valid ID token is available. If there
- * is no logged-in user, the socket stays disconnected.
+ * the ID token is fetched as part of the handshake. If there is no logged-in
+ * user, the socket stays disconnected.
  */
 export function createAuthedSocket(url: string, options: AuthedSocketOptions = {}): Socket {
   const socket = io(url, {
     query: options.query,
     transports: options.transports ?? ['websocket', 'polling'],
     reconnection: options.reconnection ?? true,
-    reconnectionAttempts: options.reconnectionAttempts ?? 5,
+    reconnectionAttempts: options.reconnectionAttempts ?? Infinity,
     reconnectionDelay: options.reconnectionDelay ?? 1000,
-    // Defer the first connect until the token below is attached.
+    // Defer the first connect until we know a user is signed in.
     autoConnect: false,
-  });
-
-  // Refresh the ID token before every (re)connect attempt — tokens expire
-  // after ~1h and socket.io reconnection would otherwise resend a stale one.
-  socket.io.on('reconnect_attempt', () => {
-    const user = auth.currentUser;
-    if (user) {
+    // Called by socket.io for every (re)connect, so an expired token is never resent.
+    auth: (cb) => {
+      const user = auth.currentUser;
+      if (!user) {
+        cb({});
+        return;
+      }
       user
         .getIdToken()
-        .then((token) => {
-          socket.auth = { token };
-        })
-        .catch(() => {
-          /* keep previous token; server will reject if invalid */
-        });
-    }
+        .then((token) => cb({ token }))
+        .catch(() => cb({})); // the server rejects the handshake
+    },
   });
 
-  const start = () => {
-    const user = auth.currentUser;
-    if (!user) {return;} // stay disconnected while logged out
-    user
-      .getIdToken()
-      .then((token) => {
-        if (!socket.active) {return;} // closed before we got a token
-        socket.auth = { token };
-        socket.connect();
-      })
-      .catch(() => {
-        /* unable to fetch token — remain disconnected */
-      });
-  };
+  // Stays disconnected while logged out. connect() is synchronous on purpose:
+  // a caller that disconnects right away (React cleanup) really cancels it.
+  if (auth.currentUser) {
+    socket.connect();
+  }
 
-  start();
   return socket;
 }

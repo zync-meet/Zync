@@ -1,7 +1,7 @@
 # Contribution Workflow
 
 This is the day-to-day workflow for contributing to Zync. The big picture and
-policies live in [CONTRIBUTING.md](../CONTRIBUTING.md); this page is the
+policies live in [CONTRIBUTING.md](../../CONTRIBUTING.md); this page is the
 mechanics.
 
 ## 1. Find or file an issue
@@ -24,7 +24,7 @@ Suggested prefixes: `fix/`, `feat/`, `docs/`, `chore/`.
 
 ## 3. Implement + verify locally
 
-Set up the app first (see [README](../README.md#-quick-start-local-development)):
+Set up the app first; [LOCAL_DEV.md](../LOCAL_DEV.md) shows how to run it without any accounts:
 
 ```bash
 cp .env.example .env
@@ -38,9 +38,10 @@ Before pushing, run the same checks CI runs:
 ```bash
 npm run lint
 npm run typecheck
-npm run test:jest
+npm run test:frontend
 npm test --prefix backend
 npm run build
+npm run test:e2e   # the app in a real browser
 ```
 
 Frontend runs on `http://localhost:8081`; the backend API on
@@ -48,7 +49,7 @@ Frontend runs on `http://localhost:8081`; the backend API on
 
 ## 4. Commit
 
-Follow the [commit message convention](../CONTRIBUTING.md#commit-message-convention).
+Follow the [commit message convention](../../CONTRIBUTING.md#commit-message-convention).
 
 ```bash
 git add <changed files>
@@ -62,7 +63,7 @@ git push -u origin fix/describe-the-fix
 ```
 
 Open a PR to `main`. Fill in the PR template — what changed, why, how it was
-tested, any screenshots. CI (`Build & Test`) runs lint, typecheck, tests, and
+tested, any screenshots. CI (`Build & Test`) runs lint, typecheck, all tests, and
 build automatically. Keep the PR green.
 
 ## 6. Review + merge
@@ -75,7 +76,7 @@ build automatically. Keep the PR green.
 ## 7. After merge
 
 - Your branch is deleted automatically.
-- `main` deploys continuously — your change ships when CI + deploy succeed.
+- `main` is deployed when it changes.
 - Contributors are recognized in release notes.
 
 ## Tips
@@ -84,4 +85,4 @@ build automatically. Keep the PR green.
   conflicts are rarer.
 - Don't force-push shared branches; prefer additive commits during review.
 - If you're new to the codebase, read the
-  [project architecture](../CONTRIBUTING.md#project-architecture) section.
+  [project architecture](../architecture/ARCHITECTURE.md) section.

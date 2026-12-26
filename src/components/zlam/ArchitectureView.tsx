@@ -1,240 +1,91 @@
-import React, { useEffect, useState } from 'react';
-import ArchitectureMap from './ArchitectureMap';
-import { useParams, useNavigate } from 'react-router-dom';
+
+import { useEffect, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
-import { ChevronLeft, Info, Layers, Zap, X, Send, RefreshCw, Plus, Sparkles } from 'lucide-react';
+import { ChevronLeft, Info, Layers, RefreshCw, Sparkles, Zap } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
+import { analyzeArchitecture, fetchAiQuota, fetchProject } from '@/api/project-ai';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { API_BASE_URL, KILO_API_BASE_URL } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { architectureQueue } from '@/lib/architectureQueue';
-import { fetchWithRetry } from '@/lib/retryHelper';
+import type { Architecture } from '@/lib/architecture';
+import { ArchitectureChat } from './ArchitectureChat';
+import ArchitectureMap from './ArchitectureMap';
+import { ArchitectureSource } from './ArchitectureSource';
 
-const ArchitectureView: React.FC<{ project?: any }> = ({ project }) => {
-  const { id } = useParams<{ id: string }>();
+const SOURCE_BADGE = { code: 'From the code', idea: 'Plan', none: 'Old analysis' } as const;
+
+const ArchitectureView = () => {
+  const { id: projectId = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [projectData, setProjectData] = useState<any>(project || null);
-  const [loading, setLoading] = useState(false);
+  const [project, setProject] = useState<any>(null);
+  const [loadError, setLoadError] = useState('');
   const [infoOpen, setInfoOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
-  const [chatMessages, setChatMessages] = useState<Array<{ role: 'user' | 'assistant' | 'system'; content: string; type?: 'suggestion' }>>([
-    { 
-      role: 'assistant', 
-      content: "I'm your Architecture Agent! I can help you modify or regenerate this architecture. You can ask me to:\n\n• Add new components\n• Remove services\n• Change the tech stack\n• Regenerate the entire architecture\n• Explain design decisions",
-      type: 'suggestion'
-    }
-  ]);
-  const [chatInput, setChatInput] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
-  const [isRegenerating, setIsRegenerating] = useState(false);
-  const [quota, setQuota] = useState<{ gensUsed: number; gensLimit: number; resetOn: string } | null>(null);
-  const messagesEndRef = React.useRef<HTMLDivElement>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [quota, setQuota] = useState<Awaited<ReturnType<typeof fetchAiQuota>> | null>(null);
+
+  // The number of runs left is an extra: without it everything else still works.
+  const loadQuota = () => fetchAiQuota().then(setQuota, () => undefined);
 
   useEffect(() => {
     let cancelled = false;
-    const fetchQuota = async () => {
-      try {
-        const token = await (await import('@/lib/firebase')).auth.currentUser?.getIdToken?.();
-        if (!token) {return;}
-        const res = await fetch(`${KILO_API_BASE_URL}/api/architecture-agent/quota`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok) {return;}
-        const data = await res.json();
-        if (!cancelled) {setQuota(data);}
-      } catch { /* quota chip is cosmetic; fail silent */ }
+    setProject(null);
+    setLoadError('');
+    fetchProject(projectId).then(
+      (data) => !cancelled && setProject(data),
+      (error) => !cancelled && setLoadError((error as Error).message)
+    );
+    loadQuota();
+    return () => {
+      cancelled = true;
     };
-    fetchQuota();
-    return () => { cancelled = true; };
-  }, []);
+  }, [projectId]);
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chatMessages]);
+  const setArchitecture = (architecture?: Architecture) => setProject((current: any) => current && { ...current, architecture });
 
-  useEffect(() => {
-    if (project || !id) {return;}
-    setLoading(true);
-    const fetchProject = async () => {
-      try {
-        const { auth } = await import('@/lib/firebase');
-        const token = await auth.currentUser?.getIdToken?.();
-        if (!token) {throw new Error('No auth token');}
-        const res = await fetch(`${KILO_API_BASE_URL}/api/projects/${id}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok) {throw new Error(`Failed to fetch project: ${res.status}`);}
-        const data = await res.json();
-        setProjectData(data);
-      } catch (e) {
-        console.error('Failed to load project for architecture:', e);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchProject();
-  }, [project, id]);
+  const analyze = async () => {
+    setAnalyzing(true);
+    try {
+      const updated = await analyzeArchitecture(projectId);
+      setArchitecture(updated.architecture);
+      toast.success('The architecture was written from your code.');
+    } catch (error) {
+      toast.error((error as Error).message, { duration: 10000 });
+    } finally {
+      setAnalyzing(false);
+      loadQuota();
+    }
+  };
 
-  const architecture = projectData?.architecture || {};
-  const highLevel = architecture.highLevel || 'No architecture description available.';
-  const frontend = architecture.frontend || {};
-  const backend = architecture.backend || {};
-  const database = architecture.database || {};
-  const integrations = architecture.integrations || [];
-  const projectId = projectData?._id || projectData?.id;
-
+  const architecture: Architecture = project?.architecture || {};
+  const { frontend = {}, backend = {}, database = {}, integrations = [] } = architecture;
+  const highLevel = architecture.highLevel || 'There is no architecture yet.';
+  const hasRepo = Boolean(project?.githubRepoOwner && project?.githubRepoName);
   const pageCount = frontend.pages?.length || 0;
   const apiCount = backend.apis?.length || 0;
   const collectionCount = database.collections?.length || 0;
   const techCount = integrations.length;
 
-  const handleSendMessage = async () => {
-    if (!chatInput.trim()) {
-      return;
-    }
-
-    const userMessage = chatInput.trim();
-    const historyForApi = chatMessages
-      .filter((m) => m.role === 'user' || m.role === 'assistant')
-      .slice(-10)
-      .map((m) => ({ role: m.role, content: m.content }));
-
-    setChatMessages(prev => [...prev, { role: 'user', content: userMessage }]);
-    setChatInput('');
-    setIsTyping(true);
-
-    try {
-      const token = await (await import('@/lib/firebase')).auth.currentUser?.getIdToken?.();
-      if (!token) {throw new Error('No auth token');}
-
-      const res = await fetch(`${KILO_API_BASE_URL}/api/architecture-agent/chat`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          projectId,
-          message: userMessage,
-          history: historyForApi,
-        }),
-      });
-
-      if (!res.ok) {
-        throw new Error(`Agent request failed with status ${res.status}`);
-      }
-
-      const data = await res.json();
-      setChatMessages(prev => [...prev, {
-        role: 'assistant',
-        content: data.reply || 'Sorry, I could not come up with a response.',
-        type: data.suggestion ? 'suggestion' : undefined,
-      }]);
-    } catch (error: any) {
-      console.error('Architecture agent failed:', error);
-      // Offline router fallback: basic keyword replies so chat never dead-ends.
-      const lowerMessage = userMessage.toLowerCase();
-      let fallback = 'I can help you modify this architecture. Try asking me to:\n\n• "Regenerate the architecture"\n• "Add a caching service"\n• "Remove the message queue"\n• "Make it more scalable"\n• "Explain the design"\n\nWhat would you like to change?';
-      if (lowerMessage.includes('explain') || lowerMessage.includes('why') || lowerMessage.includes('how')) {
-        fallback = `This architecture is designed as ${highLevel || 'a modern application structure'}.\n\n**Frontend**: ${frontend.structure || 'Uses modern web technologies'} with ${pageCount} pages\n**Backend**: ${backend.structure || 'Provides API services'} with ${apiCount} endpoints\n**Database**: ${database.design || 'Handles data persistence'} with ${collectionCount} collections\n\nThe tech stack includes: ${integrations.slice(0, 5).join(', ') || 'various modern technologies'}.`;
-      } else if (lowerMessage.includes('scale') || lowerMessage.includes('more scalable')) {
-        fallback = 'To make this architecture more scalable, I suggest:\n\n• Add a load balancer\n• Implement caching layer\n• Use message queues for async processing\n• Add database read replicas';
-      } else if (lowerMessage.includes('secure') || lowerMessage.includes('security')) {
-        fallback = 'To improve security, I recommend:\n\n• Add API rate limiting\n• Implement authentication/authorization\n• Add input validation\n• Use HTTPS everywhere';
-      }
-
-      setChatMessages(prev => [...prev, { role: 'assistant', content: fallback }]);
-    } finally {
-      setIsTyping(false);
-    }
-  };
-
-  const handleQuickAction = (action: string) => {
-    console.log('Quick action clicked:', action);
-    if (action === 'Regenerate the architecture') {
-      handleRegenerateArchitecture();
-    } else {
-      setChatInput(action);
-      handleSendMessage();
-    }
-  };
-
-  const handleRegenerateArchitecture = async () => {
-    console.log('Regenerating architecture for project:', projectId);
-    if (!projectId) {
-      return;
-    }
-    setIsRegenerating(true);
-    setChatMessages(prev => [...prev, { role: 'system', content: 'Regenerating architecture...' }]);
-    
-    try {
-      const token = await (await import('@/lib/firebase')).auth.currentUser?.getIdToken?.();
-      if (!token) {throw new Error('No auth token');}
-
-      // Use queue for controlled concurrency + retry logic
-      const analyzedProject = await architectureQueue.add(async () => {
-        const res = await fetchWithRetry(
-          `${API_BASE_URL}/api/projects/${projectId}/analyze-architecture?provider=kilo&forceRefresh=true`,
-          {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          },
-          {
-            maxRetries: 3,
-            initialDelay: 1000,
-            maxDelay: 10000
-          }
-        );
-
-        return await res.json();
-      }, `regenerate-${projectId}`);
-
-      const analyzedArch = analyzedProject?.architecture;
-      
-      if (analyzedArch && analyzedArch.highLevel) {
-        setProjectData((prev: any) => ({ ...prev, architecture: analyzedArch }));
-        setChatMessages(prev => [...prev, { 
-          role: 'assistant', 
-          content: '✅ Architecture regenerated successfully! The new architecture has been applied to the diagram.',
-          type: 'suggestion'
-        }]);
-      } else {
-        setChatMessages(prev => [...prev, { role: 'system', content: '❌ Failed to regenerate architecture. No architecture data returned.' }]);
-      }
-    } catch (error: any) {
-      console.error('Regeneration failed:', error);
-      setChatMessages(prev => [...prev, { role: 'system', content: `❌ Failed to regenerate: ${error.message}` }]);
-    } finally {
-      setIsRegenerating(false);
-    }
-  };
-
   return (
     <div className="flex flex-col h-full bg-background">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-background/50 backdrop-blur-sm">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-background/50 backdrop-blur-sm">
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"
             size="icon"
             onClick={() => navigate('/dashboard/workspace')}
             className="h-8 w-8"
+            aria-label="Back to the projects"
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <div>
             <h1 className="text-lg font-bold tracking-tight">Architecture</h1>
             <p className="text-xs text-muted-foreground">
-              {loading
-                ? 'Loading...'
-                : projectData?.githubRepoOwner && projectData?.githubRepoName
-                  ? `${projectData.githubRepoOwner}/${projectData.githubRepoName}`
-                  : 'Project'}
+              {hasRepo ? `${project.githubRepoOwner}/${project.githubRepoName}` : project?.name || ' '}
             </p>
           </div>
         </div>
@@ -255,9 +106,9 @@ const ArchitectureView: React.FC<{ project?: any }> = ({ project }) => {
             </span>
           </div>
           
-          <Badge variant="outline" className="text-xs">
-            {architecture ? 'Analyzed' : 'Not Analyzed'}
-          </Badge>
+          {architecture.highLevel && (
+            <Badge variant="outline" className="text-xs">{SOURCE_BADGE[architecture.source?.kind || 'none']}</Badge>
+          )}
 
           {quota && (
             <Badge
@@ -265,10 +116,22 @@ const ArchitectureView: React.FC<{ project?: any }> = ({ project }) => {
               className="text-xs"
               title={`Resets ${new Date(quota.resetOn).toLocaleDateString()}`}
             >
-              ⚡ {quota.gensUsed}/{quota.gensLimit} this week
+              {quota.gensUsed}/{quota.gensLimit} runs this week
             </Badge>
           )}
           
+          {hasRepo && architecture.highLevel && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={analyze}
+              disabled={analyzing}
+              className="h-8 w-8"
+              title="Read the code again"
+            >
+              <RefreshCw className={`h-4 w-4 ${analyzing ? 'animate-spin' : ''}`} />
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -282,12 +145,9 @@ const ArchitectureView: React.FC<{ project?: any }> = ({ project }) => {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => {
-              console.log('Agent button clicked, current chatOpen:', chatOpen);
-              setChatOpen(!chatOpen);
-            }}
+            onClick={() => setChatOpen(!chatOpen)}
             className="h-8 w-8"
-            title="Architecture Agent"
+            title="Architecture assistant"
           >
             <Sparkles className="h-4 w-4" />
           </Button>
@@ -295,165 +155,54 @@ const ArchitectureView: React.FC<{ project?: any }> = ({ project }) => {
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="relative flex-1 flex overflow-hidden">
         {/* Main Diagram Area */}
         <div className="flex-1 relative">
           <ReactFlowProvider>
-            <ArchitectureMap project={projectData} />
+            {project ? (
+              <ArchitectureMap
+                key={projectId}
+                projectId={projectId}
+                project={project}
+                analyzing={analyzing}
+                onAnalyze={hasRepo ? analyze : undefined}
+              />
+            ) : (
+              <div role={loadError ? 'alert' : 'status'} className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                {loadError || 'Loading the architecture…'}
+              </div>
+            )}
           </ReactFlowProvider>
           
-          {/* Floating Quick Info Panel for Mobile */}
-          {architecture && (
-            <div className="absolute bottom-4 left-4 md:hidden">
-              <Button
-                variant="secondary"
-                size="sm"
-                className="gap-2 bg-surface-glass-regular backdrop-blur-regular border border-border/50"
-                onClick={() => setInfoOpen(true)}
-              >
-                <Info className="w-4 h-4" />
-                <span className="text-xs">Details</span>
-              </Button>
-            </div>
-          )}
-          
           {/* Mobile AI Agent Button */}
-          {architecture && (
+          {project && !chatOpen && (
             <div className="absolute bottom-4 right-4 md:hidden">
               <Button
                 variant="secondary"
                 size="sm"
-                className="gap-2 bg-surface-glass-regular backdrop-blur-regular border border-border/50"
+                className="gap-2 bg-surface-glass-regular backdrop-blur-regular border border-border"
                 onClick={() => setChatOpen(true)}
               >
                 <Sparkles className="w-4 h-4" />
-                <span className="text-xs">Agent</span>
+                <span className="text-xs">Assistant</span>
               </Button>
             </div>
           )}
         </div>
         
-        {/* AI Chat Panel */}
-        {chatOpen && (
-          <div className="w-80 border-l border-border/50 bg-background/30 backdrop-blur-sm flex flex-col transition-all duration-300">
-            <div className="p-4 border-b border-border/50 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-primary" />
-                <h3 className="text-sm font-semibold">Architecture Agent</h3>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setChatOpen(false)}
-                className="h-6 w-6"
-              >
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
-            
-            <ScrollArea className="flex-1 p-4">
-              <div className="space-y-4">
-                {chatMessages.map((message, index) => (
-                  <div
-                    key={index}
-                    className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                  >
-                    <div
-                      className={`max-w-[90%] rounded-lg px-3 py-2 text-xs whitespace-pre-wrap ${
-                        message.role === 'user'
-                          ? 'bg-primary text-primary-foreground'
-                          : message.role === 'system'
-                          ? 'bg-muted text-muted-foreground border border-border/30'
-                          : 'bg-surface-glass-regular backdrop-blur-regular border border-border/30 text-foreground'
-                      }`}
-                    >
-                      {message.content}
-                    </div>
-                  </div>
-                ))}
-                {isTyping && (
-                  <div className="flex justify-start">
-                    <div className="bg-surface-glass-regular backdrop-blur-regular border border-border/30 rounded-lg px-3 py-2 text-xs text-muted-foreground">
-                      <div className="flex gap-1">
-                        <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                        <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                        <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                      </div>
-                    </div>
-                  </div>
-                )}
-                <div ref={messagesEndRef} />
-              </div>
-            </ScrollArea>
-            
-            {/* Quick Actions */}
-            <div className="p-3 border-t border-border/50">
-              <div className="flex flex-wrap gap-2 mb-3">
-                <Button
-                  onClick={() => handleQuickAction('Regenerate the architecture')}
-                  disabled={isRegenerating}
-                  size="sm"
-                  variant="outline"
-                  className="text-xs h-7 gap-1"
-                >
-                  <RefreshCw className={`w-3 h-3 ${isRegenerating ? 'animate-spin' : ''}`} />
-                  Regenerate
-                </Button>
-                <Button
-                  onClick={() => handleQuickAction('Make it more scalable')}
-                  size="sm"
-                  variant="outline"
-                  className="text-xs h-7 gap-1"
-                >
-                  <Plus className="w-3 h-3" />
-                  Scale
-                </Button>
-                <Button
-                  onClick={() => handleQuickAction('Add security layers')}
-                  size="sm"
-                  variant="outline"
-                  className="text-xs h-7 gap-1"
-                >
-                  <Plus className="w-3 h-3" />
-                  Secure
-                </Button>
-              </div>
-              
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="Describe changes..."
-                  value={chatInput}
-                  onChange={(e) => {
-                    console.log('Input changed:', e.target.value);
-                    setChatInput(e.target.value);
-                  }}
-                  onKeyDown={(e) => {
-                    console.log('Key pressed:', e.key);
-                    if (e.key === 'Enter') {
-                      console.log('Enter key pressed, sending message');
-                      handleSendMessage();
-                    }
-                  }}
-                  className="flex-1 text-xs bg-background/50 border border-border/50 rounded-lg px-3 py-2 text-foreground placeholder:text-muted-foreground"
-                />
-                <Button
-                  onClick={() => {
-                    console.log('Send button clicked');
-                    handleSendMessage();
-                  }}
-                  disabled={!chatInput.trim() || isTyping}
-                  size="icon"
-                  className="h-8 w-8"
-                >
-                  <Send className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
-          </div>
+        {chatOpen && project && (
+          <ArchitectureChat
+            key={projectId}
+            projectId={projectId}
+            canAnalyze={hasRepo}
+            analyzing={analyzing}
+            onAnalyze={analyze}
+            onArchitecture={setArchitecture}
+            onClose={() => setChatOpen(false)}
+          />
         )}
       </div>
-      
+
       {/* Details Dialog */}
       <Dialog open={infoOpen} onOpenChange={setInfoOpen}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
@@ -465,7 +214,7 @@ const ArchitectureView: React.FC<{ project?: any }> = ({ project }) => {
           </DialogHeader>
           <div className="space-y-4 mt-4">
             {/* Overview */}
-            <Card className="bg-surface-glass-regular backdrop-blur-regular border-border/30">
+            <Card className="bg-surface-glass-regular backdrop-blur-regular border-border">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm">Overview</CardTitle>
               </CardHeader>
@@ -473,11 +222,12 @@ const ArchitectureView: React.FC<{ project?: any }> = ({ project }) => {
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   {highLevel}
                 </p>
+                <ArchitectureSource architecture={architecture} className="mt-2" />
               </CardContent>
             </Card>
 
             {/* Components */}
-            <Card className="bg-surface-glass-regular backdrop-blur-regular border-border/30">
+            <Card className="bg-surface-glass-regular backdrop-blur-regular border-border">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <Layers className="w-4 h-4" />
@@ -498,7 +248,7 @@ const ArchitectureView: React.FC<{ project?: any }> = ({ project }) => {
                     <div className="mt-2">
                       <p className="text-[10px] text-muted-foreground mb-2">Pages ({frontend.pages.length}):</p>
                       <div className="flex flex-wrap gap-1">
-                        {frontend.pages.map((page: string, i: number) => (
+                        {frontend.pages.map((page, i) => (
                           <Badge key={i} variant="secondary" className="text-[10px]">
                             {page}
                           </Badge>
@@ -521,7 +271,7 @@ const ArchitectureView: React.FC<{ project?: any }> = ({ project }) => {
                     <div className="mt-2">
                       <p className="text-[10px] text-muted-foreground mb-2">APIs ({backend.apis.length}):</p>
                       <div className="flex flex-wrap gap-1">
-                        {backend.apis.map((api: string, i: number) => (
+                        {backend.apis.map((api, i) => (
                           <Badge key={i} variant="secondary" className="text-[10px]">
                             {api}
                           </Badge>
@@ -544,7 +294,7 @@ const ArchitectureView: React.FC<{ project?: any }> = ({ project }) => {
                     <div className="mt-2">
                       <p className="text-[10px] text-muted-foreground mb-2">Collections ({database.collections.length}):</p>
                       <div className="flex flex-wrap gap-1">
-                        {database.collections.map((collection: string, i: number) => (
+                        {database.collections.map((collection, i) => (
                           <Badge key={i} variant="secondary" className="text-[10px]">
                             {collection}
                           </Badge>
@@ -558,7 +308,7 @@ const ArchitectureView: React.FC<{ project?: any }> = ({ project }) => {
 
             {/* Tech Stack */}
             {integrations.length > 0 && (
-              <Card className="bg-surface-glass-regular backdrop-blur-regular border-border/30">
+              <Card className="bg-surface-glass-regular backdrop-blur-regular border-border">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm flex items-center gap-2">
                     <Zap className="w-4 h-4" />
@@ -567,7 +317,7 @@ const ArchitectureView: React.FC<{ project?: any }> = ({ project }) => {
                 </CardHeader>
                 <CardContent>
                   <div className="flex flex-wrap gap-1">
-                    {integrations.map((tech: string, i: number) => (
+                    {integrations.map((tech, i) => (
                       <Badge key={i} variant="outline" className="text-[10px]">
                         {tech}
                       </Badge>

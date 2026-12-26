@@ -23,14 +23,14 @@ ssh -i ssh-key-2026-03-05.key ubuntu@YOUR_VM_PUBLIC_IP
 
 ---
 
-## 2. Install Node.js 20 LTS
+## 2. Install Node.js 26
 
 ```bash
 # Update system
 sudo apt update && sudo apt upgrade -y
 
-# Install Node.js 20 via NodeSource
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+# Install Node.js 26 via NodeSource
+curl -fsSL https://deb.nodesource.com/setup_26.x | sudo -E bash -
 sudo apt install -y nodejs
 
 # Verify
@@ -122,8 +122,7 @@ bash deploy.sh
 This will:
 1. `rsync` your `backend/` folder to the VM (excluding `node_modules`, `.env`, `uploads`)
 2. Run `npm install --production` on the VM
-3. Run `npx prisma generate` to build the Prisma client
-4. Start (or restart) the backend via PM2
+3. Start (or restart) the backend via PM2
 
 ---
 

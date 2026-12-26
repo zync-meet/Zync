@@ -1,18 +1,21 @@
-FROM node:22-alpine
+FROM node:26-alpine
 
 WORKDIR /app
+ENV NODE_ENV=production
 
 COPY package*.json ./
-
-# npm ci for reproducible installs; omit dev deps for a smaller image.
-# prisma generate must run after install (the generated client is not committed).
-RUN npm ci --omit=dev && npx prisma generate
+# Its browser does not run on Alpine. Without one, the Design page shows its saved list.
+ENV PUPPETEER_SKIP_DOWNLOAD=true
+RUN npm ci --omit=dev && npm cache clean --force
 
 COPY . .
 
-# App reads PORT env (default 5000). Render injects its own PORT.
+# Render and others give their own PORT.
 ENV PORT=5000
-
 EXPOSE 5000
 
-CMD ["npm", "start"]
+# Pictures wait here until they are at Cloudinary.
+RUN mkdir -p uploads && chown node uploads
+USER node
+# Not through npm, which keeps the stop signal to itself: open notes would not be saved.
+CMD ["node", "index.js"]

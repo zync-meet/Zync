@@ -6,24 +6,25 @@ on:
     - cron: '0 0 * * 0'
   workflow_dispatch: # Allows manual trigger from GitHub UI
 
+permissions:
+  contents: read
+
 jobs:
   run-tests-and-report:
     runs-on: ubuntu-latest
     
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
           cache: 'npm'
           
       - name: Install dependencies
-        run: |
-          npm ci
-          npm run postinstall
+        run: npm ci # also installs the server's packages
           
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps chromium

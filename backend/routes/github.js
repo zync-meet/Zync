@@ -1,88 +1,16 @@
-/**
- * @fileoverview github.js
- * @module github
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Server-Side API & Business Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
 const express = require('express');
 const router = express.Router();
 const { sendInternalError } = require('../utils/errorResponses');
 const axios = require('axios');
+const repoService = require('../services/repoService');
+const { handleErrors } = require('../utils/requestError');
 const CryptoJS = require('crypto-js');
 const User = require('../models/User');
 const verifyToken = require('../middleware/authMiddleware');
 const { normalizeDoc } = require('../utils/normalize');
 const { getInstallationAccessToken } = require('../utils/githubAppAuth');
 const {
+  canUseInstallation,
   getInstallationOctokit,
   resolveInstallation,
   invalidateInstallationCaches,
@@ -190,11 +118,15 @@ router.post('/connect', verifyToken, async (req, res) => {
     const githubUsername = githubResponse.data.login;
     const encryptedToken = encryptToken(accessToken);
 
+    const before = await User.findOne({ uid }).select('githubIntegration').lean();
+    const sameAccount = before?.githubIntegration?.username === githubUsername;
     const updatedUser = await User.findOneAndUpdate(
       { uid },
       {
         $set: {
           githubIntegration: {
+            // The installation of the GitHub App stays when it is the same account.
+            ...(sameAccount ? before.githubIntegration : {}),
             connected: true,
             accessToken: encryptedToken,
             username: githubUsername,
@@ -218,14 +150,13 @@ router.post('/connect', verifyToken, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error connecting GitHub:', error.message);
+    console.error('Error connecting GitHub:', error);
     if (error.response && error.response.status === 401) {
       return res.status(401).json({ message: 'Invalid GitHub access token' });
     }
     res.status(500).json({ message: 'Internal Server Error' });
   }
 });
-
 
 router.delete('/disconnect', verifyToken, async (req, res) => {
   const uid = req.user.uid;
@@ -254,163 +185,15 @@ router.delete('/disconnect', verifyToken, async (req, res) => {
     await cache.invalidate(`user:me:${uid}`);
     res.json({ message: 'GitHub disconnected successfully' });
   } catch (error) {
-    console.error('Error disconnecting GitHub:', error.message);
+    console.error('Error disconnecting GitHub:', error);
     res.status(500).json({ message: 'Failed to disconnect GitHub' });
   }
 });
 
-
-router.post('/callback', verifyToken, async (req, res) => {
-  const { code } = req.body;
-  const uid = req.user.uid;
-
-  if (!code) {
-    return res.status(400).json({ message: 'Authorization code is required' });
-  }
-
-  const clientId = process.env.GITHUB_CLIENT_ID;
-  const clientSecret = process.env.GITHUB_CLIENT_SECRET;
-
-  if (!clientId || !clientSecret) {
-    console.error('Missing GITHUB_CLIENT_ID or GITHUB_CLIENT_SECRET');
-    return res.status(500).json({ message: 'Server configuration error' });
-  }
-
-  try {
-    const tokenResponse = await axios.post('https://github.com/login/oauth/access_token', {
-      client_id: clientId,
-      client_secret: clientSecret,
-      code: code
-    }, {
-      headers: { Accept: 'application/json' }
-    });
-
-    const { access_token, error, error_description } = tokenResponse.data;
-
-    if (error || !access_token) {
-      console.error('GitHub OAuth error:', error, error_description);
-      return res.status(400).json({ message: error_description || 'Failed to exchange code for token' });
-    }
-
-    const userResponse = await fetchWithEtag(
-      'https://api.github.com/user',
-      {
-        headers: {
-          Authorization: `Bearer ${access_token}`,
-          Accept: 'application/vnd.github.v3+json'
-        }
-      },
-      `callback_user_${uid}`
-    );
-
-    const githubUser = userResponse.data;
-    const encryptedToken = encryptToken(access_token);
-
-    await User.findOneAndUpdate(
-      { uid },
-      {
-        $set: {
-          githubIntegration: {
-            connected: true,
-            accessToken: encryptedToken,
-            username: githubUser.login,
-            connectedAt: new Date().toISOString()
-          }
-        }
-      }
-    );
-
-    await cache.delByPattern(`gh:*:${uid}*`).catch(() => {});
-    await cache.invalidate(`user:me:${uid}`);
-
-    res.json({
-      message: 'GitHub connected successfully',
-      username: githubUser.login
-    });
-
-  } catch (error) {
-    console.error('Error in GitHub OAuth callback:', error.message);
-    res.status(500).json({ message: 'Failed to complete GitHub authentication' });
-  }
-});
-
-
-router.get('/repos', verifyToken, async (req, res) => {
-  const uid = req.user.uid;
-
-  try {
-    // Cache key MUST include page/per_page and be identical for read and write
-    // (it previously read `gh:repos:<uid>` but wrote `gh:repos:<uid>:<page>`,
-    // so the cache was never hit).
-    const reqPage = Math.max(parseInt(req.query.page) || 1, 1);
-    const reqPerPage = Math.min(Math.max(parseInt(req.query.per_page) || 30, 1), 100);
-    const reposCacheKey = `gh:repos:${uid}:${reqPage}:${reqPerPage}`;
-    const cached = await cache.getJson(reposCacheKey);
-    if (cached) return res.json(cached);
-
-    const user = await User.findOne({ uid }).lean();
-    const github = user?.githubIntegration;
-
-    if (!user || !github?.connected || !github?.accessToken) {
-      return res.status(400).json({ message: 'GitHub account not connected' });
-    }
-
-    let accessToken;
-    try {
-      accessToken = decryptToken(github.accessToken);
-    } catch (err) {
-      console.error("Decryption failed:", err);
-      return res.status(500).json({ message: 'Failed to decrypt access token' });
-    }
-
-    if (!accessToken) {
-      return res.status(500).json({ message: 'Invalid stored token' });
-    }
-
-    const page = reqPage;
-    const per_page = reqPerPage;
-
-    const cacheKey = `repos_${uid}_${page}_${per_page}`;
-    const githubResponse = await fetchWithEtag('https://api.github.com/user/repos', {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        Accept: 'application/vnd.github.v3+json'
-      },
-      params: {
-        sort: 'updated',
-        visibility: 'all',
-        per_page,
-        page
-      }
-    }, cacheKey);
-
-    const linkHeader = githubResponse.headers.link;
-    const hasNextPage = !!(linkHeader && linkHeader.includes('rel="next"'));
-    const result = { repos: githubResponse.data, hasNextPage, page };
-
-    cache.setJson(reposCacheKey, result, 300);
-    res.json(result);
-
-  } catch (error) {
-    console.error('Error fetching GitHub repos:', error.message);
-
-    if (error.response && error.response.status === 401) {
-      const user = await User.findOne({ uid }).lean();
-      await User.updateOne(
-        { uid },
-        {
-          $set: {
-            githubIntegration: { ...user?.githubIntegration, connected: false }
-          }
-        }
-      );
-      return res.status(401).json({ message: 'GitHub token expired. Please reconnect.' });
-    }
-
-    res.status(500).json({ message: 'Failed to fetch repositories' });
-  }
-});
-
+/** The repositories of this person, for the Repositories page. */
+router.get('/repos', verifyToken, handleErrors(async (req, res) => {
+  res.json(await repoService.listRepos(req.user.uid));
+}));
 
 router.post('/install', verifyToken, async (req, res) => {
   const { installationId } = req.body;
@@ -423,6 +206,12 @@ router.post('/install', verifyToken, async (req, res) => {
   try {
     const user = await User.findOne({ uid }).lean();
     const existingGithub = user?.githubIntegration || {};
+    if (!existingGithub.username) {
+      return res.status(400).json({ message: 'Connect your GitHub account to Zync first, then install the app.' });
+    }
+    if (!(await canUseInstallation(existingGithub, installationId))) {
+      return res.status(403).json({ message: 'This GitHub installation does not belong to your GitHub account.' });
+    }
 
     const updatedUser = await User.findOneAndUpdate(
       { uid },
@@ -449,13 +238,6 @@ router.post('/install', verifyToken, async (req, res) => {
   }
 });
 
-
-/**
- * WHAT: Authoritative "is the Zync GitHub App installed?" check.
- * WHY: Lets the UI decide whether to show the install prompt based on GitHub's
- * answer rather than inferring it from an empty repo list or a failed request.
- * Also self-heals a missing/stale installationId as a side effect.
- */
 router.get('/installation-status', verifyToken, async (req, res) => {
   const uid = req.user.uid;
 
@@ -505,7 +287,6 @@ router.get('/installation-status', verifyToken, async (req, res) => {
   }
 });
 
-
 const disconnectGithub = async (uid, extra = {}) => {
   try {
     const user = await User.findOne({ uid }).lean();
@@ -527,9 +308,6 @@ const disconnectGithub = async (uid, extra = {}) => {
   }
 };
 
-
-// WHAT: Pulls every repository the GitHub App installation can see.
-// WHY: Extracted so it can be retried with a freshly resolved installation.
 const listInstallationRepos = async (octokit) => {
   let allRepos = [];
   let currentPage = 1;
@@ -552,23 +330,13 @@ const listInstallationRepos = async (octokit) => {
     id: repo.id,
     name: repo.name,
     full_name: repo.full_name,
+    description: repo.description,
     private: repo.private,
     owner: repo.owner.login,
     html_url: repo.html_url,
   }));
 };
 
-/**
- * WHAT: Returns the repositories available to the user's GitHub App installation.
- * WHY: Powers the "Add Project" modal.
- *
- * IMPORTANT: This route must NEVER report `notInstalled` unless GitHub itself
- * confirms the installation is gone. Previously a transient 401/404 (very common
- * right after a repo is created or deleted, because Octokit's cached installation
- * token becomes stale) permanently nulled the stored installationId, which made
- * the UI show "Install Zync GitHub App" forever. Resolution now goes through the
- * self-healing resolver, which verifies against GitHub and rediscovers the id.
- */
 router.get('/user-repos', verifyToken, async (req, res) => {
   const uid = req.user.uid;
   const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
@@ -625,7 +393,7 @@ router.get('/user-repos', verifyToken, async (req, res) => {
 
       // Unresolved for transient reasons: do NOT claim "not installed" and do
       // NOT touch the stored installation id.
-      console.error('Could not resolve GitHub installation for user:', err.message);
+      console.error('Could not resolve GitHub installation for user:', err);
       return res.status(503).json({
         message: 'Could not reach GitHub right now. Please try again.',
         transient: true,
@@ -659,7 +427,7 @@ router.get('/user-repos', verifyToken, async (req, res) => {
           });
         }
 
-        console.error('Error fetching repositories from GitHub after retry:', retryErr.message);
+        console.error('Error fetching repositories from GitHub after retry:', retryErr);
         return res.status(503).json({
           message: 'Failed to fetch repositories from GitHub. Please try again.',
           transient: true,
@@ -687,7 +455,6 @@ router.get('/user-repos', verifyToken, async (req, res) => {
     sendInternalError(res, error, 'Failed to fetch repositories due to an internal error.', { notInstalled: false, repos: [] });
   }
 });
-
 
 router.get('/stats', verifyToken, async (req, res) => {
   const uid = req.user.uid;
@@ -729,11 +496,10 @@ router.get('/stats', verifyToken, async (req, res) => {
     cache.setJson(`gh:stats:${uid}`, stats, 600);
     res.json(stats);
   } catch (error) {
-    console.error('Error fetching GitHub stats:', error.message);
+    console.error('Error fetching GitHub stats:', error);
     res.status(500).json({ message: 'Failed to fetch GitHub stats' });
   }
 });
-
 
 router.get('/events', verifyToken, async (req, res) => {
   const uid = req.user.uid;
@@ -783,11 +549,10 @@ router.get('/events', verifyToken, async (req, res) => {
     cache.setJson(`gh:events:${uid}`, events, 60);
     res.json(events);
   } catch (error) {
-    console.error('Error fetching GitHub events:', error.message);
+    console.error('Error fetching GitHub events:', error);
     res.status(500).json({ message: 'Failed to fetch GitHub events' });
   }
 });
-
 
 router.get('/contributions', verifyToken, async (req, res) => {
   const uid = req.user.uid;
@@ -863,11 +628,10 @@ router.get('/contributions', verifyToken, async (req, res) => {
     cache.setJson(cacheKey, contributions, 1800);
     res.json(contributions);
   } catch (error) {
-    console.error('Error fetching contributions:', error.message);
+    console.error('Error fetching contributions:', error);
     res.status(500).json({ message: 'Failed to fetch contribution data' });
   }
 });
-
 
 router.get('/readme', verifyToken, async (req, res) => {
   const { owner, repo } = req.query;
@@ -878,7 +642,7 @@ router.get('/readme', verifyToken, async (req, res) => {
   }
 
   try {
-    const cacheKey = `gh:readme:${owner}:${repo}`;
+    const cacheKey = `gh:readme:${uid}:${owner}:${repo}`;
     const cached = await cache.getJson(cacheKey);
     if (cached !== null) return res.send(cached);
 
@@ -920,80 +684,9 @@ router.get('/readme', verifyToken, async (req, res) => {
   }
 });
 
-router.patch('/repos/:owner/:repo/settings', verifyToken, async (req, res) => {
-  try {
-    const { owner, repo } = req.params;
-    const { description, homepage, topics } = req.body;
-    const uid = req.user.uid;
-
-    const user = await User.findOne({ uid }).lean();
-    const github = user?.githubIntegration;
-
-    if (!user || !github?.connected || !github?.accessToken) {
-      return res.status(400).json({ message: 'GitHub account not connected' });
-    }
-
-    if (github.username !== owner) {
-      return res.status(403).json({ message: 'Unauthorized: You can only edit repositories you own.' });
-    }
-
-    // Validation
-    if (description && description.length > 350) {
-      return res.status(400).json({ message: 'Description must be 350 characters or less' });
-    }
-    if (topics && Array.isArray(topics)) {
-      if (topics.length > 20) {
-        return res.status(400).json({ message: 'A repository can have a maximum of 20 topics' });
-      }
-      for (const topic of topics) {
-        if (topic.length > 50 || !/^[a-z0-9-]+$/.test(topic)) {
-          return res.status(400).json({ message: 'Topics must be lowercase, alphanumeric, hyphens only, and max 50 chars' });
-        }
-      }
-    }
-
-    const accessToken = decryptToken(github.accessToken);
-    const headers = {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: 'application/vnd.github.v3+json'
-    };
-
-    if (description !== undefined || homepage !== undefined) {
-      await axios.patch(`https://api.github.com/repos/${owner}/${repo}`, {
-        description,
-        homepage
-      }, { headers });
-    }
-
-    if (topics !== undefined && Array.isArray(topics)) {
-      await axios.put(`https://api.github.com/repos/${owner}/${repo}/topics`, {
-        names: topics
-      }, { headers });
-    }
-
-    // If it's a linked Zync Project, update it as well
-    const Project = require('../models/Project');
-    const linkedProject = await Project.findOne({ githubRepoOwner: owner, githubRepoName: repo });
-    if (linkedProject) {
-      const updateData = {};
-      if (description !== undefined) updateData.description = description;
-      if (homepage !== undefined) updateData.homepage = homepage;
-      if (topics !== undefined) updateData.tags = topics;
-      
-      if (Object.keys(updateData).length > 0) {
-        await Project.updateOne({ _id: linkedProject._id }, { $set: updateData });
-        const { invalidateProjectCache } = require('../controllers/projectController');
-        if (typeof invalidateProjectCache === 'function') {
-          await invalidateProjectCache(linkedProject).catch(() => {});
-        }
-      }
-    }
-
-    res.status(200).json({ message: 'Repository settings updated successfully' });
-  } catch (error) {
-    console.error('Error updating repository settings:', error);
-    sendInternalError(res, error, 'Failed to update repository settings');
-  }
-});
+router.patch('/repos/:owner/:repo/settings', verifyToken, handleErrors(async (req, res) => {
+  await repoService.updateOwnRepo(req.user.uid, req.params.owner, req.params.repo, req.body);
+  res.json({ message: 'Saved' });
+}));
 
 module.exports = router;

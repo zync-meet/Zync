@@ -58,6 +58,8 @@ function ensureAdminApp() {
  *   handshake is missing/invalid — callers MUST disconnect in that case.
  */
 async function verifySocketHandshake(socket) {
+  if (socket.data?.verifiedUid) return socket.data.verifiedUid;
+
   const token = socket.handshake.auth && socket.handshake.auth.token;
   if (!token) return null;
 
@@ -72,4 +74,23 @@ async function verifySocketHandshake(socket) {
   }
 }
 
-module.exports = { verifySocketHandshake, ensureAdminApp };
+const NAMESPACES = ['/', '/notes', '/chat', '/presence', '/tasks', '/notifications'];
+
+/**
+ * Verify the token before the connection is accepted. The connection handlers
+ * verify it too, but asynchronously: anything the client sent right after
+ * connecting (join-project, join_note, ...) arrived before their listeners
+ * existed and was silently lost.
+ */
+function registerSocketAuth(io) {
+  for (const name of NAMESPACES) {
+    io.of(name).use(async (socket, next) => {
+      const uid = await verifySocketHandshake(socket);
+      if (!uid) return next(new Error('unauthorized'));
+      socket.data.verifiedUid = uid;
+      return next();
+    });
+  }
+}
+
+module.exports = { verifySocketHandshake, registerSocketAuth, ensureAdminApp };

@@ -1,0 +1,31 @@
+# Once a week, GitHub proposes new versions as pull requests. Small updates come
+# together, big ones alone, so each can be checked. Nothing is merged by itself.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      small-web-updates:
+        update-types: [minor, patch]
+    ignore:
+      # typescript-eslint does not work with TypeScript 7 yet.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: npm
+    directory: /backend
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      small-server-updates:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: docker
+    directory: /backend
+    schedule: { interval: weekly, day: monday }

@@ -90,6 +90,17 @@ export default {
           },
         },
       },
+      textColor: {
+        // The background red is too dark to read as text in the dark theme.
+        destructive: {
+          DEFAULT: "hsl(var(--destructive-text))",
+          foreground: "hsl(var(--destructive-foreground))",
+        },
+        task: {
+          green: "hsl(var(--task-green-text))",
+          orange: "hsl(var(--task-orange-text))",
+        },
+      },
       blur: {
         thin: "8px",
         regular: "16px",

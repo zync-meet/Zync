@@ -9,12 +9,11 @@ const backendEntry = path.join(root, 'backend', 'index.js');
 
 if (process.env.RENDER === 'true') {
   console.warn('[Zync] RENDER=true: starting production server (node backend/index.js).');
-  const r = spawnSync(process.execPath, [backendEntry], {
-    stdio: 'inherit',
-    cwd: root,
-    env: process.env,
-  });
-  process.exit(r.status === null ? 1 : r.status);
+  // In this same process, which saves memory and lets a stop signal arrive. npm
+  // does not pass that signal on, so the better start command is
+  // `node backend/index.js`: see docs/guides/UPTIME.md.
+  require(backendEntry);
+  return;
 }
 
 const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';

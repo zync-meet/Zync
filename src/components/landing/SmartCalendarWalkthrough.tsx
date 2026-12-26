@@ -1,78 +1,3 @@
-/**
- * @fileoverview SmartCalendarWalkthrough.tsx
- * @module SmartCalendarWalkthrough
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Client-Side Presentation & Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SimulatedCursor } from './SimulatedCursor';
@@ -106,7 +31,6 @@ export const SmartCalendarWalkthrough = () => {
 
       await new Promise((r) => setTimeout(r, 1000));
 
-
       if (!isActive) {
         return;
       }
@@ -114,14 +38,12 @@ export const SmartCalendarWalkthrough = () => {
       setCursorPos({ x: '50%', y: '52%' });
       await new Promise((r) => setTimeout(r, 600));
 
-
       if (!isActive) {
         return;
       }
       setPhase('grabbing');
       setIsClicking(true);
       await new Promise((r) => setTimeout(r, 300));
-
 
       if (!isActive) {
         return;
@@ -131,14 +53,12 @@ export const SmartCalendarWalkthrough = () => {
       setCursorPos({ x: '78.5%', y: '52%' });
       await new Promise((r) => setTimeout(r, 600));
 
-
       if (!isActive) {
         return;
       }
       setPhase('dropping');
       setIsClicking(false);
       await new Promise((r) => setTimeout(r, 200));
-
 
       if (!isActive) {
         return;
@@ -161,20 +81,20 @@ export const SmartCalendarWalkthrough = () => {
   }, [isMobile]);
 
   return (
-    <div className="relative w-full max-w-sm aspect-[4/3] sm:aspect-[4/3] bg-surface-glass-regular backdrop-blur-regular border border-border/10 rounded-2xl sm:rounded-xl overflow-hidden shadow-elevation3 mx-auto flex flex-col min-h-[300px] sm:min-h-0">
+    <div className="relative w-full max-w-sm aspect-[4/3] sm:aspect-[4/3] bg-surface-glass-regular backdrop-blur-regular border border-border rounded-2xl sm:rounded-xl overflow-hidden shadow-elevation3 mx-auto flex flex-col min-h-[300px] sm:min-h-0">
       <SimulatedCursor x={cursorPos.x} y={cursorPos.y} isClicking={isClicking} />
 
       {/* Header (rbc-toolbar miniature) */}
-      <div className="h-10 flex items-center justify-between px-3 border-b border-border/30 bg-secondary/30 relative z-10">
+      <div className="h-10 flex items-center justify-between px-3 border-b border-border bg-secondary/30 relative z-10">
         <div className="flex gap-1 sm:gap-1.5">
-          <div className="px-1.5 py-0.5 rounded border border-border/20 text-[8px] sm:text-[7px] font-medium text-foreground bg-background/50 shadow-sm flex items-center cursor-default hover:bg-accent transition-colors">
+          <div className="px-1.5 py-0.5 rounded border border-border text-[8px] sm:text-[7px] font-medium text-foreground bg-background/50 shadow-sm flex items-center cursor-default hover:bg-accent transition-colors">
             Today
           </div>
           <div className="flex gap-0.5">
-            <div className="w-4 h-4 rounded border border-border/20 flex items-center justify-center text-muted-foreground bg-background/50 shadow-sm hover:bg-accent transition-colors">
+            <div className="w-4 h-4 rounded border border-border flex items-center justify-center text-muted-foreground bg-background/50 shadow-sm hover:bg-accent transition-colors">
               <ChevronLeft className="w-2.5 h-2.5" />
             </div>
-            <div className="w-4 h-4 rounded border border-border/20 flex items-center justify-center text-muted-foreground bg-background/50 shadow-sm hover:bg-accent transition-colors">
+            <div className="w-4 h-4 rounded border border-border flex items-center justify-center text-muted-foreground bg-background/50 shadow-sm hover:bg-accent transition-colors">
               <ChevronRight className="w-2.5 h-2.5" />
             </div>
           </div>
@@ -183,13 +103,13 @@ export const SmartCalendarWalkthrough = () => {
           January 2026
         </span>
         <div className="flex gap-0.5">
-          <div className="px-1.5 py-0.5 rounded border border-border/20 text-[8px] sm:text-[7px] font-medium text-primary-foreground bg-primary shadow-sm flex items-center cursor-default">
+          <div className="px-1.5 py-0.5 rounded border border-border text-[8px] sm:text-[7px] font-medium text-primary-foreground bg-primary shadow-sm flex items-center cursor-default">
             Month
           </div>
-          <div className="px-1.5 py-0.5 rounded border border-border/20 text-[8px] sm:text-[7px] font-medium text-foreground bg-background/50 shadow-sm flex items-center cursor-default hover:bg-accent transition-colors">
+          <div className="px-1.5 py-0.5 rounded border border-border text-[8px] sm:text-[7px] font-medium text-foreground bg-background/50 shadow-sm flex items-center cursor-default hover:bg-accent transition-colors">
             Week
           </div>
-          <div className="px-1.5 py-0.5 rounded border border-border/20 text-[8px] sm:text-[7px] font-medium text-foreground bg-background/50 shadow-sm flex items-center cursor-default hover:bg-accent transition-colors">
+          <div className="px-1.5 py-0.5 rounded border border-border text-[8px] sm:text-[7px] font-medium text-foreground bg-background/50 shadow-sm flex items-center cursor-default hover:bg-accent transition-colors">
             Day
           </div>
         </div>
@@ -200,14 +120,14 @@ export const SmartCalendarWalkthrough = () => {
         <div className="absolute inset-0 bg-gradient-to-tr from-task-orange/5 to-transparent pointer-events-none" />
 
         <div
-          className="grid grid-cols-7 border border-border/10 rounded-md overflow-hidden flex-1 bg-secondary/10 relative z-10"
+          className="grid grid-cols-7 border border-border rounded-md overflow-hidden flex-1 bg-secondary/10 relative z-10"
           style={{ gridTemplateRows: 'auto repeat(4, 1fr)' }}
         >
           {/* Grid header */}
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
             <div
               key={day}
-              className="text-[7px] sm:text-[6px] font-semibold text-muted-foreground text-center py-1 border-b border-border/10 bg-secondary/20"
+              className="text-[7px] sm:text-[6px] font-semibold text-muted-foreground text-center py-1 border-b border-border bg-secondary/20"
             >
               {day}
             </div>
@@ -222,7 +142,7 @@ export const SmartCalendarWalkthrough = () => {
             return (
               <div
                 key={i}
-                className={`border-b border-r border-border/10 p-0.5 relative flex flex-col gap-0.5 ${i % 7 === 6 ? 'border-r-0' : ''} ${i >= 21 ? 'border-b-0' : ''} ${dayNum === 15 ? 'bg-accent/10' : ''}`}
+                className={`border-b border-r border-border p-0.5 relative flex flex-col gap-0.5 ${i % 7 === 6 ? 'border-r-0' : ''} ${i >= 21 ? 'border-b-0' : ''} ${dayNum === 15 ? 'bg-accent/10' : ''}`}
               >
                 <div
                   className={`text-[7px] sm:text-[6px] text-right px-1 ${dayNum === 15 ? 'text-primary font-bold' : 'text-muted-foreground'}`}

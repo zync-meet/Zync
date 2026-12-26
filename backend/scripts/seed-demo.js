@@ -4,7 +4,7 @@
  * 
  * Safety:
  * - Refuses to run unless MONGO_URI is local (127.0.0.1 or localhost)
- * - Refuses to run unless FIREBASE_AUTH_EMULATOR_HOST and FIRESTORE_EMULATOR_HOST are set
+ * - Refuses to run unless FIREBASE_AUTH_EMULATOR_HOST is set
  * - Refuses to run unless GCLOUD_PROJECT starts with "demo-"
  * - Fully idempotent (cleans up previous demo data before inserting)
  */
@@ -17,20 +17,17 @@ const path = require('path');
 // --- 1. SAFETY CHECKS ---
 const mongoUri = process.env.MONGO_URI || '';
 const authEmulatorHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
-const firestoreEmulatorHost = process.env.FIRESTORE_EMULATOR_HOST;
 const gcloudProject = process.env.GCLOUD_PROJECT || '';
 
 const isLocalMongo = mongoUri.includes('127.0.0.1') || mongoUri.includes('localhost');
 const isAuthEmulator = Boolean(authEmulatorHost);
-const isFirestoreEmulator = Boolean(firestoreEmulatorHost);
 const isDemoProject = gcloudProject.startsWith('demo-');
 
-if (!isLocalMongo || !isAuthEmulator || !isFirestoreEmulator || !isDemoProject) {
+if (!isLocalMongo || !isAuthEmulator || !isDemoProject) {
   console.error('\n❌ SAFETY CHECK FAILED: seed-demo can ONLY run against local development emulators.');
   console.error('Violations detected:');
   if (!isLocalMongo) console.error(`  - MONGO_URI must point to 127.0.0.1 or localhost (current: "${mongoUri}")`);
   if (!isAuthEmulator) console.error('  - FIREBASE_AUTH_EMULATOR_HOST must be set (e.g. 127.0.0.1:9099)');
-  if (!isFirestoreEmulator) console.error('  - FIRESTORE_EMULATOR_HOST must be set (e.g. 127.0.0.1:8088)');
   if (!isDemoProject) console.error(`  - GCLOUD_PROJECT must start with "demo-" (current: "${gcloudProject}")`);
   console.error('\nAborting seed to protect non-local environments.\n');
   process.exit(1);
@@ -136,46 +133,10 @@ async function syncAuthEmulatorUser(user) {
   return localId;
 }
 
-/**
- * Writes or updates team document in Firestore Emulator via REST API.
- */
-async function syncFirestoreTeam(teamId, teamData) {
-  try {
-    const url = `http://${firestoreEmulatorHost}/v1/projects/${gcloudProject}/databases/(default)/documents/teams/${teamId}`;
-    const fields = {
-      name: { stringValue: teamData.name },
-      ownerId: { stringValue: teamData.ownerId },
-      leaderId: { stringValue: teamData.ownerId },
-      inviteCode: { stringValue: teamData.inviteCode },
-      type: { stringValue: teamData.type || 'Engineering' },
-      logoId: { stringValue: teamData.logoId || '1' },
-      createdAt: { stringValue: new Date().toISOString() },
-      updatedAt: { stringValue: new Date().toISOString() },
-      syncedAt: { stringValue: new Date().toISOString() },
-      members: {
-        arrayValue: {
-          values: teamData.members.map((m) => ({ stringValue: m })),
-        },
-      },
-      admins: {
-        arrayValue: {
-          values: teamData.admins.map((a) => ({ stringValue: a })),
-        },
-      },
-    };
-    await axios.patch(url, { fields }, {
-      headers: { Authorization: 'Bearer owner' },
-    });
-  } catch (err) {
-    console.warn(`[seed] Firestore emulator REST write failed: ${err.message}`);
-  }
-}
-
 async function runSeed() {
   console.log('🚀 Starting Zync Local Demo Seed...');
   console.log(`- Project: ${gcloudProject}`);
   console.log(`- Auth Emulator: ${authEmulatorHost}`);
-  console.log(`- Firestore Emulator: ${firestoreEmulatorHost}`);
   console.log(`- Mongo URI: ${mongoUri}`);
 
   // 1. Connect MongoDB
@@ -278,17 +239,6 @@ async function runSeed() {
     { $set: { teamMemberships: [teamDoc._id.toString()] } }
   );
 
-  // Sync to Firestore emulator
-  await syncFirestoreTeam(teamDoc._id.toString(), {
-    name: teamDoc.name,
-    ownerId: teamDoc.ownerId,
-    inviteCode: teamDoc.inviteCode,
-    members: teamDoc.members,
-    admins: teamDoc.admins,
-    type: teamDoc.type,
-    logoId: teamDoc.logoId,
-  });
-
   // 6. Create Projects
   console.log('📁 Creating Projects...');
   const project1 = await Project.create({
@@ -313,7 +263,7 @@ async function runSeed() {
         structure: 'Express REST API with WebSocket clusters for real-time note and chat collaboration.',
         apis: ['/api/projects', '/api/tasks', '/api/notes', '/api/chat', '/api/teams'],
         controllers: ['ProjectController', 'TaskController', 'NoteController'],
-        services: ['AuthService', 'TeamFirebaseSync', 'RedisClient'],
+        services: ['AuthService', 'RedisClient'],
         authFlow: 'Firebase Authentication with verifyToken Bearer middleware',
       },
       database: {
@@ -321,7 +271,7 @@ async function runSeed() {
         collections: ['users', 'teams', 'projects', 'steps', 'projecttasks', 'notes', 'messages', 'meetings', 'sessions', 'activities'],
         relationships: ['Team has-many Users', 'User has-many Projects', 'Project has-many Steps', 'Step has-many Tasks'],
       },
-      integrations: ['React', 'TypeScript', 'Tailwind CSS', 'Node.js', 'Express', 'MongoDB', 'Redis', 'Socket.io', 'Firebase Auth', 'Firestore'],
+      integrations: ['React', 'TypeScript', 'Tailwind CSS', 'Node.js', 'Express', 'MongoDB', 'Redis', 'Socket.io', 'Firebase Auth'],
     },
   });
 
@@ -764,7 +714,7 @@ async function runSeed() {
     },
     {
       type: 'bulletListItem',
-      content: [{ type: 'text', text: 'Start Firebase Emulators: firebase emulators:start --only auth,firestore,storage', styles: {} }],
+      content: [{ type: 'text', text: 'Start Firebase Emulators: firebase emulators:start --only auth', styles: {} }],
     },
     {
       type: 'bulletListItem',
