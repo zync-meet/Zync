@@ -86,7 +86,7 @@ const MobilePreview = () => {
             <div className="rounded-[2.6rem] overflow-hidden w-full h-full bg-background flex flex-col relative shadow-[inset_0_0_0_1px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.05)]">
 
                 {/* Header */}
-                <header className="flex items-center justify-between px-5 pt-12 pb-3 border-b border-border/10 bg-background/60 backdrop-blur-md z-10 relative">
+                <header className="flex items-center justify-between px-5 pt-12 pb-3 border-b border-border bg-background/60 backdrop-blur-md z-10 relative">
                     <div className="flex items-center">
                         <>
                             <img
@@ -106,17 +106,15 @@ const MobilePreview = () => {
                     </Avatar>
                 </header>
 
-                {}
-                <main className="flex-1 overflow-y-auto pb-20">
+                <div className="flex-1 overflow-y-auto pb-20">
                     {activeTab === "home" && (
                         <div className="p-3 space-y-3">
-                            {}
                             <div className="flex items-center justify-between">
                                 <div>
                                     <h2 className="text-sm font-bold text-foreground">Projects</h2>
                                     <p className="text-[9px] text-muted-foreground">Your projects</p>
                                 </div>
-                                <Button size="sm" className="h-6 text-[9px] px-2">
+                                <Button size="sm" className="h-6 text-[9px] px-2" aria-label="New">
                                     <Plus className="w-3 h-3" />
                                 </Button>
                             </div>
@@ -154,7 +152,7 @@ const MobilePreview = () => {
                                             </div>
                                         )}
                                     </CardContent>
-                                    <CardFooter className="p-2 pt-1.5 border-t border-border/10 bg-secondary/5">
+                                    <CardFooter className="p-2 pt-1.5 border-t border-border bg-secondary/5">
                                         <Button
                                             variant="ghost"
                                             className="flex-1 justify-between hover:bg-transparent px-0 text-foreground h-4 text-[8px]"
@@ -211,7 +209,7 @@ const MobilePreview = () => {
                                         return (
                                             <div
                                                 key={i}
-                                                className={`aspect-square flex flex-col items-center justify-center rounded text-[9px] ${day < 1 || day > 31 ? "text-muted-foreground/20" :
+                                                className={`aspect-square flex flex-col items-center justify-center rounded text-[9px] ${day < 1 || day > 31 ? "text-muted-foreground" :
                                                     isToday ? "bg-primary text-foreground-foreground font-medium" :
                                                         "text-foreground"
                                                     }`}
@@ -241,14 +239,14 @@ const MobilePreview = () => {
                         <div className="p-3 space-y-3">
                             <div className="flex items-center justify-between">
                                 <h2 className="text-sm font-bold text-foreground">Notes</h2>
-                                <Button size="sm" className="h-6 text-[9px] px-2">
+                                <Button size="sm" className="h-6 text-[9px] px-2" aria-label="New">
                                     <Plus className="w-3 h-3" />
                                 </Button>
                             </div>
                             {mockNotes.map(note => (
                                 <Card key={note.id} className="p-2.5 bg-card/60 dark:bg-card/40 backdrop-blur-xl backdrop-saturate-180 border border-white/10 dark:border-white/10 shadow-[0_4px_20px_rgba(0,0,0,0.06)] rounded-2xl">
                                     <div className="flex items-center gap-2">
-                                        <div className="w-8 h-8 rounded-lg bg-secondary/20 flex items-center justify-center text-foreground border border-border/10">
+                                        <div className="w-8 h-8 rounded-lg bg-secondary/20 flex items-center justify-center text-foreground border border-border">
                                             <FileText className="w-4 h-4" />
                                         </div>
                                         <div className="flex-1">
@@ -285,7 +283,7 @@ const MobilePreview = () => {
 
                     {activeTab === "meet" && (
                         <div className="flex flex-col items-center justify-center h-full p-4 text-center">
-                            <div className="w-12 h-12 bg-secondary/20 border border-border/10 rounded-full flex items-center justify-center mb-3">
+                            <div className="w-12 h-12 bg-secondary/20 border border-border rounded-full flex items-center justify-center mb-3">
                                 <Video className="w-6 h-6 text-foreground" />
                             </div>
                             <h3 className="text-sm font-semibold text-foreground mb-1">Video Meetings</h3>
@@ -295,10 +293,10 @@ const MobilePreview = () => {
                             </Button>
                         </div>
                     )}
-                </main>
+                </div>
 
                 {/* Bottom Navigation */}
-                <nav className="absolute bottom-0 left-0 right-0 bg-background/80 backdrop-blur-md border-t border-border/10 px-2 py-1.5">
+                <nav className="absolute bottom-0 left-0 right-0 bg-background/80 backdrop-blur-md border-t border-border px-2 py-1.5">
                     <div className="flex items-center justify-between">
                         {[
                             { id: "home", icon: Home, label: "Home" },
@@ -317,7 +315,7 @@ const MobilePreview = () => {
                         ))}
 
                         <div className="relative -top-3">
-                            <button className="w-9 h-9 rounded-full bg-foreground text-background shadow-lg flex items-center justify-center ring-2 ring-background">
+                            <button aria-label="New" className="w-9 h-9 rounded-full bg-foreground text-background shadow-lg flex items-center justify-center ring-2 ring-background">
                                 <Plus className="w-4 h-4" />
                             </button>
                         </div>

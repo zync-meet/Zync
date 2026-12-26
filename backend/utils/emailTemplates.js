@@ -1,4 +1,4 @@
-const LOGO = `${process.env.FRONTEND_URL || 'https://zync-meet.vercel.app'}/zync-dark.webp`;
+const LOGO = `${process.env.FRONTEND_URL || 'https://zync-meet.vercel.app'}/zync-logo.png`;
 const { renderEmailTemplate, escapeHtml } = require('./emailTemplateLoader');
 
 /** Google Meet invite HTML — `email template/meet-invitation.html` */

@@ -81,20 +81,20 @@ export const SmartCalendarWalkthrough = () => {
   }, [isMobile]);
 
   return (
-    <div className="relative w-full max-w-sm aspect-[4/3] sm:aspect-[4/3] bg-surface-glass-regular backdrop-blur-regular border border-border/10 rounded-2xl sm:rounded-xl overflow-hidden shadow-elevation3 mx-auto flex flex-col min-h-[300px] sm:min-h-0">
+    <div className="relative w-full max-w-sm aspect-[4/3] sm:aspect-[4/3] bg-surface-glass-regular backdrop-blur-regular border border-border rounded-2xl sm:rounded-xl overflow-hidden shadow-elevation3 mx-auto flex flex-col min-h-[300px] sm:min-h-0">
       <SimulatedCursor x={cursorPos.x} y={cursorPos.y} isClicking={isClicking} />
 
       {/* Header (rbc-toolbar miniature) */}
-      <div className="h-10 flex items-center justify-between px-3 border-b border-border/30 bg-secondary/30 relative z-10">
+      <div className="h-10 flex items-center justify-between px-3 border-b border-border bg-secondary/30 relative z-10">
         <div className="flex gap-1 sm:gap-1.5">
-          <div className="px-1.5 py-0.5 rounded border border-border/20 text-[8px] sm:text-[7px] font-medium text-foreground bg-background/50 shadow-sm flex items-center cursor-default hover:bg-accent transition-colors">
+          <div className="px-1.5 py-0.5 rounded border border-border text-[8px] sm:text-[7px] font-medium text-foreground bg-background/50 shadow-sm flex items-center cursor-default hover:bg-accent transition-colors">
             Today
           </div>
           <div className="flex gap-0.5">
-            <div className="w-4 h-4 rounded border border-border/20 flex items-center justify-center text-muted-foreground bg-background/50 shadow-sm hover:bg-accent transition-colors">
+            <div className="w-4 h-4 rounded border border-border flex items-center justify-center text-muted-foreground bg-background/50 shadow-sm hover:bg-accent transition-colors">
               <ChevronLeft className="w-2.5 h-2.5" />
             </div>
-            <div className="w-4 h-4 rounded border border-border/20 flex items-center justify-center text-muted-foreground bg-background/50 shadow-sm hover:bg-accent transition-colors">
+            <div className="w-4 h-4 rounded border border-border flex items-center justify-center text-muted-foreground bg-background/50 shadow-sm hover:bg-accent transition-colors">
               <ChevronRight className="w-2.5 h-2.5" />
             </div>
           </div>
@@ -103,13 +103,13 @@ export const SmartCalendarWalkthrough = () => {
           January 2026
         </span>
         <div className="flex gap-0.5">
-          <div className="px-1.5 py-0.5 rounded border border-border/20 text-[8px] sm:text-[7px] font-medium text-primary-foreground bg-primary shadow-sm flex items-center cursor-default">
+          <div className="px-1.5 py-0.5 rounded border border-border text-[8px] sm:text-[7px] font-medium text-primary-foreground bg-primary shadow-sm flex items-center cursor-default">
             Month
           </div>
-          <div className="px-1.5 py-0.5 rounded border border-border/20 text-[8px] sm:text-[7px] font-medium text-foreground bg-background/50 shadow-sm flex items-center cursor-default hover:bg-accent transition-colors">
+          <div className="px-1.5 py-0.5 rounded border border-border text-[8px] sm:text-[7px] font-medium text-foreground bg-background/50 shadow-sm flex items-center cursor-default hover:bg-accent transition-colors">
             Week
           </div>
-          <div className="px-1.5 py-0.5 rounded border border-border/20 text-[8px] sm:text-[7px] font-medium text-foreground bg-background/50 shadow-sm flex items-center cursor-default hover:bg-accent transition-colors">
+          <div className="px-1.5 py-0.5 rounded border border-border text-[8px] sm:text-[7px] font-medium text-foreground bg-background/50 shadow-sm flex items-center cursor-default hover:bg-accent transition-colors">
             Day
           </div>
         </div>
@@ -120,14 +120,14 @@ export const SmartCalendarWalkthrough = () => {
         <div className="absolute inset-0 bg-gradient-to-tr from-task-orange/5 to-transparent pointer-events-none" />
 
         <div
-          className="grid grid-cols-7 border border-border/10 rounded-md overflow-hidden flex-1 bg-secondary/10 relative z-10"
+          className="grid grid-cols-7 border border-border rounded-md overflow-hidden flex-1 bg-secondary/10 relative z-10"
           style={{ gridTemplateRows: 'auto repeat(4, 1fr)' }}
         >
           {/* Grid header */}
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
             <div
               key={day}
-              className="text-[7px] sm:text-[6px] font-semibold text-muted-foreground text-center py-1 border-b border-border/10 bg-secondary/20"
+              className="text-[7px] sm:text-[6px] font-semibold text-muted-foreground text-center py-1 border-b border-border bg-secondary/20"
             >
               {day}
             </div>
@@ -142,7 +142,7 @@ export const SmartCalendarWalkthrough = () => {
             return (
               <div
                 key={i}
-                className={`border-b border-r border-border/10 p-0.5 relative flex flex-col gap-0.5 ${i % 7 === 6 ? 'border-r-0' : ''} ${i >= 21 ? 'border-b-0' : ''} ${dayNum === 15 ? 'bg-accent/10' : ''}`}
+                className={`border-b border-r border-border p-0.5 relative flex flex-col gap-0.5 ${i % 7 === 6 ? 'border-r-0' : ''} ${i >= 21 ? 'border-b-0' : ''} ${dayNum === 15 ? 'bg-accent/10' : ''}`}
               >
                 <div
                   className={`text-[7px] sm:text-[6px] text-right px-1 ${dayNum === 15 ? 'text-primary font-bold' : 'text-muted-foreground'}`}

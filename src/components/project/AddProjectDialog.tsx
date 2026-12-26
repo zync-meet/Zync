@@ -64,7 +64,7 @@ const NewProject = ({ onDone }: { onDone: () => void }) => {
     <form onSubmit={submit} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="project-name">Name</Label>
-        <Input id="project-name" autoFocus required pattern=".*\S.*" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
+        <Input id="project-name" required pattern=".*\S.*" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
       </div>
       <div className="space-y-2">
         <Label htmlFor="project-description">What is it about? (optional)</Label>

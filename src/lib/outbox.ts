@@ -181,7 +181,7 @@ export const waitingItems = async (uid = auth.currentUser?.uid) => (uid ? db.out
 export const prepareSignOut = async (uid?: string) => {
   if (!uid) {return;}
   await Promise.race([flushOutbox(), new Promise((resolve) => setTimeout(resolve, 3000))]).catch(() => {});
-  await Promise.all([db.cache.clear(), db.userData.clear(), db.projectData.clear()]);
+  await db.cache.clear();
 };
 
 /** After an account is deleted nothing of it stays on this device. */

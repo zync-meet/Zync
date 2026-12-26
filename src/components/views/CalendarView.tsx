@@ -18,8 +18,13 @@ import type { CalendarEntry } from '@/lib/calendar-entries';
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek, getDay, locales: { 'en-US': enUS } });
 
 /** A real button, so that the keyboard can open an entry. The calendar itself listens to the click. */
+const Entry = ({ event }: { event: CalendarEntry }) => (
+  <button type="button" className="block min-h-6 w-full truncate text-left">{event.title}</button>
+);
 const COMPONENTS = {
-  event: ({ event }: { event: CalendarEntry }) => <button type="button" className="block w-full truncate text-left">{event.title}</button>,
+  event: Entry,
+  // A month is a table for screen readers, and its rows may only have cells.
+  month: { event: (props: { event: CalendarEntry }) => <div role="cell"><Entry {...props} /></div> },
 };
 
 /** Where the day and the week start to show. */
@@ -92,7 +97,7 @@ const CalendarView = ({ currentUser }: { currentUser: any }) => {
           Google Calendar could not be read just now, so its events may be missing.
         </p>
       )}
-      <Card className="flex-1 overflow-hidden rounded-2xl border border-border/10 bg-card/50 p-4">
+      <Card className="flex-1 overflow-hidden rounded-2xl border border-border bg-card/50 p-4">
         <Calendar<CalendarEntry>
           localizer={localizer}
           events={calendar.entries}

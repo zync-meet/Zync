@@ -15,7 +15,7 @@ export const ActiveTimeChart = ({ days }: { days: { day: string; seconds: number
         <span>0</span>
       </div>
       <div className="min-w-0 flex-1">
-        <ul className="flex h-40 border-b border-border/50">
+        <ul className="flex h-40 border-b border-border">
           {days.map(({ day, seconds }, index) => (
             <li key={day} tabIndex={0} aria-label={`${label(day)}: ${formatDuration(seconds)}`} className="group relative flex h-full flex-1 items-end justify-center outline-none hover:bg-secondary/40 focus-visible:bg-secondary/40">
               <span aria-hidden="true" className="w-3/5 max-w-6 rounded-t bg-blue-500" style={{ height: `${(seconds / (top * HOUR)) * 100}%`, minHeight: seconds ? 2 : 0 }} />

@@ -92,7 +92,11 @@ export const TaskDialog = ({ task: openedTask, onClose, users = [], onChanged }:
       <Dialog open onOpenChange={(open) => !open && onClose()}>
         <DialogContent
           className="max-h-[90vh] gap-5 overflow-y-auto sm:max-w-2xl"
-          onOpenAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={(event) => {
+            // To the window itself, not to the first of its many buttons.
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
+          }}
           onEscapeKeyDown={(event) => {
             // The first Escape leaves the field (which saves it), the next one closes.
             const active = document.activeElement;
@@ -153,7 +157,7 @@ export const TaskDialog = ({ task: openedTask, onClose, users = [], onChanged }:
           <TaskComments task={task} currentUid={currentUid} />
 
           {isOwner && (
-            <div className="border-t border-border/40 pt-4">
+            <div className="border-t border-border pt-4">
               <Button variant="ghost" size="sm" className="gap-2 text-destructive hover:text-destructive" onClick={() => setConfirmDelete(true)}>
                 <Trash2 className="h-4 w-4" /> Delete task
               </Button>

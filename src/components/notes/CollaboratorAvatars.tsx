@@ -39,7 +39,6 @@ export const CollaboratorAvatars: React.FC<CollaboratorAvatarsProps> = ({
   return (
     <TooltipProvider delayDuration={100}>
       <div className={`flex items-center gap-2 ${className}`}>
-        {}
         <div className={`flex ${styles.spacing}`}>
           {visibleUsers.map((user, index) => (
             <Tooltip key={user.id}>
@@ -66,7 +65,6 @@ export const CollaboratorAvatars: React.FC<CollaboratorAvatarsProps> = ({
                     </AvatarFallback>
                   </Avatar>
 
-                  {}
                   <span
                     className={`absolute -bottom-0.5 -right-0.5 ${styles.dot} rounded-full border-2 border-background animate-pulse`}
                     style={{ backgroundColor: user.color }}
@@ -88,7 +86,6 @@ export const CollaboratorAvatars: React.FC<CollaboratorAvatarsProps> = ({
             </Tooltip>
           ))}
 
-          {}
           {remainingCount > 0 && (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -110,7 +107,6 @@ export const CollaboratorAvatars: React.FC<CollaboratorAvatarsProps> = ({
           )}
         </div>
 
-        {}
         <span className="text-xs text-muted-foreground whitespace-nowrap">
           {activeUsers.length === 1
             ? '1 person editing'

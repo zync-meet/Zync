@@ -50,7 +50,7 @@ const NameDialog = ({ naming, onClose }: { naming: Naming; onClose: () => void }
             <DialogTitle>{naming.title}</DialogTitle>
             <DialogDescription className="sr-only">Type a name.</DialogDescription>
           </DialogHeader>
-          <Input aria-label="Name" value={name} maxLength={100} autoFocus onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} />
+          <Input aria-label="Name" value={name} maxLength={100} onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} />
           <DialogFooter>
             <Button type="submit" disabled={busy || !name.trim()}>Save</Button>
           </DialogFooter>
@@ -148,7 +148,7 @@ export const NotesView = ({ user, users = [], initialNoteId, onInitialNoteConsum
       )}
       {selected && user ? (
         <section aria-label={selected.title || 'Untitled'} className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-12 shrink-0 items-center gap-1 border-b border-border/10 px-4">
+          <header className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-4">
             {phone ? (
               <Button variant="ghost" size="sm" className="-ml-3 mr-auto gap-2" onClick={() => setSelectedId(null)}><ArrowLeft className="h-4 w-4" /> Notes</Button>
             ) : (

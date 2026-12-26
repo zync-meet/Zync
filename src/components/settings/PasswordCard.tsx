@@ -24,7 +24,7 @@ export const PasswordCard = () => {
   };
 
   return (
-    <Card className="bg-card/50 border-border/10 backdrop-blur-xl">
+    <Card className="bg-card/50 border-border backdrop-blur-xl">
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-4 space-y-0">
         <div className="space-y-1.5">
           <CardTitle>Password</CardTitle>

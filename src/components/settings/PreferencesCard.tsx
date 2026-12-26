@@ -28,7 +28,7 @@ export const PreferencesCard = () => {
   };
 
   return (
-    <Card className="bg-card/50 border-border/10 backdrop-blur-xl">
+    <Card className="bg-card/50 border-border backdrop-blur-xl">
       <CardHeader><CardTitle>App preferences</CardTitle></CardHeader>
       <CardContent className="space-y-6">
         <div className="flex items-center justify-between gap-4">

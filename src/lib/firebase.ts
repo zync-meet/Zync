@@ -1,7 +1,6 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator } from 'firebase/auth';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
-import { getMessaging, getToken, onMessage } from 'firebase/messaging';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'mock_api_key',
@@ -44,12 +43,4 @@ if (import.meta.env.VITE_USE_FIREBASE_EMULATORS === '1') {
   }
 }
 
-let messagingInstance: ReturnType<typeof getMessaging> | null;
-try {
-  messagingInstance = getMessaging(app);
-} catch {
-  messagingInstance = null;
-}
-export const messaging = messagingInstance;
-export { getToken, onMessage };
 export default app;

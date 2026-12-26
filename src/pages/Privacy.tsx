@@ -5,14 +5,8 @@ import { Separator } from "@/components/ui/separator";
 
 const Privacy = () => {
   return (
-    // What: Main container with minimum full viewport height and theme background.
-    // Why: Ensures the page spans the screen and maintains visual consistency.
     <div className="min-h-screen bg-background flex flex-col">
-      {/* What: The site's top navigation bar.
-          Why: Allows users to navigate to other parts of the site from the privacy page. */}
       <Navbar />
-      {/* What: Main content area with padding and constrained maximum width.
-          Why: Provides a clean, readable layout for text-heavy content like a privacy policy. */}
       <main className="flex-1 container mx-auto px-6 pt-32 pb-20 max-w-3xl">
         <div className="space-y-8">
           <div className="space-y-2">
@@ -26,12 +20,7 @@ const Privacy = () => {
               Privacy Policy
             </h1>
             <p className="text-muted-foreground text-sm">
-              Last updated:{" "}
-              {new Date().toLocaleDateString("en-US", {
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-              })}
+              Last updated: December 25, 2026
             </p>
           </div>
 
@@ -127,7 +116,7 @@ const Privacy = () => {
                   href="https://developers.google.com/terms/api-services-user-data-policy"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-foreground hover:underline"
+                  className="text-foreground underline"
                 >
                   Google API Services User Data Policy
                 </a>
@@ -160,7 +149,7 @@ const Privacy = () => {
                   href="https://myaccount.google.com/permissions"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-foreground hover:underline"
+                  className="text-foreground underline"
                 >
                   Google Security Settings
                 </a>
@@ -243,7 +232,7 @@ const Privacy = () => {
                 practices, please contact us at{" "}
                 <a
                   href="mailto:consolemaster.app@gmail.com"
-                  className="text-foreground hover:underline"
+                  className="text-foreground underline"
                 >
                   consolemaster.app@gmail.com
                 </a>

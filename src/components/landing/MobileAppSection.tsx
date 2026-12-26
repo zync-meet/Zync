@@ -26,7 +26,6 @@ const MobileAppSection = () => {
   const rotateX = useTransform(scrollYProgress, [0, 0.5, 1], [45, 0, 0]);
   const rotateZ = useTransform(scrollYProgress, [0, 0.5, 1], [-15, 0, 0]);
   const scale = useTransform(scrollYProgress, [0, 0.5, 1], [0.8, 1, 1]);
-  const opacity = useTransform(scrollYProgress, [0, 0.3, 1], [0.4, 1, 1]);
 
   const handleNotifyMe = () => {
     navigate("/signup", { state: { source: "mobile-waitlist" } });
@@ -78,7 +77,6 @@ const MobileAppSection = () => {
                 rotateX: isMobile ? 0 : rotateX, 
                 rotateZ: isMobile ? 0 : rotateZ, 
                 scale: isMobile ? 0.95 : scale, 
-                opacity: isMobile ? 1 : opacity,
                 x: isMobile ? 0 : x,
                 transformOrigin: "bottom center"
               }}

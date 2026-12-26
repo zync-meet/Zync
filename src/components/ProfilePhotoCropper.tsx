@@ -146,7 +146,6 @@ const ProfilePhotoCropper: React.FC<ProfilePhotoCropperProps> = ({
                     </DialogDescription>
                 </DialogHeader>
 
-                {}
                 <div className="relative w-full h-[350px] bg-background/90">
                     <Cropper
                         image={imageSrc}
@@ -163,9 +162,7 @@ const ProfilePhotoCropper: React.FC<ProfilePhotoCropperProps> = ({
                     />
                 </div>
 
-                {}
                 <div className="px-6 py-4 space-y-4">
-                    {}
                     <div className="flex items-center gap-3">
                         <ZoomOut className="w-4 h-4 text-muted-foreground shrink-0" />
                         <Slider
@@ -179,7 +176,6 @@ const ProfilePhotoCropper: React.FC<ProfilePhotoCropperProps> = ({
                         <ZoomIn className="w-4 h-4 text-muted-foreground shrink-0" />
                     </div>
 
-                    {}
                     <div className="flex items-center gap-3">
                         <RotateCcw className="w-4 h-4 text-muted-foreground shrink-0" />
                         <Slider
@@ -193,7 +189,6 @@ const ProfilePhotoCropper: React.FC<ProfilePhotoCropperProps> = ({
                         <RotateCw className="w-4 h-4 text-muted-foreground shrink-0" />
                     </div>
 
-                    {}
                     <div className="flex justify-center gap-2">
                         <Button
                             type="button"

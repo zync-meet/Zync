@@ -62,7 +62,7 @@ export const CreateTeamDialog = ({ onClose, onCreated }: { onClose: () => void; 
     <FormDialog title="New team" description="People in a team can share projects, notes and meetings." submit="Create team" disabled={!name.trim()} onSubmit={create} onClose={onClose}>
       <div className="space-y-1.5">
         <Label htmlFor="team-name">Name</Label>
-        <Input id="team-name" value={name} maxLength={80} autoFocus onChange={(event) => setName(event.target.value)} />
+        <Input id="team-name" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="team-emails">Invite by email (optional)</Label>
@@ -84,7 +84,7 @@ export const JoinTeamDialog = ({ onClose }: { onClose: () => void }) => {
         aria-label="Invite code"
         inputMode="numeric"
         autoComplete="off"
-        autoFocus
+       
         placeholder="6 digits"
         value={inviteCode}
         onChange={(event) => setInviteCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -102,7 +102,7 @@ export const InviteDialog = ({ team, onClose }: { team: Team; onClose: () => voi
   };
   return (
     <FormDialog title={`Invite to ${team.name}`} description="They get an email with the invite code." submit="Send invitation" disabled={!email.trim()} onSubmit={invite} onClose={onClose}>
-      <Input type="email" aria-label="Email" autoFocus value={email} onChange={(event) => setEmail(event.target.value)} />
+      <Input type="email" aria-label="Email" value={email} onChange={(event) => setEmail(event.target.value)} />
     </FormDialog>
   );
 };
@@ -116,7 +116,7 @@ export const RenameTeamDialog = ({ team, onClose }: { team: Team; onClose: () =>
   };
   return (
     <FormDialog title="Rename team" description="Everybody in the team sees the new name." submit="Save" disabled={!name.trim()} onSubmit={rename} onClose={onClose}>
-      <Input aria-label="Name" value={name} maxLength={80} autoFocus onChange={(event) => setName(event.target.value)} />
+      <Input aria-label="Name" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
     </FormDialog>
   );
 };

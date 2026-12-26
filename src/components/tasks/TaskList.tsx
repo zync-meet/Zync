@@ -41,7 +41,7 @@ export const TaskList = ({ tasks, users, withPerson, onChanged }: TaskListProps)
               const person = users.find((user) => user.uid === task.assignedTo);
               const name = person?.displayName || task.assignedToName;
               return (
-                <li key={task.id} className="flex items-start gap-3 rounded-xl border border-border/20 bg-card/50 p-3 md:p-4">
+                <li key={task.id} className="flex items-start gap-3 rounded-xl border border-border bg-card/50 p-3 md:p-4">
                   <span className={cn('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full', STATUS_DOT[task.status])} />
                   <div className="min-w-0 flex-1">
                     <button type="button" onClick={() => setOpenTask(task)} className={cn('break-words text-left text-sm font-medium hover:underline', isDone(task) && 'text-muted-foreground line-through')}>

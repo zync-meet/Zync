@@ -109,7 +109,7 @@ const Repository = ({ project }: { project: Project }) => {
           <Button size="sm" variant="outline" disabled={saving} onClick={unlink}>Disconnect</Button>
         </div>
         {project.githubDisconnectedAt && (
-          <p className="text-sm text-amber-600 dark:text-amber-400">GitHub cannot find this repository. It was deleted, or Zync may no longer see it.</p>
+          <p className="text-sm text-amber-700 dark:text-amber-400">GitHub cannot find this repository. It was deleted, or Zync may no longer see it.</p>
         )}
         <RepoTexts project={project} />
       </div>
@@ -156,11 +156,11 @@ export const ProjectSettings = ({ project, open, onOpenChange }: { project: Proj
           <DialogDescription>Only you, the owner, can change these.</DialogDescription>
         </DialogHeader>
         <About project={project} />
-        <section className="space-y-3 border-t border-border/20 pt-4">
+        <section className="space-y-3 border-t border-border pt-4">
           <h3 className="text-sm font-semibold">GitHub repository</h3>
           <Repository project={project} />
         </section>
-        <section className="flex items-center justify-between gap-4 border-t border-border/20 pt-4">
+        <section className="flex items-center justify-between gap-4 border-t border-border pt-4">
           <p className="text-sm text-muted-foreground">Delete the project for everyone.</p>
           <Button size="sm" variant="destructive" disabled={deleting} onClick={remove}>{deleting ? 'Deleting...' : 'Delete project'}</Button>
         </section>

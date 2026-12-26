@@ -36,11 +36,9 @@ const CommandBlock = ({ label, command, stepNumber }: { label: string, command: 
 
     return (
         <div className="group relative pl-6 pb-8 last:pb-0">
-            {}
             <div className="absolute left-[11px] top-7 bottom-0 w-px bg-border/10 group-last:hidden" />
 
-            {}
-            <div className="absolute left-0 top-0 w-6 h-6 rounded-full bg-card/50 backdrop-blur-md border border-border/10 flex items-center justify-center text-[10px] font-mono text-muted-foreground z-10 shadow-sm">
+            <div className="absolute left-0 top-0 w-6 h-6 rounded-full bg-card/50 backdrop-blur-md border border-border flex items-center justify-center text-[10px] font-mono text-muted-foreground z-10 shadow-sm">
                 {stepNumber}
             </div>
 
@@ -54,7 +52,6 @@ const CommandBlock = ({ label, command, stepNumber }: { label: string, command: 
                     "font-mono text-xs text-blue-200"
                 )}
             >
-                {}
                 <div className="absolute top-3 left-3 flex gap-1.5 opacity-50">
                     <div className="w-2 h-2 rounded-full bg-foreground/20" />
                     <div className="w-2 h-2 rounded-full bg-foreground/20" />
@@ -90,8 +87,8 @@ export const GitCommandsDrawer = ({ open, onOpenChange, task }: GitCommandsDrawe
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent className="sm:max-w-[480px] w-full p-0 flex flex-col bg-background/50 border-l border-border/10 backdrop-blur-2xl">
-                <SheetHeader className="p-6 pb-2 border-b border-border/10">
+            <SheetContent className="sm:max-w-[480px] w-full p-0 flex flex-col bg-background/50 border-l border-border backdrop-blur-2xl">
+                <SheetHeader className="p-6 pb-2 border-b border-border">
                     <div className="flex items-center gap-2 mb-1">
                         <div className="p-2 rounded-md bg-foreground/5 text-foreground">
                             <Terminal className="w-4 h-4" />
@@ -136,9 +133,9 @@ export const GitCommandsDrawer = ({ open, onOpenChange, task }: GitCommandsDrawe
                     </div>
                 </ScrollArea>
 
-                <div className="p-6 border-t border-border/10 bg-transparent">
+                <div className="p-6 border-t border-border bg-transparent">
                     <SheetClose asChild>
-                        <Button variant="outline" className="w-full border-border/10 bg-card/50 backdrop-blur-md hover:bg-card/80 hover:text-foreground text-muted-foreground transition-colors">
+                        <Button variant="outline" className="w-full border-border bg-card/50 backdrop-blur-md hover:bg-card/80 hover:text-foreground text-muted-foreground transition-colors">
                             Done
                         </Button>
                     </SheetClose>

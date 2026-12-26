@@ -5,18 +5,14 @@ import { queryPersister } from "./lib/query-persister";
 import { queryClient } from "./lib/query-client";
 import { BrowserRouter, Navigate, Routes, Route, useLocation, useParams } from "react-router-dom";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import { motion, AnimatePresence } from "framer-motion";
-import { Suspense } from "react";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
+import { Suspense, useEffect, useState, type ComponentType } from "react";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 import { lazyView } from "@/lib/lazy-view";
 import { ConfirmProvider } from "@/hooks/use-confirm";
-import { useActivityTracker } from "./hooks/useActivity";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { OfflineBar } from "@/components/OfflineBar";
 import { RequireLogin } from "@/components/auth/RequireLogin";
-import { useChatNotifications } from "./hooks/use-chat-notifications";
-import { useUserSync } from "./hooks/use-user-sync";
-import { useSyncData } from "./hooks/useSyncData";
-import { usePushNotifications } from "./hooks/use-push-notifications";
 import { WakeUpService } from "@/components/WakeUpService";
 
 const Index = lazyView(() => import("./pages/Index"));
@@ -35,12 +31,21 @@ const DASHBOARD_PAGES = [
   'notes', 'files', 'activity', 'people', 'meet', 'settings', 'chat',
 ];
 
+/** Chat, offline changes and so on are loaded only for people who are logged in. */
+const WhenSignedIn = () => {
+  const [signedIn, setSignedIn] = useState(false);
+  const [Services, setServices] = useState<ComponentType | null>(null);
+  useEffect(() => onAuthStateChanged(auth, (user) => setSignedIn(Boolean(user))), []);
+  useEffect(() => {
+    if (!signedIn) { return; }
+    import("@/components/SignedInServices")
+      .then(({ default: loaded }) => setServices(() => loaded))
+      .catch((error) => console.warn("Live updates could not be started:", error));
+  }, [signedIn]);
+  return signedIn && Services ? <Services /> : null;
+};
+
 const AppContent = () => {
-  useActivityTracker();
-  useChatNotifications();
-  useUserSync();
-  useSyncData();
-  usePushNotifications();
   const location = useLocation();
 
   const getPageKey = (pathname: string) => {
@@ -53,7 +58,8 @@ const AppContent = () => {
   return (
     <>
       <WakeUpService />
-      <OfflineBar />
+      <WhenSignedIn />
+      <MotionConfig reducedMotion="user">
       <AnimatePresence mode="wait">
         <motion.div
           key={getPageKey(location.pathname)}
@@ -88,6 +94,7 @@ const AppContent = () => {
           </ErrorBoundary>
         </motion.div>
       </AnimatePresence>
+      </MotionConfig>
     </>
   );
 };

@@ -28,7 +28,7 @@ const TaskSearch = ({ uid, onSelect }: { uid: string; onSelect: (task: TaskSearc
   const answer = found?.query === words ? found : null;
   const hint = words.length < MIN_LETTERS ? `Type at least ${MIN_LETTERS} letters.` : !answer ? 'Searching...' : answer.error || 'No task has these words in its title.';
   return (
-    <Command shouldFilter={false} className="rounded-xl border border-border/10 bg-secondary/5">
+    <Command shouldFilter={false} className="rounded-xl border border-border bg-secondary/5">
       <CommandInput placeholder="Search tasks by title" value={query} onValueChange={setQuery} />
       <CommandList>
         <CommandEmpty>{hint}</CommandEmpty>
@@ -69,7 +69,7 @@ export const TaskDialogs = ({
           <DialogTitle>Make a task from this line</DialogTitle>
           <DialogDescription className="break-words">“{selectedTaskText}” Choose the project it belongs to.</DialogDescription>
         </DialogHeader>
-        <Command className="rounded-xl border border-border/10 bg-secondary/5">
+        <Command className="rounded-xl border border-border bg-secondary/5">
           <CommandInput placeholder="Search projects" />
           <CommandList>
             <CommandEmpty>{projects.length ? 'No project has this name.' : 'You have no projects yet.'}</CommandEmpty>

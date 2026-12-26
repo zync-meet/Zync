@@ -134,11 +134,6 @@ export default defineConfig(({ mode: _mode }) => ({
         icons: [
           {
             src: '/zync-white.webp',
-            sizes: '192x192',
-            type: 'image/webp',
-          },
-          {
-            src: '/zync-white.webp',
             sizes: '512x512',
             type: 'image/webp',
           },

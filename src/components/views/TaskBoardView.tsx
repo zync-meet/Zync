@@ -58,8 +58,8 @@ const TaskBoardView = ({ currentUser, users = [] }: TaskBoardViewProps) => {
   return (
     <div className="w-full h-full flex flex-col overflow-hidden bg-transparent">
       {/* Pivot Selector Bar */}
-      <div className="shrink-0 px-6 pt-4 pb-3 flex flex-wrap items-center gap-3 border-b border-border/10">
-        <div className="flex items-center gap-1 bg-card/50 border border-border/10 rounded-xl p-1 backdrop-blur-md">
+      <div className="shrink-0 px-6 pt-4 pb-3 flex flex-wrap items-center gap-3 border-b border-border">
+        <div className="flex items-center gap-1 bg-card/50 border border-border rounded-xl p-1 backdrop-blur-md">
           {PIVOTS.map(({ mode, label, icon: Icon }) => (
             <Button
               key={mode}
@@ -81,7 +81,7 @@ const TaskBoardView = ({ currentUser, users = [] }: TaskBoardViewProps) => {
 
         {pivotMode === 'user' && (
           <Select value={selectedUserId} onValueChange={setSelectedUserId}>
-            <SelectTrigger className="w-[220px] h-9 text-xs bg-card/50 border-border/10 backdrop-blur-md">
+            <SelectTrigger className="w-[220px] h-9 text-xs bg-card/50 border-border backdrop-blur-md">
               <SelectValue placeholder="Choose a person" />
             </SelectTrigger>
             <SelectContent>
@@ -104,7 +104,7 @@ const TaskBoardView = ({ currentUser, users = [] }: TaskBoardViewProps) => {
 
         {pivotMode === 'repo' && (
           <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-            <SelectTrigger className="w-[240px] h-9 text-xs bg-card/50 border-border/10 backdrop-blur-md">
+            <SelectTrigger className="w-[240px] h-9 text-xs bg-card/50 border-border backdrop-blur-md">
               <SelectValue placeholder="Choose a project" />
             </SelectTrigger>
             <SelectContent>
@@ -119,7 +119,7 @@ const TaskBoardView = ({ currentUser, users = [] }: TaskBoardViewProps) => {
 
         {pivotMode === 'team' && (
           <Select value={selectedTeamId} onValueChange={setSelectedTeamId}>
-            <SelectTrigger className="w-[220px] h-9 text-xs bg-card/50 border-border/10 backdrop-blur-md">
+            <SelectTrigger className="w-[220px] h-9 text-xs bg-card/50 border-border backdrop-blur-md">
               <SelectValue placeholder="Choose a team" />
             </SelectTrigger>
             <SelectContent>

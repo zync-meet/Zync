@@ -25,7 +25,7 @@ const QUESTIONS = ['Explain this architecture', 'How can it handle more users?',
 const ON_DIAGRAM = ['service', 'collection', 'technology'];
 const STYLE: Record<Entry['role'], string> = {
   user: 'bg-primary text-primary-foreground',
-  assistant: 'bg-surface-glass-regular backdrop-blur-regular border border-border/30 text-foreground',
+  assistant: 'bg-surface-glass-regular backdrop-blur-regular border border-border text-foreground',
   error: 'border border-destructive/40 bg-destructive/10 text-foreground',
   info: 'bg-muted text-muted-foreground',
 };
@@ -82,9 +82,9 @@ export const ArchitectureChat = ({ projectId, canAnalyze, analyzing, onAnalyze, 
   return (
     <aside
       aria-label="Architecture assistant"
-      className="absolute inset-0 z-20 flex flex-col border-l border-border/50 bg-background md:static md:w-80 md:bg-background/30"
+      className="absolute inset-0 z-20 flex flex-col border-l border-border bg-background md:static md:w-80 md:bg-background/30"
     >
-      <div className="flex items-center gap-2 border-b border-border/50 p-4">
+      <div className="flex items-center gap-2 border-b border-border p-4">
         <Sparkles className="h-4 w-4 text-primary" aria-hidden />
         <h3 className="flex-1 text-sm font-semibold">Architecture assistant</h3>
         <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Close the assistant" onClick={onClose}>
@@ -104,7 +104,7 @@ export const ArchitectureChat = ({ projectId, canAnalyze, analyzing, onAnalyze, 
               <div className={`max-w-[90%] whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-xs ${STYLE[role]}`}>
                 {content}
                 {changes && changes.length > 0 && (
-                  <div className="mt-2 space-y-2 border-t border-border/40 pt-2">
+                  <div className="mt-2 space-y-2 border-t border-border pt-2">
                     <ul className="list-inside list-disc space-y-0.5">
                       {changes.map((change) => <li key={describeChange(change)}>{describeChange(change)}</li>)}
                     </ul>
@@ -130,7 +130,7 @@ export const ArchitectureChat = ({ projectId, canAnalyze, analyzing, onAnalyze, 
         </div>
       </ScrollArea>
 
-      <div className="space-y-3 border-t border-border/50 p-3">
+      <div className="space-y-3 border-t border-border p-3">
         <div className="flex flex-wrap gap-2">
           {canAnalyze && (
             <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled={analyzing} onClick={onAnalyze}>
@@ -156,7 +156,7 @@ export const ArchitectureChat = ({ projectId, canAnalyze, analyzing, onAnalyze, 
             placeholder="Ask or describe a change…"
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            className="min-w-0 flex-1 rounded-lg border border-border/50 bg-background/50 px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground"
+            className="min-w-0 flex-1 rounded-lg border border-border bg-background/50 px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground"
           />
           <Button type="submit" size="icon" className="h-8 w-8" aria-label="Send" disabled={!input.trim() || busy !== null}>
             <Send className="h-4 w-4" />

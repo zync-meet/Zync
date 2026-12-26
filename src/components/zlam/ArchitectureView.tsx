@@ -71,13 +71,14 @@ const ArchitectureView = () => {
   return (
     <div className="flex flex-col h-full bg-background">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-background/50 backdrop-blur-sm">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-background/50 backdrop-blur-sm">
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"
             size="icon"
             onClick={() => navigate('/dashboard/workspace')}
             className="h-8 w-8"
+            aria-label="Back to the projects"
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
@@ -173,28 +174,13 @@ const ArchitectureView = () => {
             )}
           </ReactFlowProvider>
           
-          {/* Floating Quick Info Panel for Mobile */}
-          {project && !chatOpen && (
-            <div className="absolute bottom-4 left-4 md:hidden">
-              <Button
-                variant="secondary"
-                size="sm"
-                className="gap-2 bg-surface-glass-regular backdrop-blur-regular border border-border/50"
-                onClick={() => setInfoOpen(true)}
-              >
-                <Info className="w-4 h-4" />
-                <span className="text-xs">Details</span>
-              </Button>
-            </div>
-          )}
-          
           {/* Mobile AI Agent Button */}
           {project && !chatOpen && (
             <div className="absolute bottom-4 right-4 md:hidden">
               <Button
                 variant="secondary"
                 size="sm"
-                className="gap-2 bg-surface-glass-regular backdrop-blur-regular border border-border/50"
+                className="gap-2 bg-surface-glass-regular backdrop-blur-regular border border-border"
                 onClick={() => setChatOpen(true)}
               >
                 <Sparkles className="w-4 h-4" />
@@ -228,7 +214,7 @@ const ArchitectureView = () => {
           </DialogHeader>
           <div className="space-y-4 mt-4">
             {/* Overview */}
-            <Card className="bg-surface-glass-regular backdrop-blur-regular border-border/30">
+            <Card className="bg-surface-glass-regular backdrop-blur-regular border-border">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm">Overview</CardTitle>
               </CardHeader>
@@ -241,7 +227,7 @@ const ArchitectureView = () => {
             </Card>
 
             {/* Components */}
-            <Card className="bg-surface-glass-regular backdrop-blur-regular border-border/30">
+            <Card className="bg-surface-glass-regular backdrop-blur-regular border-border">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <Layers className="w-4 h-4" />
@@ -322,7 +308,7 @@ const ArchitectureView = () => {
 
             {/* Tech Stack */}
             {integrations.length > 0 && (
-              <Card className="bg-surface-glass-regular backdrop-blur-regular border-border/30">
+              <Card className="bg-surface-glass-regular backdrop-blur-regular border-border">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm flex items-center gap-2">
                     <Zap className="w-4 h-4" />

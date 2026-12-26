@@ -33,7 +33,7 @@ const MobileCalendar = ({ currentUser }: { currentUser: any }) => {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="shrink-0 space-y-3 border-b border-border/10 px-4 py-3">
+      <div className="shrink-0 space-y-3 border-b border-border px-4 py-3">
         <div className="flex items-center gap-1">
           <h2 className="flex-1 font-semibold">{format(day, 'MMMM yyyy')}</h2>
           <Button variant="ghost" size="icon" aria-label="Previous week" onClick={() => setDay(addWeeks(day, -1))}>
@@ -89,7 +89,7 @@ const MobileCalendar = ({ currentUser }: { currentUser: any }) => {
               type="button"
               onClick={() => open(entry)}
               disabled={entry.type === 'holiday'}
-              className="flex w-full items-stretch gap-3 rounded-xl border border-border/20 bg-card/50 p-3 text-left"
+              className="flex w-full items-stretch gap-3 rounded-xl border border-border bg-card/50 p-3 text-left"
             >
               <span className="w-1 shrink-0 rounded-full" style={{ backgroundColor: ENTRY_TYPES[entry.type].color }} />
               <span className="min-w-0 flex-1">

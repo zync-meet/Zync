@@ -3,10 +3,10 @@ import { cn } from '@/lib/utils';
 import { formatDueDate, isOverdue, TaskItem, TaskPriority, TaskStatus } from '@/lib/tasks';
 
 const PRIORITY_STYLE: Record<TaskPriority, { icon: typeof ChevronUp; className: string }> = {
-  Low: { icon: ChevronDown, className: 'text-sky-500' },
-  Medium: { icon: Equal, className: 'text-amber-500' },
-  High: { icon: ChevronUp, className: 'text-orange-500' },
-  Urgent: { icon: ChevronsUp, className: 'text-red-500' },
+  Low: { icon: ChevronDown, className: 'text-sky-700 dark:text-sky-400' },
+  Medium: { icon: Equal, className: 'text-amber-700 dark:text-amber-400' },
+  High: { icon: ChevronUp, className: 'text-orange-700 dark:text-orange-400' },
+  Urgent: { icon: ChevronsUp, className: 'text-destructive' },
 };
 
 export const STATUS_DOT: Record<TaskStatus, string> = {
@@ -41,7 +41,7 @@ export const TaskBadges = ({ task, className }: { task: TaskItem; className?: st
       <PriorityBadge priority={task.priority} />
       {due && (
         <span
-          className={cn('inline-flex items-center gap-1', overdue && 'font-medium text-red-500')}
+          className={cn('inline-flex items-center gap-1', overdue && 'font-medium text-destructive')}
           title={overdue ? 'Overdue' : 'Due date'}
         >
           <CalendarDays className="h-3 w-3" aria-hidden />

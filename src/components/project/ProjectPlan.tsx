@@ -27,7 +27,7 @@ const Section = ({ title, parts }: { title: string; parts: [string, string | str
   const filled = parts.filter(([, value]) => value?.length);
   if (!filled.length) {return null;}
   return (
-    <Card className="border-border/20 bg-card/50">
+    <Card className="border-border bg-card/50">
       <CardHeader className="pb-3"><CardTitle className="text-base">{title}</CardTitle></CardHeader>
       <CardContent className="space-y-3">{filled.map(([name, value]) => <Part key={name} title={name}>{value}</Part>)}</CardContent>
     </Card>
@@ -89,7 +89,7 @@ export const ProjectPlan = ({ project, onChanged, onDescribe }: { project: Proje
   const { frontend, backend, database } = plan;
   return (
     <div className="space-y-4">
-      <Card className="border-border/20 bg-card/50">
+      <Card className="border-border bg-card/50">
         <CardContent className="space-y-3 pt-6">
           <p className="text-sm">{plan.highLevel}</p>
           <ArchitectureSource architecture={plan} />

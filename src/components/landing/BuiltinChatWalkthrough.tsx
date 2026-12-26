@@ -56,9 +56,9 @@ export const BuiltinChatWalkthrough = () => {
   const textToType = 'The new design looks amazing! 🚀';
 
   return (
-    <div className="relative w-full max-w-sm aspect-[4/3] sm:aspect-[4/3] bg-surface-glass-regular backdrop-blur-regular border border-border/10 rounded-2xl sm:rounded-xl overflow-hidden shadow-elevation3 mx-auto flex flex-col min-h-[300px] sm:min-h-0">
+    <div className="relative w-full max-w-sm aspect-[4/3] sm:aspect-[4/3] bg-surface-glass-regular backdrop-blur-regular border border-border rounded-2xl sm:rounded-xl overflow-hidden shadow-elevation3 mx-auto flex flex-col min-h-[300px] sm:min-h-0">
       {/* Header (Mirrors ChatView Avatar & Status) */}
-      <div className="flex items-center gap-2 p-3 border-b border-border/10 bg-secondary/30 relative z-10">
+      <div className="flex items-center gap-2 p-3 border-b border-border bg-secondary/30 relative z-10">
         <div className="relative">
           <div className="w-7 h-7 rounded-full bg-secondary flex items-center justify-center text-[10px] font-bold text-foreground">
             SC
@@ -115,7 +115,7 @@ export const BuiltinChatWalkthrough = () => {
       </div>
 
       {/* Input Area (Mirrors ChatView Form) */}
-      <div className="absolute bottom-0 left-0 right-0 p-2 bg-background/80 backdrop-blur-md border-t border-border/10">
+      <div className="absolute bottom-0 left-0 right-0 p-2 bg-background/80 backdrop-blur-md border-t border-border">
         <div className="flex items-center gap-1.5">
           <div className="flex gap-0.5">
             <div className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:bg-secondary/50">
@@ -126,7 +126,7 @@ export const BuiltinChatWalkthrough = () => {
             </div>
           </div>
 
-          <div className="flex-1 h-7 sm:h-6 bg-secondary/30 border border-border/20 rounded-md relative flex items-center px-2 overflow-hidden">
+          <div className="flex-1 h-7 sm:h-6 bg-secondary/30 border border-border rounded-md relative flex items-center px-2 overflow-hidden">
             {step === 0 || step === 1 ? (
               <span className="text-[9px] sm:text-[8px] text-muted-foreground">
                 Type a message...
