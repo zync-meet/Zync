@@ -18,18 +18,29 @@ Never write the address in a file that goes to GitHub: it contains the password.
 
 ## 2. Move the data
 
-On your computer, with Node 26 and the new version of the project. As long as it is not merged, that is the branch `claude/lucid-fermi-oy58uw`:
+Zync is off from here until the end of step 3, so take an hour for both.
+
+On your computer, with Git and Node 26:
 
 1. In Oracle Cloud, start the database if it is stopped, and allow your own address in its access list.
-2. Suspend the Zync server in Render, so nothing changes during the copy.
-3. In the folder `backend`, run `npm ci`, and put both addresses in the file `backend/.env`:
+2. Suspend the Zync server in Render (**Settings > Suspend**), so nothing changes during the copy.
+3. Get the new version in a folder of its own. As long as it is not merged, it is on the branch `claude/lucid-fermi-oy58uw`:
+
+   ```bash
+   git clone --branch claude/lucid-fermi-oy58uw https://github.com/zync-meet/Zync.git zync-copy
+   cd zync-copy/backend
+   npm ci
+   cp .env.example .env
+   ```
+
+4. Open the file `.env` in this folder and fill in these two lines, with the quotation marks:
 
    ```
-   SOURCE_URI=the old address (MONGO_URI in Render)
-   TARGET_URI=the new address
+   SOURCE_URI="the old address (MONGO_URI in Render)"
+   TARGET_URI="the new address"
    ```
 
-4. In the same folder, copy and compare:
+5. Copy and compare:
 
    ```bash
    node scripts/ops/copy-database.js
@@ -39,13 +50,17 @@ It only reads the old database, and stops if the new one already has data. At th
 
 ## 3. Switch
 
-1. In Render, set `MONGO_URI` to the new address and resume the server.
-2. Open `/health`: it must say `"database":{"connected":true}`.
-3. Sign in and look at your projects, notes and chats.
-4. Remove both addresses from `backend/.env` and your own address from Network Access.
-5. Keep the Oracle database for some weeks as an extra copy.
+The version of Zync before this move cannot save logins in a real MongoDB. So the new address and the new version go live together:
 
-To go back, set `MONGO_URI` to the old address. Changes made in the meantime stay in the new one.
+1. In Render, set `MONGO_URI` to the new address, and the other settings from [Keeping Zync awake and watched](UPTIME.md).
+2. Merge the pull request.
+3. Resume the server in Render. If its last deploy is not the new version, press **Manual Deploy > Deploy latest commit**.
+4. Open `/health`: it must say `"database":{"connected":true}`. The old version does not show `database` at all.
+5. Sign in and look at your projects, notes and chats.
+6. Delete the folder `zync-copy`, which has both addresses in `.env`, and remove your own address from Network Access.
+7. Keep the Oracle database for some weeks as an extra copy.
+
+To go back, set `MONGO_URI` to the old address and use **Rollback** on the last old version under **Events**. Changes made in the meantime stay in the new one.
 
 ## Indexes
 
