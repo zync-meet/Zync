@@ -17,6 +17,7 @@ All notable changes to Zync are documented here. Zync follows
 - Removed the public static uploads mount.
 
 - Signed-in people can no longer attach any repository to a project they are in.
+- Only a person's own old photo is deleted when they choose a new one.
 - The server no longer looks up where people are from their internet address.
 
 ### Changed

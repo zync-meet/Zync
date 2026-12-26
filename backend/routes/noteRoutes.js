@@ -268,7 +268,7 @@ router.get('/', verifyToken, async (req, res) => {
     let filter = {};
 
     if (folderId) {
-      const folder = await Folder.findById(folderId).lean();
+      const folder = mongoose.isValidObjectId(folderId) ? await Folder.findById(folderId).lean() : null;
       if (!folder) {
         return res.status(404).json({ error: 'Folder not found' });
       }
@@ -278,7 +278,7 @@ router.get('/', verifyToken, async (req, res) => {
       if (!isOwner && !isCollaborator) {
         return res.status(403).json({ error: 'Access denied to this folder' });
       }
-      filter = { folderId: { $eq: folderId } };
+      filter = { folderId: String(folder._id) };
     } else {
       const sharedFolders = await Folder.find(
         { collaborators: userId },

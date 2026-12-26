@@ -23,7 +23,7 @@ const User = require('../models/User');
 const chatFiles = require('./chatFiles');
 const chatService = require('./chatService');
 const googleCalendar = require('./googleCalendar');
-const { deleteCloudinaryAsset } = require('./cloudinaryService');
+const { deletePhoto } = require('./cloudinaryService');
 const { deleteMeeting } = require('./meetingService');
 const { getFirestoreAdmin } = require('./firebaseAdmin');
 const { notify } = require('./notificationService');
@@ -104,7 +104,7 @@ const handOver = async (uid, name) => {
     if (!heir) {
       await Team.deleteOne({ _id: team._id });
       await Activity.deleteMany({ teamId: String(team._id) });
-      if (team.logoId) await deleteCloudinaryAsset(team.logoId);
+      if (team.logoId) await deletePhoto(team.logoId, 'team', team._id);
       continue;
     }
     await Team.updateOne({ _id: team._id }, { $set: { ownerId: heir }, $pull: { admins: heir } });
@@ -186,7 +186,7 @@ const deleteAccount = async (uid, { io } = {}) => {
   if (user) {
     await attempt('Ending Google access', () => googleCalendar.disconnect(uid));
     await attempt('Ending GitHub access', () => endGithubAccess(user));
-    if (user.photoURL) await attempt('Deleting the photo', () => deleteCloudinaryAsset(user.photoURL));
+    if (user.photoURL) await attempt('Deleting the photo', () => deletePhoto(user.photoURL, 'user', uid));
   }
   await attempt('Deleting the Firestore copy', async () => getFirestoreAdmin()?.collection('users').doc(uid).delete());
 

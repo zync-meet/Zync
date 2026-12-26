@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const Activity = require('../models/Activity');
 const Team = require('../models/Team');
 const User = require('../models/User');
-const { deleteCloudinaryAsset } = require('./cloudinaryService');
+const { deletePhoto } = require('./cloudinaryService');
 const { sendZyncEmail } = require('./mailer');
 const { emit, notify } = require('./notificationService');
 const { checkPin } = require('./securityPin');
@@ -293,7 +293,7 @@ const remove = async (teamId, uid, pin) => {
   if (!deletedCount) throw new RequestError(409, 'The team changed meanwhile. Reload and try again.');
   await User.updateMany({ teamMemberships: String(teamId) }, { $pull: { teamMemberships: String(teamId) } });
   await Activity.deleteMany({ teamId: String(teamId) });
-  if (team.logoId) await deleteCloudinaryAsset(team.logoId);
+  if (team.logoId) await deletePhoto(team.logoId, 'team', teamId);
   await refreshPeople(team.members, uid);
   team.members.forEach((member) => emit(member, 'teams-changed', {}));
 };

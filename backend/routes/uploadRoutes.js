@@ -6,7 +6,7 @@ const Team = require('../models/Team');
 const User = require('../models/User');
 const chatFiles = require('../services/chatFiles');
 const { openChat } = require('../services/chatService');
-const { deleteCloudinaryAsset, uploadImageBuffer } = require('../services/cloudinaryService');
+const { deletePhoto, uploadPhoto } = require('../services/cloudinaryService');
 const { recordActivity } = require('../services/teamActivity');
 const cache = require('../utils/cache');
 const { optimizeImage } = require('../utils/imageOptimizer');
@@ -66,21 +66,21 @@ router.post('/', authMiddleware, accept(FILE_TYPES), handleErrors(async (req, re
 
 const PHOTO_SIZE = 500;
 /** Saves the new photo first. Only when `save` has worked the old one is deleted. */
-const replacePhoto = async (file, folder, name, oldUrl, save) => {
+const replacePhoto = async (file, kind, id, oldUrl, save) => {
   if (!file) throw new RequestError(400, 'No file uploaded');
   const picture = await optimizeImage(file.buffer, PHOTO_SIZE).catch(() => {
     throw new RequestError(400, 'This picture cannot be read. Please choose another one.');
   });
-  const { secure_url: url } = await uploadImageBuffer(picture, folder, `${name}_${Date.now()}`);
+  const { secure_url: url } = await uploadPhoto(picture, kind, id);
   await save(url);
-  if (oldUrl) await deleteCloudinaryAsset(oldUrl);
+  if (oldUrl) await deletePhoto(oldUrl, kind, id);
   return url;
 };
 
 router.post('/profile-photo', authMiddleware, accept(PHOTO_TYPES), handleErrors(async (req, res) => {
   const { uid } = req.user;
   const user = await User.findOne({ uid }).select('photoURL').lean();
-  const photoURL = await replacePhoto(req.file, 'zync-profiles', `profile_${uid}`, user?.photoURL, (url) =>
+  const photoURL = await replacePhoto(req.file, 'user', uid, user?.photoURL, (url) =>
     User.updateOne({ uid }, { $set: { photoURL: url } })
   );
   await cache.invalidate(`user:me:${uid}`);
@@ -94,7 +94,7 @@ router.post('/team-photo/:teamId', authMiddleware, accept(PHOTO_TYPES), handleEr
   if (!team) throw new RequestError(404, 'Team not found');
   if (!canManageTeam(team, uid)) throw new RequestError(403, 'Only the team owner or an admin can change the photo');
 
-  const logoId = await replacePhoto(req.file, 'zync-teams', `team_${teamId}`, team.logoId, (url) =>
+  const logoId = await replacePhoto(req.file, 'team', teamId, team.logoId, (url) =>
     Team.updateOne({ _id: team._id }, { $set: { logoId: url } })
   );
   await recordActivity(teamId, uid, 'photo-changed');

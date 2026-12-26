@@ -11,58 +11,38 @@ if (!process.env.CLOUDINARY_CLOUD_NAME) {
   console.log('[cloudinary] CLOUDINARY_CLOUD_NAME not set — Cloudinary media upload disabled');
 }
 
-/**
- * Extracts the public_id from a Cloudinary URL.
- * @param {string} url - The Cloudinary image URL.
- * @returns {string|null} - The public_id or null if not found.
- */
-const extractPublicId = (url) => {
-  if (!url || !url.includes('cloudinary.com')) return null;
-
-  try {
-
-    const parts = url.split('/');
-    const uploadIndex = parts.indexOf('upload');
-    if (uploadIndex === -1) return null;
-
-    let startIndex = uploadIndex + 1;
-    if (
-      parts[startIndex].startsWith('v') &&
-      !isNaN(parts[startIndex].substring(1))
-    ) {
-      startIndex++;
-    }
-
-    const pathWithExt = parts.slice(startIndex).join('/');
-
-    const lastDotIndex = pathWithExt.lastIndexOf('.');
-    return lastDotIndex !== -1
-      ? pathWithExt.substring(0, lastDotIndex)
-      : pathWithExt;
-  } catch (error) {
-    console.error('Failed to extract public_id from URL:', error);
-    return null;
-  }
+const PLACES = {
+  user: { folder: 'zync-profiles', prefix: 'profile' },
+  team: { folder: 'zync-teams', prefix: 'team' },
 };
 
 /**
- * Deletes an asset from Cloudinary using its URL.
- * @param {string} url - The Cloudinary image URL.
- * @returns {Promise<any>} - Cloudinary deletion result.
+ * The name of a photo at Cloudinary, if it was uploaded for this person or team.
+ * People can write any address into their profile, also that of somebody else's photo.
  */
-const deleteCloudinaryAsset = async (url) => {
-  if (!process.env.CLOUDINARY_CLOUD_NAME) return null;
-  const publicId = extractPublicId(url);
-  if (!publicId) return null;
+const ownPhotoId = (url, kind, id) => {
+  if (typeof url !== 'string' || !URL.canParse(url)) return null;
+  const { hostname, pathname } = new URL(url);
+  if (hostname !== 'res.cloudinary.com') return null;
+  const { folder, prefix } = PLACES[kind];
+  const [place, file = ''] = decodeURIComponent(pathname).split('/').slice(-2);
+  const [name, time, ...more] = file.replace(/\.\w+$/, '').split(`${prefix}_${id}_`);
+  return place === folder && name === '' && /^\d+$/.test(time) && !more.length ? `${folder}/${prefix}_${id}_${time}` : null;
+};
 
+/** Deletes the old photo of a person (`user`) or a `team`. Other pictures are left alone. */
+const deletePhoto = async (url, kind, id) => {
+  if (!process.env.CLOUDINARY_CLOUD_NAME) return;
   try {
-    console.log(`Deleting Cloudinary asset: ${publicId}`);
-    return await cloudinary.uploader.destroy(publicId);
+    const photo = ownPhotoId(url, kind, String(id));
+    if (photo) await cloudinary.uploader.destroy(photo);
   } catch (error) {
     console.error('Cloudinary deletion failed:', error);
-    return null;
   }
 };
+
+const uploadPhoto = (buffer, kind, id) =>
+  uploadImageBuffer(buffer, PLACES[kind].folder, `${PLACES[kind].prefix}_${id}_${Date.now()}`);
 
 /**
  * Uploads an optimized image buffer to Cloudinary using upload_stream.
@@ -91,9 +71,4 @@ const uploadImageBuffer = (buffer, folder, publicId) => {
     uploadStream.end(buffer);
   });
 };
-module.exports = {
-  cloudinary,
-  extractPublicId,
-  deleteCloudinaryAsset,
-  uploadImageBuffer,
-};
+module.exports = { cloudinary, deletePhoto, uploadPhoto };
