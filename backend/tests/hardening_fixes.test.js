@@ -50,7 +50,7 @@ jest.mock('../utils/emailTemplates', () => ({
   getAccountDeletionCodeEmailHtml: jest.fn(() => ''),
   getSupportNotificationTemplate: jest.fn(() => '<html></html>'),
 }));
-jest.mock('../services/cloudinaryService', () => ({ deleteCloudinaryAsset: jest.fn(() => Promise.resolve()) }));
+jest.mock('../services/cloudinaryService', () => ({ deletePhoto: jest.fn(() => Promise.resolve()) }));
 
 const bcrypt = require('bcryptjs');
 const User = jest.requireMock('../models/User');

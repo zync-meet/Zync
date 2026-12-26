@@ -52,7 +52,7 @@ jest.mock('../utils/emailTemplates', () => ({
   getChatRequestEmailHtml: jest.fn(() => ''),
   getAccountDeletionCodeEmailHtml: jest.fn(() => ''),
 }));
-jest.mock('../services/cloudinaryService', () => ({ deleteCloudinaryAsset: jest.fn(async () => {}) }));
+jest.mock('../services/cloudinaryService', () => ({ deletePhoto: jest.fn(async () => {}) }));
 
 const leanChain = (v) => ({ lean: async () => v });
 const AUTH = { Authorization: 'Bearer alice' };

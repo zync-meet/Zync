@@ -56,7 +56,7 @@ jest.mock('../utils/emailTemplates', () => ({
   getAccountDeletionCodeEmailHtml: jest.fn(() => '<html></html>'),
 }));
 jest.mock('../services/cloudinaryService', () => ({
-  deleteCloudinaryAsset: jest.fn(() => Promise.resolve()),
+  deletePhoto: jest.fn(() => Promise.resolve()),
 }));
 
 const userRoutes = require('../routes/userRoutes');
