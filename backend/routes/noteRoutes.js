@@ -268,7 +268,7 @@ router.get('/', verifyToken, async (req, res) => {
     let filter = {};
 
     if (folderId) {
-      const folder = mongoose.isValidObjectId(folderId) ? await Folder.findById(folderId).lean() : null;
+      const folder = mongoose.isValidObjectId(folderId) ? await Folder.findOne({ _id: { $eq: folderId } }).lean() : null;
       if (!folder) {
         return res.status(404).json({ error: 'Folder not found' });
       }

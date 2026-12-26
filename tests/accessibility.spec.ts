@@ -11,7 +11,12 @@ const problemsIn = async (page: Page, where: string, part?: string) => {
   // Moving pictures of the app on the landing page.
   axe.exclude('[data-picture]');
   if (part) { axe.include(part); }
-  const { violations } = await axe.analyze();
+  let { violations } = await axe.analyze();
+  // Something that is still fading in is hard to read for a moment. A real problem is still there later.
+  if (violations.length) {
+    await page.waitForTimeout(2000);
+    ({ violations } = await axe.analyze());
+  }
   return violations.flatMap(({ id, nodes }) => nodes.map(({ target, any, html }) => `${where}: ${id} ${target.join(' ')} ${(any[0]?.message || '').replace(/^Element has insufficient color /, '')} ${html.slice(0, 160)}`));
 };
 
