@@ -305,7 +305,7 @@ type:security:
           - '**/security/**/*'
           - '**/auth/**/*'
           - 'backend/middleware/authMiddleware.js'
-          - 'docs/security/SECURITY.md'
+          - 'SECURITY.md'
 
 # Performance-related changes
 type:performance:

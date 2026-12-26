@@ -113,19 +113,13 @@ router.get('/callback', async (req, res) => {
   try {
     const tokenResponse = await axios.post(
       'https://www.linkedin.com/oauth/v2/accessToken',
-      // LinkedIn's token endpoint expects parameters to be sent as `application/x-www-form-urlencoded` in the `params` object, not in the request body itself for this specific call.
-      null,
-      {
-        params: {
-          grant_type: 'authorization_code',
-          code,
-          redirect_uri: redirectUri,
-          client_id: LINKEDIN_CLIENT_ID,
-        },
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-      }
+      new URLSearchParams({
+        grant_type: 'authorization_code',
+        code: String(code),
+        redirect_uri: redirectUri,
+        client_id: LINKEDIN_CLIENT_ID,
+        client_secret: LINKEDIN_CLIENT_SECRET,
+      })
     );
 
     const accessToken = tokenResponse.data.access_token;

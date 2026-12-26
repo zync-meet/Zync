@@ -12,7 +12,7 @@ This guide explains how to run Zync entirely on your local machine using local D
 | **Redis** | `redis://127.0.0.1:6380` | Docker container (`redis:7-alpine`), cache and session store |
 | **Firebase Auth Emulator** | `127.0.0.1:9099` | Local user authentication (`demo-zync`) |
 | **Zync Backend API** | `http://localhost:5010` | Express REST API, WebSockets, Mongoose |
-| **Zync Frontend (Vite)** | `http://localhost:5311` | React 18 SPA with Tailwind and TanStack Query |
+| **Zync Frontend (Vite)** | `http://localhost:5311` | React SPA with Tailwind and TanStack Query |
 
 ---
 
@@ -20,7 +20,7 @@ This guide explains how to run Zync entirely on your local machine using local D
 
 Ensure you have the following installed on your system:
 - **Docker** and Docker CLI
-- **Node.js** (v18+ or v20+) and **npm**
+- **Node.js** 26 (see `.nvmrc`) and **npm**
 - **Firebase CLI** (`npm install -g firebase-tools` or `npx firebase-tools`)
 
 ---
@@ -115,12 +115,9 @@ npm run dev
 ```
 
 Verify that the console logs clean startup messages:
-- `✅ MongoDB Connected: 127.0.0.1:27018`
 - `[github] GITHUB_APP_ID not set — GitHub App features disabled`
-- `[mailer] GOOGLE_REFRESH_TOKEN not set — Email sending disabled`
 - `[sheets] GOOGLE_SHEETS_CLIENT_EMAIL not set — Google Sheets logging disabled`
 - `[cloudinary] CLOUDINARY_CLOUD_NAME not set — Cloudinary media upload disabled`
-- `[kilo] KILO_CODE_GATEWAY_URL not set — Kilo Code Gateway disabled (using local fallback architecture)`
 - `🚀 Server successfully started on port 5010`
 
 ---
