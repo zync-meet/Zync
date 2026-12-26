@@ -86,7 +86,6 @@ const inspirationRoutes = require('./routes/inspirationRoutes');
 const uploadRoutes = require('./routes/uploadRoutes');
 const webhookRoutes = require('./routes/webhookRoutes');
 const githubRoutes = require('./routes/github');
-const linkRoutes = require('./routes/linkRoutes');
 const githubAppWebhook = require('./routes/githubAppWebhook');
 const noteRoutes = require('./routes/noteRoutes');
 const chatRoutes = require('./routes/chatRoutes');
@@ -139,7 +138,6 @@ app.use('/api', (req, res, next) =>
 
 app.use('/api/projects', projectRoutes);
 app.use('/api/github', githubRoutes);
-app.use('/api/link', linkRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/inspiration', inspirationRoutes);

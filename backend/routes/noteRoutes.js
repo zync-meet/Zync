@@ -278,7 +278,7 @@ router.get('/', verifyToken, async (req, res) => {
       if (!isOwner && !isCollaborator) {
         return res.status(403).json({ error: 'Access denied to this folder' });
       }
-      filter = { folderId: String(folderId) };
+      filter = { folderId: { $eq: folderId } };
     } else {
       const sharedFolders = await Folder.find(
         { collaborators: userId },
