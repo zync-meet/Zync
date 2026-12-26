@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { devices, type Page } from '@playwright/test';
-import { expect, newPerson, openAs, test } from './helpers';
+import { expect, newPerson, openAs, test, type Person } from './helpers';
 import { join, twoPeople } from './people';
 
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -20,16 +20,27 @@ const problemsIn = async (page: Page, where: string, part?: string) => {
   return violations.flatMap(({ id, nodes }) => nodes.map(({ target, any, html }) => `${where}: ${id} ${target.join(' ')} ${(any[0]?.message || '').replace(/^Element has insufficient color /, '')} ${html.slice(0, 160)}`));
 };
 
+/** Pictures from other websites, also on a computer without internet. */
+const showPictures = (page: Page) => page.route(/^https:\/\/(?!127\.0\.0\.1)/, (route) =>
+  route.request().resourceType() === 'image'
+    ? route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" fill="#777"/></svg>' })
+    : route.fallback());
+const addPhoto = (person: Person) =>
+  person.api('PUT', `/users/${person.uid}`, { photoURL: `https://res.cloudinary.com/zync/image/upload/${person.uid}.png` });
+
 const PUBLIC = ['/', '/login', '/signup', '/privacy', '/privacy-policy', '/terms', '/nothing-here'];
 
 for (const colorScheme of ['dark', 'light'] as const) {
   for (const [device, options] of [['computer', {}], ['phone', devices['Pixel 7']]] as const) {
     const look = { ...options, colorScheme, reducedMotion: 'reduce' as const };
-    const useScheme = (page: Page) => page.addInitScript((theme) => localStorage.setItem('theme', theme), colorScheme);
+    const prepare = async (page: Page) => {
+      await showPictures(page);
+      await page.addInitScript((theme) => localStorage.setItem('theme', theme), colorScheme);
+    };
 
     test(`public pages can be used by everyone, ${colorScheme}, ${device}`, async ({ browser }) => {
       const page = await (await browser.newContext(look)).newPage();
-      await useScheme(page);
+      await prepare(page);
       const found: string[] = [];
       for (const path of PUBLIC) {
         await page.goto(path);
@@ -42,6 +53,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
     test(`the app can be used by everyone, ${colorScheme}, ${device}`, async ({ browser }) => {
       test.setTimeout(90_000);
       const { ana, ben } = await twoPeople();
+      if (colorScheme === 'dark') { await Promise.all([ana, ben].map(addPhoto)); }
       const project = await ana.api('POST', '/projects', { name: 'Garden' });
       await join(ana, ben, project);
       const tasks = `/projects/${project.id}/steps/${project.steps[0]._id || project.steps[0].id}/tasks`;
@@ -54,7 +66,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
       const chat = [ana.uid, ben.uid].sort().join('_');
       await ben.api('POST', `/chat/${chat}/messages`, { clientId: crypto.randomUUID(), type: 'text', text: 'Hello Ana' });
 
-      const page = await openAs(browser, ana, '/dashboard', look, useScheme);
+      const page = await openAs(browser, ana, '/dashboard', look, prepare);
       const found: string[] = [];
       const pages = ['', '/workspace', `/workspace/project/${project.id}`, `/workspace/project/${project.id}/architecture`, '/calendar', '/design', '/tasks', '/notes', '/activity', '/people', '/meet', '/settings', '/chat', `/chat?chat=${chat}`];
       for (const path of pages) {
