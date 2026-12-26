@@ -98,11 +98,11 @@ No connection? Keep reading and editing notes and canvases you opened before, ch
 
 ## 🏗️ Architecture & How It Works
 
-Zync is built using enterprise-grade, modern open-source tools:
+Zync is built with modern open-source tools ([how it all fits together](docs/architecture/ARCHITECTURE.md)):
 
-- **Frontend**: A blazing fast Single Page Application built with **React**, **Vite**, and **TailwindCSS**. State is managed via **React Query** and **Jotai**.
+- **Frontend**: A Single Page Application built with **React**, **Vite**, and **TailwindCSS**. **React Query** keeps the answers of the server.
 - **Real-Time Engine**: Built on **Yjs** for conflict-free replicated data types (CRDTs), ensuring all clients stay perfectly in sync. **Socket.IO** handles the bidirectional transport layer.
-- **Backend**: A robust **Node.js/Express** API that handles authentication, REST endpoints, and orchestration.
+- **Backend**: A **Node.js/Express** API.
 - **Database Layer**: **MongoDB** through **Mongoose**. **Redis** passes live updates between servers and holds rate limits and the cache.
 - **AI Engine**: Groq, Kilo Code Gateway and Gemini, tried in turn.
 
@@ -110,9 +110,7 @@ Zync is built using enterprise-grade, modern open-source tools:
 
 ## 🚀 Quick Start (Local Development)
 
-Getting Zync running locally takes less than 30 seconds thanks to our automated workspace hooks.
-
-Setting up Zync locally is completely frictionless. Our `postinstall` hooks handle the backend dependencies automatically.
+You need **Node.js 26**. [LOCAL_DEV.md](docs/LOCAL_DEV.md) shows how to run everything on your computer, without any accounts or keys.
 
 ```bash
 # 1. Clone the repository
@@ -125,6 +123,7 @@ npm install
 # 3. Setup Environment Variables
 cp .env.example .env
 cp backend/.env.example backend/.env
+# Fill in at least MONGO_URI and the Firebase settings
 
 # 4. Start the Application
 npm run dev
@@ -145,7 +144,7 @@ Zync includes out-of-the-box configuration files for one-click deployments:
 - **Database**: MongoDB Atlas. [Set it up, or move from another database](docs/guides/DATABASE.md).
 
 ### Oracle Cloud / Terraform
-For enterprise scale, we provide complete Terraform scripts to provision a highly-available Zync cluster on Oracle Cloud Infrastructure (OCI). See our [Oracle VM Setup Guide](docs/guides/ORACLE_VM_SETUP.md).
+To run the server on a machine of your own at Oracle Cloud, there are Terraform scripts. See the [Oracle VM Setup Guide](docs/guides/ORACLE_VM_SETUP.md).
 
 ---
 
@@ -161,20 +160,11 @@ Zync stands on the shoulders of open-source giants. We extend our deepest gratit
 
 ## 📚 Documentation
 
-Dive deeper into Zync's internals by exploring our comprehensive documentation in the `docs/` folder:
-
-**Architecture & Design**
-- 🏛️ [Master Architecture & System Design](docs/architecture/ARCHITECTURE.md)
-- 🏗️ [Tech Stack Overview](docs/architecture/tech_stack_overview.md)
-- 🧠 [AI Project Architect](docs/architecture/ai_project_architect.md)
-- 🔒 [Security & Auth Architecture](docs/architecture/security_and_auth_architecture.md)
-- ⚡️ [Performance Strategy](docs/architecture/performance_and_caching_strategy.md)
-
-**Guides & Audits**
-- 🚀 [Performance Audit](docs/audit/PERFORMANCE_AUDIT.md)
-- 🐙 [GitHub App and AI Setup](docs/guides/GITHUB_APP_AND_AI_SETUP.md)
-- 🔑 [LinkedIn Login Guide](docs/guides/LINKEDIN_LOGIN_GUIDE.md)
-- ☁️ [Oracle VM Setup](docs/guides/ORACLE_VM_SETUP.md)
+- 🏛️ [How Zync works](docs/architecture/ARCHITECTURE.md)
+- 💻 [Run it on your computer](docs/LOCAL_DEV.md)
+- 🗄️ [Database](docs/guides/DATABASE.md) · [Uptime](docs/guides/UPTIME.md) · [Error reports](docs/guides/ERROR_REPORTS.md)
+- 🐙 [GitHub App and AI setup](docs/guides/GITHUB_APP_AND_AI_SETUP.md)
+- 📚 [All documents](docs/README.md)
 
 ---
 
@@ -210,12 +200,12 @@ Zync is proudly built and maintained by:
 
 We are building a vibrant, open-source community and we'd love for you to join us! Whether you are fixing a typo, optimizing a query, or building a massive new feature, all contributions are celebrated.
 
-1. Read our [Contributing Guide](docs/CONTRIBUTING.md) to understand our workflow.
+1. Read our [Contributing Guide](CONTRIBUTING.md) to understand our workflow.
 2. Review our [Contribution Workflow](docs/guides/contribution_workflow.md).
 3. Check out our [Issues Board](https://github.com/zync-meet/Zync/issues) and look for issues labeled `good first issue`.
 4. Connect with us on [LinkedIn](https://www.linkedin.com/company/zync-meet/), reach out via email at [consolemaster.app@gmail.com](mailto:consolemaster.app@gmail.com), or start a [GitHub Discussion](https://github.com/zync-meet/Zync/discussions) to get help.
 
-See also: [Code of Conduct](docs/CODE_OF_CONDUCT.md) · [Security Policy](SECURITY.md) · [Governance](GOVERNANCE.md) · [Changelog](CHANGELOG.md)
+See also: [Code of Conduct](CODE_OF_CONDUCT.md) · [Security Policy](SECURITY.md) · [Governance](GOVERNANCE.md) · [Changelog](CHANGELOG.md)
 
 ---
 

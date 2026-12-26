@@ -1,44 +1,15 @@
-# 💼 LinkedIn Authentication Integration Guide
+# Login with LinkedIn
 
-## Overview
+The server does the login itself (`backend/routes/linkedinRoutes.js`):
 
-Zync supports enterprise single sign-on (SSO) via LinkedIn. Rather than relying on third-party frontend wrappers or unsupported IDP configurations, Zync implements a secure **OAuth 2.0 Authorization Code Flow** managed directly by the Express backend, bridging authentications into **Firebase Custom Tokens**.
+1. "LinkedIn" on the login page opens `/api/linkedin/auth`, which sends the person to LinkedIn.
+2. LinkedIn sends them back to `/api/linkedin/callback`. The server asks LinkedIn for name and email, and finds or creates the Firebase account.
+3. The server sends them to `/login` with a login for Firebase.
 
----
+## Set it up
 
-## ⚡ Architecture & Authentication Flow
+1. Make an app at [LinkedIn Developers](https://www.linkedin.com/developers/apps) and add "Sign In with LinkedIn using OpenID Connect".
+2. Add the address `https://<your server>/api/linkedin/callback` under "Authorized redirect URLs".
+3. Set `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` and `FRONTEND_URL` on the server.
 
-### 1. Frontend Trigger (`LinkedinSignInButton.tsx`)
-When a user clicks "Sign in with LinkedIn", the client initiates a full-page redirect directly to the backend auth endpoint:
-```javascript
-window.location.href = `${API_BASE_URL}/api/linkedin/auth`;
-```
-
-### 2. Backend Handshake (`backend/routes/linkedinRoutes.js`)
-1. **Authorization Request (`GET /api/linkedin/auth`)**: Redirects the user to LinkedIn's OAuth v2 authorization endpoint requesting `openid profile email` scopes.
-2. **Code Exchange (`GET /api/linkedin/callback`)**:
-   - Intercepts the returned authorization `code`.
-   - Exchanges the code via `axios.post('https://www.linkedin.com/oauth/v2/accessToken')` using `LINKEDIN_CLIENT_ID` and `LINKEDIN_CLIENT_SECRET`.
-3. **Profile Ingestion**: Retrieves profile metadata from `https://api.linkedin.com/v2/userinfo`.
-4. **Firebase Identity Bridging**:
-   - Checks if a user exists in Firebase Admin via `admin.auth().getUserByEmail(email)`.
-   - If not found, provisions a new Firebase account (`admin.auth().createUser`).
-   - Mints a cryptographically secure Firebase Custom Token via `admin.auth().createCustomToken(uid)`.
-5. **Client Handoff**: Redirects back to the frontend login route with the token attached (`/login?customToken=<token>`), allowing the client SDK to immediately authenticate.
-
----
-
-## 🔐 Environment Configuration
-
-Ensure your `backend/.env` contains the required LinkedIn developer credentials:
-```env
-LINKEDIN_CLIENT_ID="your_client_id"
-LINKEDIN_CLIENT_SECRET="your_client_secret"
-FRONTEND_URL="https://your-frontend-domain.com"
-```
-
----
-
-## 🚫 Purged Speculative Documentation
-
-Older versions of this guide incorrectly referenced NextAuth.js v5 and native Firebase OIDC provider IDs (`oidc.linkedin`). Those references were hallucinated consumer tutorials and have been purged to reflect true production codebase execution.
+Without these settings, the login page says that this way is not set up yet.

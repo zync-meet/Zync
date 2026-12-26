@@ -10,6 +10,6 @@
 
 When anything fails, nothing is saved and the person sees the reason.
 
-A new project gets a plan made from its description (`routes/generateProjectRoutes.js`). It is marked as a plan, not as a description of the code.
+A new project gets a plan made from its description ([more](36-project-from-an-idea.md)). It is marked as a plan, not as a description of the code.
 
 The diagram (`src/lib/architecture.ts`) is drawn from the saved architecture. Boxes that a person moved, renamed, added or deleted are kept in that person's browser when the architecture changes.

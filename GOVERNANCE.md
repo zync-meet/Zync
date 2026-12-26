@@ -17,7 +17,7 @@ Maintainers have write access to `main` and can merge approved PRs.
 ## Contribution rights
 
 Contributions are welcome under the
-[Contributor Covenant Code of Conduct](docs/CODE_OF_CONDUCT.md). By submitting
+[Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By submitting
 a PR, you agree to license your contribution under the project's
 [AGPL-3.0](LICENSE) license.
 

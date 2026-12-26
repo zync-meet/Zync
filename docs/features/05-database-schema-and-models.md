@@ -10,7 +10,6 @@ The models are in [`backend/models`](../../backend/models). Each file holds the 
 | `Team` | Members, admins, owner, invite code, requests to join |
 | `Project`, `Step`, `ProjectTask` | A project has steps, and a step has tasks |
 | `TaskComment` | Comments on tasks |
-| `Repository` | GitHub repositories people have connected |
 | `Note`, `Folder` | Notes and canvases, with their live-editing state (`yjsState`), and who may see them |
 | `Meeting` | Meetings and invited people |
 | `Chat`, `Message`, `ChatState` | Chats, messages, and what each person has read |
