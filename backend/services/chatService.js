@@ -200,6 +200,9 @@ const announce = async (chat, message) => {
 };
 const groupKeyFor = (chat, senderId) => `chat:${chat.type === 'direct' ? senderId : chat.chatId}`;
 
+/** The `$type` looks superfluous, but without it MongoDB reads all messages of this person instead of the index. */
+const sentBefore = (senderId, clientId) => ({ senderId, clientId: { $eq: clientId, $type: 'string' } });
+
 const send = async (senderUid, id, input = {}) => {
   const chat = await openChat(senderUid, id);
   const uid = String(senderUid);
@@ -209,7 +212,7 @@ const send = async (senderUid, id, input = {}) => {
   if (chat.type === 'direct') await checkMayWriteTo(uid, chat, type);
 
   const clientId = typeof input.clientId === 'string' && /^[\w-]{8,64}$/.test(input.clientId) ? String(input.clientId) : undefined;
-  const earlier = clientId && (await Message.findOne({ senderId: uid, clientId }).lean());
+  const earlier = clientId && (await Message.findOne(sentBefore(uid, clientId)).lean());
   if (earlier) return toClient(earlier);
 
   const text = cleanText(input.text);
@@ -251,7 +254,7 @@ const send = async (senderUid, id, input = {}) => {
   } catch (error) {
     // The same message arrived twice at the same moment.
     if (error.code !== 11000) throw error;
-    return toClient(await Message.findOne({ senderId: uid, clientId }).lean());
+    return toClient(await Message.findOne(sentBefore(uid, clientId)).lean());
   }
 
   const result = toClient(message);
@@ -384,7 +387,7 @@ const joinProject = async (uid, messageId) => {
   const project = await Project.findOneAndUpdate(
     { _id: message.projectId, ownerUid: message.senderId },
     { $addToSet: { team: uid } },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean();
   if (!project) throw new RequestError(404, 'This project no longer exists');
   await change(chat, message._id, { $set: { inviteUsedAt: new Date() } });

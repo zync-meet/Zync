@@ -35,6 +35,7 @@
     "test:frontend": "vitest run",
     "test:backend": "npm test --prefix backend",
     "test:e2e": "playwright test",
+    "test:load": "node tests/load.cjs",
     "format": "prettier --write \"**/*.{js,jsx,ts,tsx,json,css,scss,md}\"",
     "clean": "rimraf dist dist_electron node_modules coverage",
     "typecheck": "tsc --noEmit"

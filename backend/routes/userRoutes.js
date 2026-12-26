@@ -23,7 +23,6 @@ const {
 } = require('../utils/emailTemplates');
 const { deleteAccount, previewDeletion } = require('../services/accountDeletion');
 const { handleErrors, RequestError } = require('../utils/requestError');
-const { resolveIp } = require('../services/geoService');
 const { relatedUids } = require('../services/peopleService');
 const cache = require('../utils/cache');
 const { byEmail } = require('../utils/findByEmail');
@@ -171,27 +170,6 @@ router.post('/sync', verifyToken, async (req, res) => {
       });
     }
 
-    if (!user.country) {
-      const clientIp =
-        req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip;
-      resolveIp(clientIp)
-        .then((geo) => {
-          if (geo) {
-            User.updateOne(
-              { uid },
-              {
-                $set: {
-                  country: geo.country,
-                  countryCode: geo.countryCode,
-                  city: geo.city,
-                },
-              }
-            ).catch(() => {});
-          }
-        })
-        .catch(() => {});
-    }
-
     const teams = await Team.find({ members: user.uid }).lean();
     const teamInfo = teams.length > 0 ? normalizeDoc(teams[0]) : null;
 
@@ -202,41 +180,6 @@ router.post('/sync', verifyToken, async (req, res) => {
       return res.status(409).json({ message: 'Another account already uses this email address. Please contact support.' });
     }
     console.error('Error syncing user:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-router.get('/detect-location', verifyToken, async (req, res) => {
-  try {
-    const clientIp =
-      req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip;
-    const geo = await resolveIp(clientIp);
-
-    if (!geo) {
-      return res.json({
-        timezone: null,
-        country: null,
-        countryCode: null,
-        city: null,
-      });
-    }
-
-    const uid = req.user.uid;
-    await User.updateOne(
-      { uid },
-      {
-        $set: {
-          country: geo.country,
-          countryCode: geo.countryCode,
-          city: geo.city,
-        },
-      }
-    );
-    cache.invalidate(`user:me:${uid}`);
-
-    res.json(geo);
-  } catch (error) {
-    console.error('Error detecting location:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -501,7 +444,6 @@ const PROFILE_UPDATE_FIELDS = [
   'phoneNumber',
   'country',
   'countryCode',
-  'city',
   'timezone',
 ];
 const PROFILE_FIELD_MAX_LEN = 500;

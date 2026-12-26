@@ -80,11 +80,8 @@ const projectTaskSchema = new mongoose.Schema(
   }
 );
 
-projectTaskSchema.index({ stepId: 1 });
-projectTaskSchema.index({ title: 'text' });
 projectTaskSchema.index({ assignedTo: 1 });
 projectTaskSchema.index({ assignedUserIds: 1 });
-projectTaskSchema.index({ status: 1 });
 projectTaskSchema.index({ stepId: 1, dueDate: 1 });
 projectTaskSchema.index({ githubBranchName: 1 }, { sparse: true }); // webhook branch lookups
 projectTaskSchema.index({ displayId: 1 }, { unique: true, sparse: true });

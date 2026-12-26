@@ -1,4 +1,4 @@
-const { google } = require('googleapis');
+const google = require('@googleapis/gmail');
 const nodemailer = require('nodemailer');
 const { googleClient } = require('./googleMeet');
 

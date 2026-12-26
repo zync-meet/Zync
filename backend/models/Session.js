@@ -25,7 +25,6 @@ const sessionSchema = new mongoose.Schema(
   }
 );
 
-sessionSchema.index({ userId: 1 });
 sessionSchema.index({ userId: 1, date: 1 });
 sessionSchema.index({ userId: 1, startTime: -1 }); // avoids in-memory sort on session lists
 

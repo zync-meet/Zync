@@ -56,7 +56,9 @@ module.exports = (io) => {
       Object.assign(socket.data, { status, since: new Date() });
       await tell(status);
     });
-    socket.on('disconnect', async () => {
+    socket.on('disconnect', async (reason) => {
+      // Everybody is connected again in a moment, and the database is closing.
+      if (reason === 'server shutting down') return;
       const others = await socketsIn(presence, uid);
       // Another tab, maybe on another server, keeps the person online.
       if (others.every((other) => other.id === socket.id)) await tell('offline');

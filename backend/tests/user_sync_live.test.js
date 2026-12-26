@@ -6,7 +6,6 @@ jest.mock('firebase-admin/auth', () => ({
   getAuth: () => ({ verifyIdToken: async (token) => ({ uid: token, email: `${token}@example.com` }) }),
 }));
 jest.mock('../services/mailer', () => ({ sendZyncEmail: jest.fn(async () => {}) }));
-jest.mock('../services/geoService', () => ({ resolveIp: jest.fn(async () => null) }));
 jest.mock('../services/sheetLogger', () => ({ appendRow: jest.fn(async () => {}) }));
 
 const { useLiveDb } = require('./helpers/liveDb');

@@ -26,7 +26,6 @@ export interface UserData {
   timezone?: string | null;
   country?: string | null;
   countryCode?: string | null;
-  city?: string | null;
   [key: string]: any;
 }
 

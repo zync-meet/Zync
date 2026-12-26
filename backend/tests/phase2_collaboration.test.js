@@ -21,7 +21,7 @@ jest.mock('../services/pushNotificationService.js', () => ({ sendPushNotificatio
 
 /** A tiny Google: remembers events per refresh token. */
 const mockGoogle = { calendars: {}, tokens: null, fail: null };
-jest.mock('googleapis', () => {
+jest.mock('@googleapis/calendar', () => {
   class OAuth2 {
     generateAuthUrl(options) { return `https://google.test/?${new URLSearchParams({ ...options, scope: options.scope.join(' ') })}`; }
     async getToken() { return { tokens: mockGoogle.tokens }; }
@@ -30,25 +30,23 @@ jest.mock('googleapis', () => {
   }
   const error = (status, data) => Object.assign(new Error(`google ${status}`), { response: { status, data } });
   return {
-    google: {
-      auth: { OAuth2 },
-      calendar: ({ auth }) => {
-        const store = (mockGoogle.calendars[auth.credentials.refresh_token] ||= new Map());
-        const guard = () => { if (mockGoogle.fail) throw mockGoogle.fail; };
-        return {
-          events: {
-            insert: async ({ requestBody }) => {
-              guard();
-              if (!/^[a-v0-9]{5,1024}$/.test(requestBody.id)) throw error(400);
-              if (store.has(requestBody.id)) throw error(409);
-              store.set(requestBody.id, requestBody);
-            },
-            update: async ({ eventId, requestBody }) => { guard(); store.set(eventId, requestBody); },
-            delete: async ({ eventId }) => { guard(); if (!store.delete(eventId)) throw error(404); },
-            list: async () => { guard(); return { data: { items: [...store.values()] } }; },
+    auth: { OAuth2 },
+    calendar: ({ auth }) => {
+      const store = (mockGoogle.calendars[auth.credentials.refresh_token] ||= new Map());
+      const guard = () => { if (mockGoogle.fail) throw mockGoogle.fail; };
+      return {
+        events: {
+          insert: async ({ requestBody }) => {
+            guard();
+            if (!/^[a-v0-9]{5,1024}$/.test(requestBody.id)) throw error(400);
+            if (store.has(requestBody.id)) throw error(409);
+            store.set(requestBody.id, requestBody);
           },
-        };
-      },
+          update: async ({ eventId, requestBody }) => { guard(); store.set(eventId, requestBody); },
+          delete: async ({ eventId }) => { guard(); if (!store.delete(eventId)) throw error(404); },
+          list: async () => { guard(); return { data: { items: [...store.values()] } }; },
+        },
+      };
     },
   };
 });
