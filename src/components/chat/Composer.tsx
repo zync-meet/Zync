@@ -85,7 +85,7 @@ export function Composer({ replyTo, editing, onCancel, onSend, onSaveEdit, onTyp
   const note = editing ? 'Editing your message' : replyTo ? `Reply to ${replyTo.senderName}: ${messagePreview(replyTo)}` : null;
 
   return (
-    <div className="border-t border-border/10 p-3">
+    <div className="border-t border-border p-3">
       {note && (
         <div className="mb-2 flex items-center gap-2 rounded-lg bg-secondary/40 px-3 py-1.5 text-xs">
           <span className="min-w-0 flex-1 truncate">{note}</span>

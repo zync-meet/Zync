@@ -62,7 +62,7 @@ export function TeamManagement({ team, uid, onMembersChanged }: TeamManagementPr
         <section className="space-y-3" aria-label="Requests to join">
           <h3 className="text-lg font-semibold">Requests to join</h3>
           {pending.map((person: any) => (
-            <div key={person.uid} className="flex flex-wrap items-center gap-3 rounded-xl border border-border/10 bg-card/50 p-3">
+            <div key={person.uid} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card/50 p-3">
               <Avatar className="h-10 w-10">
                 <AvatarImage src={getFullUrl(person.photoURL) || undefined} referrerPolicy="no-referrer" />
                 <AvatarFallback>{getUserInitials(person)}</AvatarFallback>
@@ -86,7 +86,7 @@ export function TeamManagement({ team, uid, onMembersChanged }: TeamManagementPr
             {activity.isLoading ? 'Loading…' : 'Nothing yet. New members, roles and changes to the team show up here.'}
           </p>
         ) : (
-          <ul className="divide-y divide-border/10 rounded-xl border border-border/10 bg-card/50">
+          <ul className="divide-y divide-border/10 rounded-xl border border-border bg-card/50">
             {(showAll ? events : events.slice(0, SHOWN_AT_FIRST)).map((event) => (
               <li key={event.id} className="flex items-baseline justify-between gap-4 px-4 py-2.5 text-sm">
                 <span className="min-w-0 break-words">{describeEvent(event, uid)}</span>

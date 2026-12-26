@@ -51,7 +51,7 @@ export const PinCard = () => {
   );
 
   return (
-    <Card className="bg-card/50 border-border/10 backdrop-blur-xl">
+    <Card className="bg-card/50 border-border backdrop-blur-xl">
       <CardHeader>
         <CardTitle>Security PIN</CardTitle>
         <CardDescription>4 to 6 digits. Zync asks for it before you delete a team or give it to somebody else.</CardDescription>

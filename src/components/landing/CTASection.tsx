@@ -40,7 +40,7 @@ const CTASection = () => {
         <div className="mb-12 md:mb-16 text-center px-4">
           <h2 className="text-4xl sm:text-5xl lg:text-7xl font-bold tracking-tighter text-foreground mb-4 md:mb-6 uppercase leading-[1.1]">
             The Codebase <br />
-            is <span className="text-foreground/50">open.</span>
+            is <span className="text-muted-foreground">open.</span>
           </h2>
         </div>
 

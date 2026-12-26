@@ -41,7 +41,7 @@ export const IssueSync = ({ project, isOwner, onChanged }: { project: any; isOwn
 
   if (!enabled && !isOwner) {return null;}
   return (
-    <section className="rounded-lg border border-border/20 bg-card/50 p-4" aria-label="GitHub Issues">
+    <section className="rounded-lg border border-border bg-card/50 p-4" aria-label="GitHub Issues">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <Label htmlFor="issue-sync" className="text-sm font-semibold">Sync with GitHub Issues</Label>
@@ -62,7 +62,7 @@ export const IssueSync = ({ project, isOwner, onChanged }: { project: any; isOwn
         {isOwner && <Switch id="issue-sync" checked={enabled} disabled={busy} onCheckedChange={toggle} />}
       </div>
       {enabled && project.githubIssueLive === false && (
-        <p className="mt-2 text-xs text-amber-600 dark:text-amber-500">
+        <p className="mt-2 text-xs text-amber-700 dark:text-amber-500">
           GitHub does not send Issue news to Zync yet, so use “Sync now” to see changes made on GitHub. The person who runs this
           Zync server can fix it by turning on the “Issues” event of the GitHub App.
         </p>

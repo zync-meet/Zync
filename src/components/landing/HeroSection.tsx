@@ -1,22 +1,19 @@
-import { useState, useRef, useEffect } from 'react';
+import { Suspense, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useScroll, useTransform, animate } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { ArrowRight } from 'lucide-react';
-import DesktopPreview from '@/components/landing/DesktopPreview';
 import MobilePreview from '@/components/landing/MobilePreview';
 import { SimulatedCursor } from '@/components/landing/SimulatedCursor';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { lazyView } from '@/lib/lazy-view';
+
+// The demo is much larger than the rest of the page, which must not wait for it.
+const DesktopPreview = lazyView(() => import('@/components/landing/DesktopPreview'));
 
 const HeroSection = () => {
   const navigate = useNavigate();
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 768);
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, []);
+  const isMobile = useIsMobile();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
@@ -190,7 +187,7 @@ const HeroSection = () => {
                     });
                   }
                 }}
-                className="h-12 px-8 w-full sm:w-auto rounded-full text-base font-medium bg-surface-glass-regular backdrop-blur-md border border-border/10 hover:bg-surface-glass-thick group active:scale-95 transition-all"
+                className="h-12 px-8 w-full sm:w-auto rounded-full text-base font-medium bg-surface-glass-regular backdrop-blur-md border border-border hover:bg-surface-glass-thick group active:scale-95 transition-all"
               >
                 Explore How It Works
                 <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
@@ -240,12 +237,12 @@ const HeroSection = () => {
                     </div>
                   </div>
                   <div
-                    className="relative rounded-[1.2rem] bg-sidebar border border-border/50 w-full flex-1 overflow-hidden"
+                    className="relative rounded-[1.2rem] bg-sidebar border border-border w-full flex-1 overflow-hidden"
                     style={{
                       boxShadow: 'inset 0 0 0 1px hsl(var(--foreground) / 0.05)',
                     }}
                   >
-                    <DesktopPreview />
+                    <Suspense fallback={null}><DesktopPreview /></Suspense>
                   </div>
                 </div>
               </div>

@@ -25,7 +25,7 @@ interface EditorHeaderProps {
 export const EditorHeader = ({ note, title, status, isEditable, activeUsers, onTitleChange }: EditorHeaderProps) => {
   const created = new Date(note.createdAt);
   return (
-    <div className="mb-8 border-b border-border/10 pb-6">
+    <div className="mb-8 border-b border-border pb-6">
       <div className="mb-6 flex min-h-7 items-center justify-between gap-3 text-xs text-muted-foreground">
         <CollaboratorAvatars activeUsers={activeUsers} maxVisible={5} size="md" />
         <span role="status" className={cn('ml-auto', status === 'failed' && 'text-destructive')}>{isEditable ? SAVE_TEXT[status] : 'Read only'}</span>

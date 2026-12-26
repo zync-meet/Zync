@@ -108,7 +108,7 @@ export const GithubSyncWalkthrough = () => {
   }, [isMobile]);
 
   return (
-    <div className="relative w-full max-w-[420px] bg-secondary/5 border border-border/10 shadow-elevation5 rounded-3xl sm:rounded-[2rem] p-4 sm:p-6 mx-auto flex flex-col justify-center min-h-[300px] sm:min-h-[320px] font-sans overflow-hidden">
+    <div className="relative w-full max-w-[420px] bg-secondary/5 border border-border shadow-elevation5 rounded-3xl sm:rounded-[2rem] p-4 sm:p-6 mx-auto flex flex-col justify-center min-h-[300px] sm:min-h-[320px] font-sans overflow-hidden">
       <SimulatedCursor x={cursorPos.x} y={cursorPos.y} isClicking={isClicking} />
 
       {/* Exact replica of TaskGitSync Component */}
@@ -124,7 +124,7 @@ export const GithubSyncWalkthrough = () => {
         </p>
 
         <div className="flex items-center gap-2">
-          <code className="flex-1 bg-black/5 dark:bg-black/40 backdrop-blur-md px-3 py-2 rounded-xl text-[10px] sm:text-xs font-mono text-foreground truncate border border-border/10 shadow-inner">
+          <code className="flex-1 bg-black/5 dark:bg-black/40 backdrop-blur-md px-3 py-2 rounded-xl text-[10px] sm:text-xs font-mono text-foreground truncate border border-border shadow-inner">
             [ZYNC-COMPLETE #142]
           </code>
           <motion.div animate={isClicking && phase === 'idle' ? { scale: 0.9 } : { scale: 1 }}>

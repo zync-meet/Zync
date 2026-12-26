@@ -88,7 +88,7 @@ export function ChatScreen({ currentUser, users, userStatuses, chatId, onOpenCha
     <div className="flex h-full min-h-0 w-full">
       {(!mobile || !somethingOpen) && (
         <ChatList
-          className={mobile ? 'w-full' : 'w-80 shrink-0 border-r border-border/10'}
+          className={mobile ? 'w-full' : 'w-80 shrink-0 border-r border-border'}
           chats={chats.data || []}
           loading={chats.isLoading && !people.length}
           error={chats.data ? null : chats.error}
@@ -114,7 +114,7 @@ export function ChatScreen({ currentUser, users, userStatuses, chatId, onOpenCha
       {(!mobile || somethingOpen) && (
         <div className="flex min-w-0 flex-1 flex-col">
           {(mobile || chat) && (
-            <header className="flex items-center gap-3 border-b border-border/10 px-3 py-2">
+            <header className="flex items-center gap-3 border-b border-border px-3 py-2">
               {mobile && <Button variant="ghost" size="icon" aria-label="Back to all chats" onClick={() => show({})}><ArrowLeft className="h-5 w-5" /></Button>}
               {chat && (
                 <>

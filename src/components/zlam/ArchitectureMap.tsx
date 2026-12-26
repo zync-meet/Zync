@@ -41,7 +41,7 @@ const NodePalette: React.FC<{ onAddNode: (type: string) => void }> = ({ onAddNod
       {!isExpanded ? (
         <button
           onClick={() => setIsExpanded(true)}
-          className="p-2 bg-surface-glass-regular backdrop-blur-regular rounded-lg border border-border/50 shadow-md hover:bg-secondary/50 transition-colors"
+          className="p-2 bg-surface-glass-regular backdrop-blur-regular rounded-lg border border-border shadow-md hover:bg-secondary/50 transition-colors"
           title="Add components"
         >
           <svg className="w-5 h-5 text-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -49,7 +49,7 @@ const NodePalette: React.FC<{ onAddNode: (type: string) => void }> = ({ onAddNod
           </svg>
         </button>
       ) : (
-        <div className="bg-surface-glass-regular backdrop-blur-regular rounded-xl border border-border/50 shadow-md flex flex-col gap-1 p-2 min-w-[160px]">
+        <div className="bg-surface-glass-regular backdrop-blur-regular rounded-xl border border-border shadow-md flex flex-col gap-1 p-2 min-w-[160px]">
           <div className="flex items-center justify-between mb-1">
             <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Add Node</h3>
             <button
@@ -73,7 +73,7 @@ const NodePalette: React.FC<{ onAddNode: (type: string) => void }> = ({ onAddNod
                 setDragType(item.type);
               }}
               onDragEnd={() => setDragType(null)}
-              className={`flex items-center gap-2 p-2 rounded-lg cursor-grab border border-border/30 transition-colors text-xs ${
+              className={`flex items-center gap-2 p-2 rounded-lg cursor-grab border border-border transition-colors text-xs ${
                 dragType === item.type ? 'bg-primary/10 border-primary/50' : 'bg-background/50 hover:bg-secondary/50'
               }`}
             >
@@ -81,7 +81,7 @@ const NodePalette: React.FC<{ onAddNode: (type: string) => void }> = ({ onAddNod
               <span className="font-medium">{item.label}</span>
             </button>
           ))}
-          <p className="text-[9px] text-muted-foreground mt-1 pt-1 border-t border-border/30">
+          <p className="text-[9px] text-muted-foreground mt-1 pt-1 border-t border-border">
             Click, or drag to the canvas
           </p>
         </div>
@@ -101,7 +101,7 @@ const SelectedNodePanel: React.FC<{
   const data = node.data as any;
 
   return (
-    <div className="w-64 p-3 bg-surface-glass-regular backdrop-blur-regular rounded-xl border border-border/50 shadow-md flex flex-col gap-2 shrink-0 overflow-y-auto">
+    <div className="w-64 p-3 bg-surface-glass-regular backdrop-blur-regular rounded-xl border border-border shadow-md flex flex-col gap-2 shrink-0 overflow-y-auto">
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Edit Node</h3>
         <button onClick={onClose} className="text-muted-foreground hover:text-foreground text-xs p-1">
@@ -113,7 +113,7 @@ const SelectedNodePanel: React.FC<{
       <div className="flex flex-col gap-1.5">
         <label className="text-[9px] text-muted-foreground">Label</label>
         <input
-          className="text-xs bg-background/50 border border-border/50 rounded-lg px-2 py-1 text-foreground"
+          className="text-xs bg-background/50 border border-border rounded-lg px-2 py-1 text-foreground"
           value={data.label || ''}
           onChange={(e) => onUpdate(node.id, { label: e.target.value })}
         />
@@ -121,7 +121,7 @@ const SelectedNodePanel: React.FC<{
       <div className="flex flex-col gap-1.5">
         <label className="text-[9px] text-muted-foreground">Tech Stack</label>
         <input
-          className="text-xs bg-background/50 border border-border/50 rounded-lg px-2 py-1 text-foreground"
+          className="text-xs bg-background/50 border border-border rounded-lg px-2 py-1 text-foreground"
           value={data.techStack || ''}
           onChange={(e) => onUpdate(node.id, { techStack: e.target.value })}
         />
@@ -129,7 +129,7 @@ const SelectedNodePanel: React.FC<{
       <div className="flex flex-col gap-1.5">
         <label className="text-[9px] text-muted-foreground">Status</label>
         <select
-          className="text-xs bg-background/50 border border-border/50 rounded-lg px-2 py-1 text-foreground"
+          className="text-xs bg-background/50 border border-border rounded-lg px-2 py-1 text-foreground"
           value={data.status || ''}
           onChange={(e) => onUpdate(node.id, { status: e.target.value || undefined })}
         >
@@ -139,7 +139,7 @@ const SelectedNodePanel: React.FC<{
           <option value="down">Down</option>
         </select>
       </div>
-      <div className="pt-2 border-t border-border/30 mt-1">
+      <div className="pt-2 border-t border-border mt-1">
         <button
           onClick={() => onDelete(node.id)}
           className="w-full text-xs text-destructive hover:bg-destructive/10 rounded-lg px-2 py-1 transition-colors"
@@ -161,7 +161,7 @@ const EdgePanel: React.FC<{
 
 
   return (
-    <div className="w-56 p-3 bg-surface-glass-regular backdrop-blur-regular rounded-xl border border-border/50 shadow-md flex flex-col gap-2 shrink-0 overflow-y-auto">
+    <div className="w-56 p-3 bg-surface-glass-regular backdrop-blur-regular rounded-xl border border-border shadow-md flex flex-col gap-2 shrink-0 overflow-y-auto">
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Edit Edge</h3>
         <button onClick={onClose} className="text-muted-foreground hover:text-foreground text-xs p-1">
@@ -173,7 +173,7 @@ const EdgePanel: React.FC<{
       <div className="flex flex-col gap-1.5">
         <label className="text-[9px] text-muted-foreground">Label</label>
         <input
-          className="text-xs bg-background/50 border border-border/50 rounded-lg px-2 py-1 text-foreground"
+          className="text-xs bg-background/50 border border-border rounded-lg px-2 py-1 text-foreground"
           value={typeof edge.label === 'string' ? edge.label : ''}
           onChange={(e) => onUpdate(edge.id, { label: e.target.value })}
         />
@@ -186,7 +186,7 @@ const EdgePanel: React.FC<{
         <span className="text-[9px] text-muted-foreground">Target</span>
         <span className="text-xs text-foreground truncate">{edge.target}</span>
       </div>
-      <div className="pt-2 border-t border-border/30 mt-1">
+      <div className="pt-2 border-t border-border mt-1">
         <button
           onClick={() => onDelete(edge.id)}
           className="w-full text-xs text-destructive hover:bg-destructive/10 rounded-lg px-2 py-1 transition-colors"
@@ -202,7 +202,7 @@ const SearchPanel: React.FC<{ value: string; onChange: (v: string) => void }> = 
   const [isExpanded, setIsExpanded] = useState(false);
 
   return (
-    <div className="bg-surface-glass-regular backdrop-blur-regular rounded-lg border border-border/50 shadow-md">
+    <div className="bg-surface-glass-regular backdrop-blur-regular rounded-lg border border-border shadow-md">
       {!isExpanded ? (
         <button
           onClick={() => setIsExpanded(true)}
@@ -220,7 +220,7 @@ const SearchPanel: React.FC<{ value: string; onChange: (v: string) => void }> = 
             placeholder="Search nodes..."
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className="text-xs bg-background/50 border border-border/50 rounded-md px-2 py-1 text-foreground w-40 placeholder:text-muted-foreground"
+            className="text-xs bg-background/50 border border-border rounded-md px-2 py-1 text-foreground w-40 placeholder:text-muted-foreground"
             autoFocus
           />
           <button
@@ -488,7 +488,7 @@ const ArchitectureMap: React.FC<ArchitectureMapProps> = ({ projectId, project, a
 
 
   return (
-    <div className="w-full h-full min-h-[600px] rounded-3xl border border-border/50 bg-transparent overflow-hidden flex relative">
+    <div className="w-full h-full min-h-[600px] rounded-3xl border border-border bg-transparent overflow-hidden flex relative">
       
       {/* Floating Node Palette */}
       <NodePalette onAddNode={handleAddNode} />
@@ -530,7 +530,7 @@ const ArchitectureMap: React.FC<ArchitectureMapProps> = ({ projectId, project, a
       {/* Empty State Overlay */}
       {nodes.length === 0 && !analyzing && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 p-4">
-          <div className="max-w-md w-full bg-surface-glass-regular backdrop-blur-regular rounded-2xl border border-border/50 p-6 shadow-xl text-center pointer-events-auto flex flex-col items-center gap-4">
+          <div className="max-w-md w-full bg-surface-glass-regular backdrop-blur-regular rounded-2xl border border-border p-6 shadow-xl text-center pointer-events-auto flex flex-col items-center gap-4">
             <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary">
               <Sparkles className="w-6 h-6" />
             </div>
@@ -559,7 +559,7 @@ const ArchitectureMap: React.FC<ArchitectureMapProps> = ({ projectId, project, a
       {/* Analyzing Overlay */}
       {analyzing && (
         <div className="absolute inset-0 bg-background/60 backdrop-blur-sm flex items-center justify-center z-50 pointer-events-auto">
-          <div className="flex flex-col items-center gap-3 text-sm text-muted-foreground bg-surface-glass-regular backdrop-blur-regular border border-border/50 p-6 rounded-2xl shadow-xl">
+          <div className="flex flex-col items-center gap-3 text-sm text-muted-foreground bg-surface-glass-regular backdrop-blur-regular border border-border p-6 rounded-2xl shadow-xl">
             <div className="h-8 w-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
             <span className="font-medium text-foreground text-xs">Reading your code. This can take a minute.</span>
           </div>
@@ -595,9 +595,9 @@ const ArchitectureMap: React.FC<ArchitectureMapProps> = ({ projectId, project, a
           proOptions={{ hideAttribution: true }}
         >
           <Background variant={BackgroundVariant.Dots} gap={24} size={1} className="opacity-20" />
-          <Controls className="!bg-surface-glass-regular !backdrop-blur-regular !rounded-xl !border !border-border/50 !shadow-md !gap-1" />
+          <Controls className="!bg-surface-glass-regular !backdrop-blur-regular !rounded-xl !border !border-border !shadow-md !gap-1" />
           <MiniMap
-            className="!bg-surface-glass-regular !backdrop-blur-regular !rounded-xl !border !border-border/50 !shadow-md"
+            className="!bg-surface-glass-regular !backdrop-blur-regular !rounded-xl !border !border-border !shadow-md"
             nodeColor={(node) => {
               const data = node.data as any;
               if (data.type === 'database') {return '#3b82f6';}
@@ -610,17 +610,17 @@ const ArchitectureMap: React.FC<ArchitectureMapProps> = ({ projectId, project, a
             pannable
           />
           <Panel position="top-center">
-            <div className="flex gap-2 bg-surface-glass-regular backdrop-blur-regular rounded-xl border border-border/50 p-2 shadow-md">
+            <div className="flex gap-2 bg-surface-glass-regular backdrop-blur-regular rounded-xl border border-border p-2 shadow-md">
               <button
                 onClick={handleExport}
-                className="px-2 py-1 text-xs bg-background/50 rounded-lg border border-border/30 hover:bg-secondary/50 transition-colors flex items-center gap-1"
+                className="px-2 py-1 text-xs bg-background/50 rounded-lg border border-border hover:bg-secondary/50 transition-colors flex items-center gap-1"
                 title="Export diagram"
               >
                 <Download className="w-3 h-3" />
               </button>
               <button
                 onClick={handleImport}
-                className="px-2 py-1 text-xs bg-background/50 rounded-lg border border-border/30 hover:bg-secondary/50 transition-colors flex items-center gap-1"
+                className="px-2 py-1 text-xs bg-background/50 rounded-lg border border-border hover:bg-secondary/50 transition-colors flex items-center gap-1"
                 title="Import diagram"
               >
                 <Upload className="w-3 h-3" />

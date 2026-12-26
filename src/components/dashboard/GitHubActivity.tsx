@@ -198,7 +198,6 @@ const GitHubActivity = ({
 
   return (
     <div className="w-full space-y-8">
-      {}
       {stats && (
         <Card className="glass-card">
           <CardContent className="pt-6">
@@ -211,7 +210,7 @@ const GitHubActivity = ({
               </Avatar>
               <div className="flex-1">
                 <div className="flex items-center gap-3">
-                  <h1 className="text-2xl font-bold">{stats.name || stats.login}</h1>
+                  <h2 className="text-2xl font-bold">{stats.name || stats.login}</h2>
                   <Badge variant="secondary" className="bg-muted text-foreground">
                     <Github className="h-3 w-3 mr-1" />@{stats.login}
                   </Badge>
@@ -249,7 +248,6 @@ const GitHubActivity = ({
         </Card>
       )}
 
-      {}
       <div className="flex flex-col md:flex-row gap-6">
         <div
           className={`flex-1 glass-card p-4 transition-opacity duration-200 ${isRefreshing ? 'opacity-60 pointer-events-none' : ''}`}
@@ -261,7 +259,6 @@ const GitHubActivity = ({
             blockRadius={2}
             className="w-full"
           >
-            {}
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <ContributionGraphTotalCount className="text-lg font-semibold" />
@@ -285,7 +282,6 @@ const GitHubActivity = ({
               </DropdownMenu>
             </div>
 
-            {}
             <div className="overflow-x-auto">
               <ContributionGraphCalendar>
                 {({ activity, dayIndex, weekIndex }) => (
@@ -299,14 +295,12 @@ const GitHubActivity = ({
               </ContributionGraphCalendar>
             </div>
 
-            {}
             <div className="flex items-center justify-end mt-2 pt-2 text-xs text-muted-foreground">
               <ContributionGraphLegend />
             </div>
           </ContributionGraph>
         </div>
 
-        {}
         <div className="w-full md:w-32 flex flex-col gap-2">
           {availableYears.map((year) => (
             <Button
@@ -323,7 +317,6 @@ const GitHubActivity = ({
         </div>
       </div>
 
-      {}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="glass-card p-6">
           <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
@@ -377,7 +370,6 @@ const GitHubActivity = ({
         </div>
       </div>
 
-      {}
       <Card className="glass-card">
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">

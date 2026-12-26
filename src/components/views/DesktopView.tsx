@@ -410,8 +410,17 @@ const sectionToPath: Record<string, string> = {
         return null;
     }
   };
+  // The demo on the landing page is only a part of that page.
+  const Main = isPreview ? 'div' : 'main';
+  const Title = isPreview ? 'p' : 'h1';
+
   return (
     <div className="h-screen w-full flex flex-col overflow-hidden bg-sidebar">
+      {!isPreview && (
+        <a href="#main-content" className="sr-only z-50 rounded-lg bg-foreground px-4 py-2 text-sm text-background focus:not-sr-only focus:absolute focus:left-2 focus:top-2">
+          Skip to the content
+        </a>
+      )}
       <ConfirmEmailBar />
 
       <div className="relative z-[1] flex min-h-0 flex-1 w-full bg-sidebar overflow-hidden">
@@ -455,7 +464,7 @@ const sectionToPath: Record<string, string> = {
               )}
             </div>
 
-            <div className="flex-1 overflow-y-auto px-2 space-y-1">
+            <nav aria-label="Sections" className="flex-1 overflow-y-auto px-2 space-y-1">
               {/* Create New Project Button */}
               <div className="mb-6 px-1">
                 <Button
@@ -463,6 +472,7 @@ const sectionToPath: Record<string, string> = {
                     'w-full bg-foreground text-background hover:bg-foreground/90 transition-colors font-medium rounded-xl',
                     isCollapsed ? 'px-0 justify-center' : 'justify-start gap-2'
                   )}
+                  aria-label="New Project"
                   onClick={() => navigate('/dashboard/workspace?action=create_project')}
                 >
                   <Plus className="w-5 h-5" />
@@ -478,9 +488,11 @@ const sectionToPath: Record<string, string> = {
                       'w-full rounded-lg transition-all duration-200',
                       item.active
                         ? 'bg-sidebar-accent text-sidebar-foreground'
-                        : 'text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/50',
+                        : 'text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50',
                       isCollapsed ? 'justify-center px-0 py-3' : 'justify-start gap-3 py-2 px-3'
                     )}
+                    aria-current={item.active ? 'page' : undefined}
+                    title={isCollapsed ? item.label : undefined}
                     onClick={() => handleSectionChange(item.label)}
                   >
                     <item.icon
@@ -489,7 +501,7 @@ const sectionToPath: Record<string, string> = {
                         item.active ? 'text-foreground' : 'text-muted-foreground'
                       )}
                     />
-                    {!isCollapsed && <span className="text-sm font-medium">{item.label}</span>}
+                    <span className={isCollapsed ? 'sr-only' : 'text-sm font-medium'}>{item.label}</span>
                     {item.label === 'Chat' && unreadChats > 0 && (
                       <span aria-label={`${unreadChats} unread messages`} className={cn('rounded-full bg-foreground px-1.5 text-[10px] font-semibold leading-5 text-background', !isCollapsed && 'ml-auto')}>
                         {unreadChats > 99 ? '99+' : unreadChats}
@@ -498,15 +510,17 @@ const sectionToPath: Record<string, string> = {
                   </Button>
                 </div>
               ))}
-            </div>
+            </nav>
 
             {/* User Profile / Bottom */}
             <div className="p-4 mt-auto">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <div
+                  <button
+                    type="button"
+                    aria-label="My account"
                     className={cn(
-                      'flex items-center gap-3 p-2 rounded-xl hover:bg-foreground/10 cursor-pointer transition-colors',
+                      'flex w-full items-center gap-3 p-2 rounded-xl text-left hover:bg-foreground/10 cursor-pointer transition-colors',
                       isCollapsed ? 'justify-center' : ''
                     )}
                   >
@@ -530,13 +544,13 @@ const sectionToPath: Record<string, string> = {
                         </p>
                       </div>
                     )}
-                    {!isCollapsed && <MoreHorizontal className="w-4 h-4 text-zinc-500 ml-auto" />}
-                  </div>
+                    {!isCollapsed && <MoreHorizontal className="w-4 h-4 text-muted-foreground ml-auto" />}
+                  </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="end"
                   sideOffset={10}
-                  className="w-56 bg-card/50 backdrop-blur-xl border border-border/10 text-foreground shadow-elevation4 rounded-2xl"
+                  className="w-56 bg-card/50 backdrop-blur-xl border border-border text-foreground shadow-elevation4 rounded-2xl"
                 >
                   <DropdownMenuLabel className="text-muted-foreground font-normal text-xs uppercase tracking-wider">
                     My Account
@@ -559,7 +573,7 @@ const sectionToPath: Record<string, string> = {
                       await signOutAndClearState(auth);
                       navigate('/');
                     }}
-                    className="text-rose-500 focus:text-rose-400 focus:bg-rose-500/10 cursor-pointer py-2"
+                    className="text-destructive focus:text-destructive focus:bg-destructive/10 cursor-pointer py-2"
                   >
                     <LogOut className="mr-2 h-4 w-4" />
                     <span>Sign out</span>
@@ -571,7 +585,7 @@ const sectionToPath: Record<string, string> = {
         </div>
 
         {/* Main Content Panel - The Floating Canvas */}
-        <div className="flex-1 min-w-0 h-full bg-transparent py-2 pr-2 relative z-20 overflow-hidden flex flex-col">
+        <Main id={isPreview ? undefined : 'main-content'} tabIndex={-1} className="flex-1 min-w-0 h-full bg-transparent py-2 pr-2 relative z-20 overflow-hidden flex flex-col outline-none">
           <div className="h-full w-full p-0 bg-transparent flex flex-col min-h-0">
             <div className="h-full w-full bg-background border border-sidebar-border/40 shadow-elevation4 rounded-[32px] overflow-hidden relative flex flex-col">
               {/* Header - Always show for main app content */}
@@ -581,19 +595,20 @@ const sectionToPath: Record<string, string> = {
                     variant="ghost"
                     size="icon"
                     onClick={toggleSidebar}
-                    className="h-9 w-9 rounded-xl border border-border/10 bg-card/40 hover:bg-card text-muted-foreground hover:text-foreground transition-all shrink-0"
+                    className="h-9 w-9 rounded-xl border border-border bg-card/40 hover:bg-card text-muted-foreground hover:text-foreground transition-all shrink-0"
                     title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                    aria-expanded={!isCollapsed}
                   >
                     <PanelLeft className="w-5 h-5" />
                   </Button>
-                  <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
-                    {activeSection !== 'Tasks' && <span>{activeSection}</span>}
-                    
+                  <Title className={cn('text-xl font-bold text-foreground tracking-tight', activeSection === 'Tasks' && 'sr-only')}>{activeSection}</Title>
+                  <div className="flex items-center gap-2 font-bold">
                     {activeSection === 'Tasks' && (
-                      <div className="inline-flex items-center gap-1 bg-card/50 border border-border/10 rounded-xl p-1 backdrop-blur-md">
+                      <div className="inline-flex items-center gap-1 bg-card/50 border border-border rounded-xl p-1 backdrop-blur-md">
                         {(['My Tasks', 'Task Board', 'Assigned Tasks'] as const).map((label) => (
                           <button
                             key={label}
+                            aria-pressed={tasksSubView === label}
                             onClick={() => setTasksSubView(label)}
                             className={cn(
                               'h-8 px-3 text-sm font-medium rounded-lg transition-colors',
@@ -610,11 +625,11 @@ const sectionToPath: Record<string, string> = {
 
                     {showCompactSpinner && (
                       <RefreshCw
-                        className="w-4 h-4 animate-spin text-zinc-400"
+                        className="w-4 h-4 animate-spin text-muted-foreground"
                         aria-label="Switching section"
                       />
                     )}
-                  </h2>
+                  </div>
                 </div>
                 <div className="flex items-center gap-4">
                   {/* Header Actions */}
@@ -622,7 +637,7 @@ const sectionToPath: Record<string, string> = {
                     <button
                       type="button"
                       onClick={() => handleSectionChange('Activity log')}
-                      className="flex items-center gap-2 rounded-full border border-border/10 bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground"
+                      className="flex items-center gap-2 rounded-full border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground"
                     >
                       <Clock className="h-4 w-4" /> {formatDuration(activeToday)} today
                     </button>
@@ -673,12 +688,12 @@ const sectionToPath: Record<string, string> = {
                       {/* Bento grid style liquid glass skeleton */}
                       <div className="flex gap-6 h-[30%]">
                         <motion.div
-                          className="w-2/3 h-full rounded-3xl bg-surface-glass-thin backdrop-blur-md border border-border/5"
+                          className="w-2/3 h-full rounded-3xl bg-surface-glass-thin backdrop-blur-md border border-border"
                           animate={{ opacity: [0.4, 0.8, 0.4] }}
                           transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
                         />
                         <motion.div
-                          className="w-1/3 h-full rounded-3xl bg-surface-glass-thin backdrop-blur-md border border-border/5"
+                          className="w-1/3 h-full rounded-3xl bg-surface-glass-thin backdrop-blur-md border border-border"
                           animate={{ opacity: [0.4, 0.8, 0.4] }}
                           transition={{
                             duration: 1.4,
@@ -690,7 +705,7 @@ const sectionToPath: Record<string, string> = {
                       </div>
                       <div className="flex gap-6 h-[70%]">
                         <motion.div
-                          className="w-1/4 h-full rounded-3xl bg-surface-glass-thin backdrop-blur-md border border-border/5"
+                          className="w-1/4 h-full rounded-3xl bg-surface-glass-thin backdrop-blur-md border border-border"
                           animate={{ opacity: [0.4, 0.8, 0.4] }}
                           transition={{
                             duration: 1.4,
@@ -700,7 +715,7 @@ const sectionToPath: Record<string, string> = {
                           }}
                         />
                         <motion.div
-                          className="w-3/4 h-full rounded-3xl bg-surface-glass-thin backdrop-blur-md border border-border/5"
+                          className="w-3/4 h-full rounded-3xl bg-surface-glass-thin backdrop-blur-md border border-border"
                           animate={{ opacity: [0.4, 0.8, 0.4] }}
                           transition={{
                             duration: 1.4,
@@ -728,7 +743,7 @@ const sectionToPath: Record<string, string> = {
               </div>
             </div>
           </div>
-        </div>
+        </Main>
       </div>
       {!isPreview && <TaskLinkDialog currentUser={currentUser} users={usersList} />}
     </div>

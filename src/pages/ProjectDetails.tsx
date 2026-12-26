@@ -75,7 +75,7 @@ const ProjectDetails = () => {
   const openDialog = (name: typeof dialog) => (open: boolean) => setDialog(open ? name : null);
   return (
     <div className="h-full flex-1 overflow-y-auto">
-      <header className="flex items-start gap-3 border-b border-border/10 px-4 py-4 md:px-6">
+      <header className="flex items-start gap-3 border-b border-border px-4 py-4 md:px-6">
         <Button variant="ghost" size="icon" className="shrink-0" aria-label="Back" onClick={back}><ArrowLeft className="h-5 w-5" /></Button>
         <div className="min-w-0 flex-1">
           <h1 className="break-words text-xl font-semibold md:text-2xl">{project.name}</h1>

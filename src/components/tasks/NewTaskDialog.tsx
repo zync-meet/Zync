@@ -86,7 +86,6 @@ export const NewTaskDialog = ({
               <Label htmlFor="new-task-title" className="text-xs text-muted-foreground">Title</Label>
               <Input
                 id="new-task-title"
-                autoFocus
                 required
                 maxLength={200}
                 placeholder="What needs to be done?"

@@ -297,7 +297,7 @@ const NoteEditorInner: React.FC<
   return (
     <div className={cn('flex flex-col h-full', className)}>
       {notice && (
-        <div role="status" className="px-4 py-2 text-xs text-center bg-amber-500/10 text-amber-700 dark:text-amber-300 border-b border-border/10">
+        <div role="status" className="px-4 py-2 text-xs text-center bg-amber-500/10 text-amber-700 dark:text-amber-300 border-b border-border">
           {notice}
         </div>
       )}
@@ -310,7 +310,7 @@ const NoteEditorInner: React.FC<
       )}
 
       <div className="flex-1 overflow-y-auto bg-transparent scrollbar-thin">
-        <div className="max-w-4xl mx-auto min-h-screen bg-secondary/5 border-x border-border/10 backdrop-blur-md shadow-none">
+        <div className="max-w-4xl mx-auto min-h-screen bg-secondary/5 border-x border-border backdrop-blur-md shadow-none">
           <div className="px-5 py-6 md:px-16 md:py-12">
             <EditorHeader
               note={note}

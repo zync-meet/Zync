@@ -25,7 +25,7 @@
   </p>
 
   <br />
-  <a href="https://zync-meet.vercel.app"><img src="public/workspace-overview.png" width="900" style="border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" alt="Zync AI Workspace Overview" /></a>
+  <a href="https://zync-meet.vercel.app"><img src="docs/images/workspace-overview.webp" width="900" style="border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" alt="Zync AI Workspace Overview" /></a>
 </div>
 
 <br/>
@@ -47,7 +47,7 @@ Write together in a block-based editor and see each other's changes as you type.
 
 <br/>
 <div align="center">
-  <a href="https://zync-meet.vercel.app"><img src="public/notes-editor.png" width="800" style="border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" alt="Zync Real-Time Notes & Editor" /></a>
+  <a href="https://zync-meet.vercel.app"><img src="docs/images/notes-editor.webp" width="800" style="border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" alt="Zync Real-Time Notes & Editor" /></a>
 </div>
 <br/>
 
@@ -71,7 +71,7 @@ Plan work on a drag-and-drop board with owners, due dates, priorities, labels, s
 
 <br/>
 <div align="center">
-  <a href="https://zync-meet.vercel.app"><img src="public/kanban-board.png" width="800" style="border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" alt="Zync Kanban & GitHub Task Board" /></a>
+  <a href="https://zync-meet.vercel.app"><img src="docs/images/kanban-board.webp" width="800" style="border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" alt="Zync Kanban & GitHub Task Board" /></a>
 </div>
 <br/>
 

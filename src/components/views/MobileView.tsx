@@ -159,7 +159,7 @@ const drawerItems = [
           <Button
             key={item.id}
             variant="ghost"
-            className={`w-full justify-start gap-3 h-11 font-medium ${activeTab === item.id ? "bg-card/50 backdrop-blur-sm border border-border/10 text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+            className={`w-full justify-start gap-3 h-11 font-medium ${activeTab === item.id ? "bg-card/50 backdrop-blur-sm border border-border text-foreground" : "text-muted-foreground hover:text-foreground"}`}
             onClick={() => setActiveTab(item.id)}
           >
             <item.icon className="h-5 w-5" />
@@ -172,7 +172,7 @@ const drawerItems = [
           </Button>
         ))}
 
-        <div className="pt-4 border-t border-border/10 mt-4 px-1">
+        <div className="pt-4 border-t border-border mt-4 px-1">
           <Button
             variant="ghost"
             className="w-full justify-start gap-3 h-11 font-medium text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -217,7 +217,7 @@ const drawerItems = [
       rightHeaderAction={<NotificationBell uid={currentUser?.uid} />}
     >
       {userMeError && !me && currentUser && (
-        <div className="p-3 border-b border-border/10 bg-transparent shrink-0">
+        <div className="p-3 border-b border-border bg-transparent shrink-0">
           <Alert className="border border-destructive/20 bg-card/50 backdrop-blur-md text-foreground rounded-xl">
             <WifiOff className="h-4 w-4 text-destructive" />
             <AlertTitle className="text-destructive text-sm">Can&apos;t reach the server</AlertTitle>

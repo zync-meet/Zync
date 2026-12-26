@@ -50,7 +50,7 @@ export const ConfirmEmailBar = () => {
     }
   };
   return (
-    <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-border/20 bg-secondary/40 px-4 py-2 text-xs sm:text-sm">
+    <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-border bg-secondary/40 px-4 py-2 text-xs sm:text-sm">
       <MailWarning className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className="break-words min-w-0">Please confirm your email: open the link we sent to <strong>{user.email}</strong>. Until then, nobody can find you by this address.</span>
       {message ? <span className="text-muted-foreground">{message}</span> : <Button size="sm" variant="outline" className="h-7" disabled={busy} onClick={sendAgain}>Send again</Button>}

@@ -112,7 +112,7 @@ export const ProjectSetupWalkthrough = () => {
       <SimulatedCursor x={cursorPos.x} y={cursorPos.y} isClicking={isClicking} />
 
       {/* Exact replica using real components */}
-      <Card className="bg-secondary/5 border-border/10 shadow-elevation5 rounded-3xl sm:rounded-[2rem] overflow-hidden pointer-events-none">
+      <Card className="bg-secondary/5 border-border shadow-elevation5 rounded-3xl sm:rounded-[2rem] overflow-hidden pointer-events-none">
         <CardHeader className="p-5 sm:p-6">
           <CardTitle className="text-xl sm:text-2xl">Create New Project</CardTitle>
           <CardDescription className="text-xs sm:text-sm">
@@ -128,7 +128,7 @@ export const ProjectSetupWalkthrough = () => {
               placeholder="e.g., E-commerce Platform"
               value="RemoteSync App"
               readOnly
-              className="bg-black/5 dark:bg-black/40 border border-border/10 shadow-inner focus-visible:ring-1 focus-visible:ring-border rounded-xl h-10 sm:h-12 px-3 sm:px-4 text-sm"
+              className="bg-black/5 dark:bg-black/40 border border-border shadow-inner focus-visible:ring-1 focus-visible:ring-border rounded-xl h-10 sm:h-12 px-3 sm:px-4 text-sm"
             />
           </div>
 
@@ -139,7 +139,7 @@ export const ProjectSetupWalkthrough = () => {
             <div className="relative">
               <Textarea
                 placeholder="Describe your project features, goals, and requirements..."
-                className="min-h-[120px] sm:min-h-[150px] resize-none bg-black/5 dark:bg-black/40 border border-border/10 shadow-inner focus-visible:ring-1 focus-visible:ring-border rounded-xl p-3 sm:p-4 relative z-10 text-sm"
+                className="min-h-[120px] sm:min-h-[150px] resize-none bg-black/5 dark:bg-black/40 border border-border shadow-inner focus-visible:ring-1 focus-visible:ring-border rounded-xl p-3 sm:p-4 relative z-10 text-sm"
                 value={text}
                 readOnly
               />
@@ -192,7 +192,7 @@ export const ProjectSetupWalkthrough = () => {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95 }}
-            className="absolute bottom-12 sm:bottom-20 left-1/2 -translate-x-1/2 w-[90%] bg-card border border-border/10 shadow-elevation4 p-3 sm:p-4 rounded-xl flex items-start gap-3 z-20"
+            className="absolute bottom-12 sm:bottom-20 left-1/2 -translate-x-1/2 w-[90%] bg-card border border-border shadow-elevation4 p-3 sm:p-4 rounded-xl flex items-start gap-3 z-20"
           >
             <div className="mt-0.5 shrink-0 bg-task-green/20 p-1.5 rounded-full">
               <Sparkles className="w-4 h-4 text-task-green" />

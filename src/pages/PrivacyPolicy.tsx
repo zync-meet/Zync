@@ -4,14 +4,8 @@ import { Separator } from "@/components/ui/separator";
 
 const PrivacyPolicy = () => {
   return (
-    // What: Main container with minimum full viewport height and theme background.
-    // Why: Ensures the page spans the screen and maintains visual consistency.
     <div className="min-h-screen bg-background flex flex-col">
-      {/* What: The site's top navigation bar.
-          Why: Allows users to navigate to other parts of the site from the policy page. */}
       <Navbar />
-      {/* What: Main content area with padding and constrained maximum width.
-          Why: Provides a clean, readable layout for text-heavy content like a privacy policy. */}
       <main className="flex-1 container mx-auto px-6 pt-32 pb-20 max-w-2xl">
         <div className="space-y-6">
           <div className="space-y-2">
@@ -68,7 +62,7 @@ const PrivacyPolicy = () => {
 
             <div className="pt-8">
               <p className="text-sm text-muted-foreground">
-                Last updated: {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                Last updated: December 25, 2026
               </p>
             </div>
           </div>

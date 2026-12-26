@@ -54,9 +54,9 @@ export const FocusedNotificationsWalkthrough = () => {
   }, []);
 
   return (
-    <div className="relative w-full max-w-sm aspect-[4/3] sm:aspect-[4/3] bg-background/50 backdrop-blur-md rounded-2xl sm:rounded-xl border border-border/10 overflow-hidden shadow-elevation3 mx-auto flex flex-col min-h-[300px] sm:min-h-0">
+    <div className="relative w-full max-w-sm aspect-[4/3] sm:aspect-[4/3] bg-background/50 backdrop-blur-md rounded-2xl sm:rounded-xl border border-border overflow-hidden shadow-elevation3 mx-auto flex flex-col min-h-[300px] sm:min-h-0">
       {/* Top Navbar Simulation (Mirrors DesktopPreview header) */}
-      <div className="h-10 border-b border-border/10 flex items-center justify-between px-3 bg-background/60 backdrop-blur-md relative z-20">
+      <div className="h-10 border-b border-border flex items-center justify-between px-3 bg-background/60 backdrop-blur-md relative z-20">
         <div className="w-16 h-2.5 bg-foreground/10 rounded" />
 
         <motion.div
@@ -80,13 +80,13 @@ export const FocusedNotificationsWalkthrough = () => {
               initial={{ opacity: 0, y: -10, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -5, transition: { duration: 0.15 } }}
-              className="absolute top-2 right-2 w-52 sm:w-56 bg-surface-glass-regular backdrop-blur-regular rounded-xl border border-border/10 p-1.5 z-20"
+              className="absolute top-2 right-2 w-52 sm:w-56 bg-surface-glass-regular backdrop-blur-regular rounded-xl border border-border p-1.5 z-20"
               style={{
                 boxShadow: 'var(--glass-bevel), var(--shadow-elevation3)',
                 transformOrigin: 'top right',
               }}
             >
-              <div className="px-2 py-1.5 mb-1 border-b border-border/10">
+              <div className="px-2 py-1.5 mb-1 border-b border-border">
                 <span className="text-[10px] font-semibold text-foreground/80">Notifications</span>
               </div>
 
@@ -131,7 +131,7 @@ export const FocusedNotificationsWalkthrough = () => {
             <motion.div
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
-              className="absolute inset-y-0 right-0 w-[85%] sm:w-64 bg-background/90 backdrop-blur-xl border-l border-border/10 p-3 sm:p-4 z-10 flex flex-col gap-3 sm:gap-4 shadow-elevation3"
+              className="absolute inset-y-0 right-0 w-[85%] sm:w-64 bg-background/90 backdrop-blur-xl border-l border-border p-3 sm:p-4 z-10 flex flex-col gap-3 sm:gap-4 shadow-elevation3"
             >
               <div className="flex flex-col space-y-3">
                 <div className="flex items-center">
@@ -147,7 +147,7 @@ export const FocusedNotificationsWalkthrough = () => {
                   <div className="flex items-center gap-1.5 text-[8px] text-muted-foreground">
                     <FolderKanban className="w-2.5 h-2.5" />
                     <span className="font-medium">Zync Studio</span>
-                    <span className="text-muted-foreground/50">•</span>
+                    <span className="text-muted-foreground">•</span>
                     <span>Frontend</span>
                   </div>
                 </div>

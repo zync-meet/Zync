@@ -1,17 +1,5 @@
 import Dexie, { type Table } from "dexie";
 
-export interface UserData {
-  id: string;
-  email?: string;
-  [key: string]: any;
-}
-
-export interface ProjectData {
-  id: string;
-  userId: string;
-  [key: string]: any;
-}
-
 /** Something the person did that the server does not have yet. */
 export interface OutboxItem {
   id?: number;
@@ -37,8 +25,6 @@ export interface OutboxItem {
 }
 
 export class ZyncAppDB extends Dexie {
-  userData!: Table<UserData, string>;
-  projectData!: Table<ProjectData, string>;
   outbox!: Table<OutboxItem, number>;
   /** The last answers of the server, for when it cannot be reached. */
   cache!: Table<{ id: string; uid: string; value: unknown }, string>;
@@ -50,6 +36,8 @@ export class ZyncAppDB extends Dexie {
       projectData: "id, userId, updatedAt",
     });
     this.version(2).stores({ outbox: "++id, uid, [uid+scope], [uid+key]", cache: "id, uid" });
+    // Copies of the person and all projects that nothing read.
+    this.version(3).stores({ userData: null, projectData: null });
   }
 }
 

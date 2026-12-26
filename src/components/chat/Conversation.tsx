@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, Clock, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -222,7 +222,7 @@ export function Conversation({ chatId, me, people, inRoom, jumpTo, intro }: Conv
           )}
           <ul aria-label="Messages">
             {layoutMessages(messages).map(({ message, day, first }) => (
-              <div key={message.id} className="contents">
+              <Fragment key={message.id}>
                 {day && <li className="my-4 text-center text-xs text-muted-foreground">{day}</li>}
                 <MessageRow
                   message={message}
@@ -244,7 +244,7 @@ export function Conversation({ chatId, me, people, inRoom, jumpTo, intro }: Conv
                   onJump={jump}
                   onJoinProject={() => joinProject(message)}
                 />
-              </div>
+              </Fragment>
             ))}
             {unsent.map((item) => (
               <li key={item.id} className="mt-1 flex flex-col items-end">

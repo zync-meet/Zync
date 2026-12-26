@@ -46,7 +46,7 @@ export default function SettingsView({ mockMe }: { mockMe?: UserData }) {
     <div className="flex-1 h-full overflow-y-auto bg-transparent p-4 pb-28 md:p-8">
       <Tabs {...tabs} className="mx-auto w-full max-w-4xl space-y-6">
         <div className="w-full overflow-x-auto pb-1 scrollbar-thin">
-          <TabsList className="bg-card/50 backdrop-blur-xl border border-border/10 inline-flex w-max min-w-full sm:min-w-0 whitespace-nowrap">
+          <TabsList className="bg-card/50 backdrop-blur-xl border border-border inline-flex w-max min-w-full sm:min-w-0 whitespace-nowrap">
             {Object.entries(TABS).map(([value, label]) => <TabsTrigger key={value} value={value} className="shrink-0">{label}</TabsTrigger>)}
           </TabsList>
         </div>

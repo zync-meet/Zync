@@ -15,7 +15,7 @@ export function QuickChat({ me, person, online, onOpenFull, onClose }: {
   const chatId = directChatId(me.uid, person.uid);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex items-center gap-2 border-b border-border/10 p-3">
+      <header className="flex items-center gap-2 border-b border-border p-3">
         <PersonAvatar name={person.name} photoURL={person.photoURL} online={online} className="h-8 w-8" />
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{person.name}</span>
         <Button variant="ghost" size="sm" onClick={onOpenFull}>Open full chat</Button>

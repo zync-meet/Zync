@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { GitBranch, CheckCircle2, Sparkles } from "lucide-react";
 import { ProjectSetupWalkthrough } from "./ProjectSetupWalkthrough";
 import { GithubSyncWalkthrough } from "./GithubSyncWalkthrough";
@@ -6,11 +7,15 @@ import { MultiplayerWalkthrough } from "./MultiplayerWalkthrough";
 import { BuiltinChatWalkthrough } from "./BuiltinChatWalkthrough";
 import { FocusedNotificationsWalkthrough } from "./FocusedNotificationsWalkthrough";
 
+/** Moving pictures of the app. Their words change all the time and say nothing that the text does not. */
+const Picture = ({ children }: { children: ReactNode }) => (
+  <div data-picture aria-hidden="true" inert className="contents">{children}</div>
+);
+
 const FeaturesSection = () => {
   return (
     <section id="features" className="py-10 md:py-28 scroll-mt-20 px-4 sm:px-6">
       <div className="container mx-auto px-4">
-        {}
         {/* Everything to ship faster Header & Bento Box Grid (Hidden on mobile) */}
         <div className="hidden md:block mb-20">
           <div className="max-w-2xl mx-auto text-center mb-16">
@@ -42,7 +47,7 @@ const FeaturesSection = () => {
               </div>
               
               <div className="flex-[1.5] w-full flex justify-center lg:justify-end relative z-10 px-4 sm:px-8">
-                 <ProjectSetupWalkthrough />
+                 <Picture><ProjectSetupWalkthrough /></Picture>
               </div>
             </div>
 
@@ -60,18 +65,18 @@ const FeaturesSection = () => {
                 </p>
                 
                 <div className="mt-auto w-full relative z-10 flex justify-center px-4 sm:px-8">
-                   <GithubSyncWalkthrough />
+                   <Picture><GithubSyncWalkthrough /></Picture>
                 </div>
             </div>
           </div>
         </div>
 
         {/* Real-Time Notes */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border/30">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border">
           <div className="order-2 lg:order-1">
             <div className="relative z-10 flex justify-center lg:justify-start">
               <div className="w-full max-w-lg flex justify-center relative px-4 sm:px-8">
-                <MultiplayerWalkthrough />
+                <Picture><MultiplayerWalkthrough /></Picture>
               </div>
             </div>
           </div>
@@ -85,7 +90,7 @@ const FeaturesSection = () => {
             <div className="space-y-2.5">
               {["Conflict-free CRDT editing", "Live cursors & presence", "Slash commands for tasks"].map((item) => (
                 <div key={item} className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-foreground/60 flex-shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                   <span className="text-foreground text-sm">{item}</span>
                 </div>
               ))}
@@ -94,7 +99,7 @@ const FeaturesSection = () => {
         </div>
 
         {/* Smart Calendar */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border/30">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border">
           <div>
             <h3 className="text-2xl md:text-3xl font-bold text-foreground mb-4">
               Smart Calendar
@@ -105,7 +110,7 @@ const FeaturesSection = () => {
             <div className="space-y-2.5">
               {["Weekly schedule view", "Deadline tracking", "Workload visibility"].map((item) => (
                 <div key={item} className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-foreground/60 flex-shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                   <span className="text-foreground text-sm">{item}</span>
                 </div>
               ))}
@@ -113,17 +118,17 @@ const FeaturesSection = () => {
           </div>
           <div className="relative z-10 flex justify-center lg:justify-end">
             <div className="w-full max-w-sm flex justify-center relative px-4 sm:px-8">
-              <SmartCalendarWalkthrough />
+              <Picture><SmartCalendarWalkthrough /></Picture>
             </div>
           </div>
         </div>
 
         {/* Built-in Chat */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border/30">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border">
           <div className="order-2 lg:order-1">
             <div className="relative z-10 flex justify-center lg:justify-start">
               <div className="w-full max-w-sm flex justify-center relative px-4 sm:px-8">
-                <BuiltinChatWalkthrough />
+                <Picture><BuiltinChatWalkthrough /></Picture>
               </div>
             </div>
           </div>
@@ -137,7 +142,7 @@ const FeaturesSection = () => {
             <div className="space-y-2.5">
               {["Contextual threads", "File sharing", "Instant meetings"].map((item) => (
                 <div key={item} className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-foreground/60 flex-shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                   <span className="text-foreground text-sm">{item}</span>
                 </div>
               ))}
@@ -146,7 +151,7 @@ const FeaturesSection = () => {
         </div>
 
         {/* Focused Notifications */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border/30">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border">
           <div>
             <h3 className="text-2xl md:text-3xl font-bold text-foreground mb-4">
               Focused Notifications
@@ -157,7 +162,7 @@ const FeaturesSection = () => {
             <div className="space-y-2.5">
               {["Smart filtering", "Custom triggers", "Actionable alerts"].map((item) => (
                 <div key={item} className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-foreground/60 flex-shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                   <span className="text-foreground text-sm">{item}</span>
                 </div>
               ))}
@@ -165,7 +170,7 @@ const FeaturesSection = () => {
           </div>
           <div className="relative z-10 flex justify-center lg:justify-end">
             <div className="w-full max-w-sm flex justify-center relative px-4 sm:px-8">
-              <FocusedNotificationsWalkthrough />
+              <Picture><FocusedNotificationsWalkthrough /></Picture>
             </div>
           </div>
         </div>

@@ -124,7 +124,7 @@ export function ChatList({
 
   return (
     <div className={cn('flex min-h-0 flex-col', className)}>
-      <div className="space-y-3 border-b border-border/10 p-4">
+      <div className="space-y-3 border-b border-border p-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold tracking-tight">Messages</h2>
           <Button variant="ghost" size="sm" onClick={onNewGroup}><UsersRound className="mr-2 h-4 w-4" /> New group</Button>

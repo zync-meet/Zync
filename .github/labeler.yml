@@ -118,11 +118,6 @@ area:backend-routes:
       - any-glob-to-any-file:
           - 'backend/routes/**/*'
 
-# Backend Controllers
-area:backend-controllers:
-  - changed-files:
-      - any-glob-to-any-file:
-
 # Backend Services
 area:backend-services:
   - changed-files:

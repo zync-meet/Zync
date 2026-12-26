@@ -67,7 +67,7 @@ export const MemberRow = ({ person, team, uid, presence = {}, onChat }: MemberRo
   };
 
   return (
-    <li className="flex items-center gap-3 rounded-xl border border-border/20 bg-card/50 p-3">
+    <li className="flex items-center gap-3 rounded-xl border border-border bg-card/50 p-3">
       <PersonAvatar name={name} photoURL={person.photoURL} online={presence.status === 'online'} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">

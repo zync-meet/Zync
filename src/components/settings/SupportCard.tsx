@@ -29,7 +29,7 @@ export const SupportCard = ({ me }: { me: UserData }) => {
   };
 
   return (
-    <Card className="bg-card/50 border-border/10 backdrop-blur-xl">
+    <Card className="bg-card/50 border-border backdrop-blur-xl">
       <CardHeader>
         <CardTitle>Write to us</CardTitle>
         <CardDescription>A question, a problem or an idea. We answer to {me.email}.</CardDescription>

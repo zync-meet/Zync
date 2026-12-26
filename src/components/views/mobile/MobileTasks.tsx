@@ -64,7 +64,7 @@ const MobileTasks = ({ currentUser, users = [] }: MobileTasksProps) => {
   return (
     <div className="flex flex-col h-full">
       {/* Header with view toggle + pivot selector */}
-      <div className="px-4 py-3 shrink-0 space-y-2 border-b border-border/10">
+      <div className="px-4 py-3 shrink-0 space-y-2 border-b border-border">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">Tasks</h2>
           <div className="flex items-center gap-1 bg-secondary/50 rounded-lg p-0.5">
@@ -123,7 +123,7 @@ const MobileTasks = ({ currentUser, users = [] }: MobileTasksProps) => {
           /* Board View - vertical stacked rows */
           <div className="h-full overflow-y-auto px-4 py-3 space-y-3">
             {TASK_COLUMNS.map(column => (
-              <div key={column} className="rounded-xl border border-border/10 bg-secondary/5 overflow-hidden">
+              <div key={column} className="rounded-xl border border-border bg-secondary/5 overflow-hidden">
                 <button
                   onClick={() => setExpandedColumns(prev => ({ ...prev, [column]: !prev[column] }))}
                   className="w-full flex items-center justify-between px-3 py-2.5 bg-secondary/30"
@@ -145,7 +145,7 @@ const MobileTasks = ({ currentUser, users = [] }: MobileTasksProps) => {
                         <div
                           key={task._id || task.id}
                           onClick={() => setActiveTask(task)}
-                          className="p-2.5 rounded-lg border border-border/10 bg-card/50 active:scale-[0.98] transition-transform cursor-pointer"
+                          className="p-2.5 rounded-lg border border-border bg-card/50 active:scale-[0.98] transition-transform cursor-pointer"
                         >
                           <span className="block text-sm font-medium leading-snug line-clamp-2 mb-1.5">{task.title}</span>
                           <p className="text-[10px] text-muted-foreground truncate mb-2">{[taskKey(task), task.projectName].filter(Boolean).join(' · ')}</p>
@@ -179,7 +179,7 @@ const MobileTasks = ({ currentUser, users = [] }: MobileTasksProps) => {
             <SheetTitle>Filter Tasks</SheetTitle>
             <SheetDescription>Choose how to filter tasks.</SheetDescription>
           </SheetHeader>
-          <div className="px-4 py-3 border-b border-border/10">
+          <div className="px-4 py-3 border-b border-border">
             <h2 className="font-semibold text-lg">Show tasks of</h2>
           </div>
           <div className="p-4 space-y-4">
@@ -195,7 +195,7 @@ const MobileTasks = ({ currentUser, users = [] }: MobileTasksProps) => {
                   onClick={() => setPivotMode(mode)}
                   className={cn(
                     'flex-1 flex flex-col items-center gap-1 p-3 rounded-xl border text-xs transition-colors',
-                    pivotMode === mode ? 'border-foreground/20 bg-secondary/50 text-foreground' : 'border-border/10 text-muted-foreground'
+                    pivotMode === mode ? 'border-foreground/20 bg-secondary/50 text-foreground' : 'border-border text-muted-foreground'
                   )}
                 >
                   <Icon className="w-4 h-4" />

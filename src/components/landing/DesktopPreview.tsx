@@ -170,7 +170,7 @@ const DesignCard = ({ item }: { item: any }) => {
       onClick={(e) => e.preventDefault()}
       className="group relative block break-inside-avoid mb-6 cursor-default"
     >
-      <div className="relative overflow-hidden bg-card/50 backdrop-blur-md border border-border/10 rounded-2xl">
+      <div className="relative overflow-hidden bg-card/50 backdrop-blur-md border border-border rounded-2xl">
         <div
           className={cn(
             'absolute inset-0 bg-secondary/10 flex items-center justify-center z-10 transition-opacity duration-500',
@@ -198,7 +198,7 @@ const DesignCard = ({ item }: { item: any }) => {
           referrerPolicy="no-referrer"
         />
         <div className="absolute inset-0 bg-background/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center backdrop-blur-[2px] z-20">
-          <div className="bg-card/50 backdrop-blur-md border border-border/10 text-foreground px-4 py-2 rounded-full flex items-center gap-2 transform translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300 delay-75">
+          <div className="bg-card/50 backdrop-blur-md border border-border text-foreground px-4 py-2 rounded-full flex items-center gap-2 transform translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300 delay-75">
             <span className="text-xs font-bold uppercase tracking-wider">{item.source}</span>
             <ArrowUpRight className="w-3 h-3" />
           </div>
@@ -393,7 +393,7 @@ const DesktopPreview = () => {
           {[1, 2].map((i) => (
             <Card
               key={i}
-              className="group hover:shadow-lg transition-all duration-200 border border-border/10 shadow-sm hover:border-border/30 bg-card/50"
+              className="group hover:shadow-lg transition-all duration-200 border border-border shadow-sm hover:border-border bg-card/50"
             >
               <CardHeader className="pb-3">
                 <div className="flex justify-between items-start">
@@ -450,14 +450,14 @@ const DesktopPreview = () => {
                 </Button>
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon" aria-label="Tasks"
                   className="text-muted-foreground hover:text-foreground hover:bg-secondary"
                 >
                   <CheckSquare className="w-4 h-4" />
                 </Button>
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon" aria-label="Delete"
                   className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -474,7 +474,7 @@ const DesktopPreview = () => {
     <div className="max-w-7xl mx-auto w-full p-6 md:p-8 space-y-8 h-full flex flex-col overflow-hidden bg-transparent custom-scrollbar">
       <div className="mb-8 flex items-start justify-between shrink-0">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">My Tasks</h1>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">My Tasks</h2>
           <p className="text-sm text-muted-foreground mt-1">
             Your assigned work across all projects
           </p>
@@ -485,13 +485,13 @@ const DesktopPreview = () => {
           <section>
             <div className="flex items-center gap-3 mb-4">
               <h3 className="text-base font-medium text-foreground">Zync Dashboard</h3>
-              <span className="text-[11px] font-medium text-muted-foreground bg-card/50 px-2 py-0.5 rounded-full tabular-nums border border-border/10 backdrop-blur-md">
+              <span className="text-[11px] font-medium text-muted-foreground bg-card/50 px-2 py-0.5 rounded-full tabular-nums border border-border backdrop-blur-md">
                 2
               </span>
               <div className="flex-1 h-px bg-border/40" />
             </div>
             <div className="space-y-3">
-              <div className="bg-card/50 border border-border/10 rounded-2xl p-4 transition-all duration-200 hover:border-border/30 hover:bg-card/80 backdrop-blur-xl">
+              <div className="bg-card/50 border border-border rounded-2xl p-4 transition-all duration-200 hover:border-border hover:bg-card/80 backdrop-blur-xl">
                 <div className="flex items-start gap-3 mb-4">
                   <div className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 bg-sky-500" />
                   <div className="flex-1 min-w-0">
@@ -501,14 +501,14 @@ const DesktopPreview = () => {
                       </h4>
                     </div>
                     <div className="flex items-center gap-2 mt-1.5 text-xs text-muted-foreground flex-wrap">
-                      <span className="px-1.5 py-0.5 rounded bg-card/50 border border-border/10 text-muted-foreground backdrop-blur-sm">
+                      <span className="px-1.5 py-0.5 rounded bg-card/50 border border-border text-muted-foreground backdrop-blur-sm">
                         Frontend
                       </span>
-                      <span className="text-muted-foreground/30">·</span>
+                      <span className="text-muted-foreground">·</span>
                       <span className="px-1.5 py-0.5 rounded text-xs bg-sky-500/20 text-sky-400">
                         Active
                       </span>
-                      <span className="text-muted-foreground/30">·</span>
+                      <span className="text-muted-foreground">·</span>
                       <span className="tabular-nums">Jan 16</span>
                     </div>
                   </div>
@@ -517,21 +517,21 @@ const DesktopPreview = () => {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 gap-2 text-xs border-border/10 bg-card/50 hover:bg-card/80 backdrop-blur-md"
+                    className="h-8 gap-2 text-xs border-border bg-card/50 hover:bg-card/80 backdrop-blur-md"
                   >
                     <Terminal className="w-3.5 h-3.5" /> Git Commands
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 gap-2 text-xs border-border/10 bg-card/50 hover:bg-card/80 backdrop-blur-md"
+                    className="h-8 gap-2 text-xs border-border bg-card/50 hover:bg-card/80 backdrop-blur-md"
                   >
                     <Layout className="w-3.5 h-3.5" /> Architecture
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 gap-2 text-xs border-border/10 bg-card/50 hover:bg-card/80 backdrop-blur-md"
+                    className="h-8 gap-2 text-xs border-border bg-card/50 hover:bg-card/80 backdrop-blur-md"
                   >
                     <Github className="w-3.5 h-3.5" /> Repository
                     <ExternalLink className="w-3 h-3 text-muted-foreground" />
@@ -638,7 +638,7 @@ const DesktopPreview = () => {
   const renderDesign = () => (
     <div className="h-full bg-transparent overflow-y-auto w-full custom-scrollbar">
       <div className="w-full max-w-7xl mx-auto p-6 md:p-8 flex flex-col items-start gap-8">
-        <div className="w-full flex flex-row justify-between items-end gap-6 border-b border-border/10 pb-6">
+        <div className="w-full flex flex-row justify-between items-end gap-6 border-b border-border pb-6">
           <div className="space-y-1">
             <p className="text-muted-foreground text-sm tracking-wide uppercase font-medium">
               Curated Web Design
@@ -647,7 +647,7 @@ const DesktopPreview = () => {
           <form className="w-full md:max-w-xs relative group">
             <Search className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-foreground transition-colors" />
             <input
-              className="w-full bg-transparent border-none outline-none pl-6 pr-2 py-2 text-base placeholder:text-muted-foreground/50 focus:placeholder:text-muted-foreground/30 transition-all font-medium"
+              className="w-full bg-transparent border-none outline-none pl-6 pr-2 py-2 text-base placeholder:text-muted-foreground focus:placeholder:text-muted-foreground transition-all font-medium"
               placeholder="Search..."
               value="web design"
               readOnly
@@ -734,7 +734,7 @@ const DesktopPreview = () => {
           </Badge>
         </div>
       </div>
-      <Card className="flex-1 p-4 shadow-sm border border-border/10 bg-card/50 backdrop-blur-xl rounded-[2rem] overflow-hidden min-h-[600px]">
+      <Card className="flex-1 p-4 shadow-sm border border-border bg-card/50 backdrop-blur-xl rounded-[2rem] overflow-hidden min-h-[600px]">
         <BigCalendar
           localizer={localizer}
           events={mockCalendarEvents}
@@ -771,7 +771,7 @@ const DesktopPreview = () => {
             animate={{ opacity: 1, y: 0, x: '-50%' }}
             exit={{ opacity: 0, y: 10, x: '-50%', scale: 0.95 }}
             transition={{ duration: 0.5, delay: 0.5 }}
-            className="absolute bottom-6 left-1/2 z-[100] px-5 py-2.5 rounded-full bg-surface-glass-thin backdrop-blur-ultra border border-border/10 shadow-[inset_0_1px_0_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] flex items-center gap-3 pointer-events-none"
+            className="absolute bottom-6 left-1/2 z-[100] px-5 py-2.5 rounded-full bg-surface-glass-thin backdrop-blur-ultra border border-border shadow-[inset_0_1px_0_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] flex items-center gap-3 pointer-events-none"
           >
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
@@ -896,12 +896,12 @@ const DesktopPreview = () => {
           </div>
         </div>
       </aside>
-      <main className="flex-1 min-h-0 flex flex-col overflow-hidden bg-background border border-sidebar-border/40 shadow-elevation4 rounded-2xl my-2 mr-2">
-        <header className="h-10 border-b border-border/10 flex items-center justify-end px-4 bg-background/60 backdrop-blur-md">
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-background border border-sidebar-border/40 shadow-elevation4 rounded-2xl my-2 mr-2">
+        <header className="h-10 border-b border-border flex items-center justify-end px-4 bg-background/60 backdrop-blur-md">
           <div className="flex items-center gap-2">
             <Button
               variant="ghost"
-              size="icon"
+              size="icon" aria-label="Notifications"
               className="h-6 w-6 text-muted-foreground hover:text-foreground"
             >
               <Bell className="w-3.5 h-3.5" />
@@ -951,7 +951,7 @@ const DesktopPreview = () => {
             )}
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 };

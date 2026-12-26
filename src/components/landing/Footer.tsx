@@ -30,7 +30,7 @@ const Footer = () => {
   };
 
   return (
-    <footer className="bg-background relative overflow-hidden pt-10 md:pt-32 pb-6 border-t border-border/10 w-full">
+    <footer className="bg-background relative overflow-hidden pt-10 md:pt-32 pb-6 border-t border-border w-full">
       {/* Main Grid Content */}
       <div className="w-full px-4 sm:px-6 md:px-16 lg:px-24 xl:px-32 relative z-10">
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-12 gap-x-6 md:gap-x-8 gap-y-6 md:gap-y-16 mb-12 md:mb-40">
@@ -151,14 +151,14 @@ const Footer = () => {
             >
               Create an account <ArrowRight className="w-3 h-3" />
             </Link>
-            <p className="text-[10px] text-muted-foreground/60 leading-relaxed uppercase tracking-wider font-mono">
+            <p className="text-[10px] text-muted-foreground leading-relaxed uppercase tracking-wider font-mono">
               Open source project by 3 students. <br /> Currently under heavy development.
             </p>
           </div>
         </div>
 
         {/* Bottom Bar */}
-        <div className="flex flex-col md:flex-row justify-between items-center text-[10px] text-muted-foreground font-mono uppercase tracking-widest border-t border-border/10 pt-8 pb-4 text-center md:text-left">
+        <div className="flex flex-col md:flex-row justify-between items-center text-[10px] text-muted-foreground font-mono uppercase tracking-widest border-t border-border pt-8 pb-4 text-center md:text-left">
           <p className="mb-6 md:mb-0">©2026 ZYNC. ALL RIGHTS RESERVED.</p>
 
           <div className="flex flex-wrap justify-center gap-6 md:gap-8 mb-6 md:mb-0">

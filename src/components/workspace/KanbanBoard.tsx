@@ -32,7 +32,7 @@ const TaskCard = ({ task, users, className }: { task: TaskItem; users: any[]; cl
   const assignee = users.find((user) => user.uid === task.assignedTo);
   const name = assignee?.displayName || task.assignedToName || 'Unknown';
   return (
-    <div className={cn('space-y-2 rounded-xl border border-border/20 bg-card p-3 shadow-sm transition-colors hover:border-border/60', className)}>
+    <div className={cn('space-y-2 rounded-xl border border-border bg-card p-3 shadow-sm transition-colors hover:border-border', className)}>
       <div className="flex items-start gap-2">
         <span className="min-w-0 flex-1 break-words text-sm font-medium leading-snug line-clamp-3">{task.title}</span>
         {task.assignedTo && (
@@ -79,7 +79,7 @@ const Column = ({ status, count, onAdd, children }: { status: TaskStatus; count:
   const { setNodeRef, isOver } = useDroppable({ id: status });
   return (
     <section aria-label={status} className="flex h-full min-w-[190px] flex-col gap-3">
-      <div className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-border/10 bg-secondary/10 px-3">
+      <div className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-border bg-secondary/10 px-3">
         <h3 className="truncate text-sm font-semibold">{status}</h3>
         <Badge variant="secondary" className="shrink-0">{count}</Badge>
         {onAdd && (

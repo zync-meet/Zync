@@ -85,7 +85,7 @@ const Navbar = () => {
     <nav 
       className={`fixed left-1/2 -translate-x-1/2 z-50 box-border transition-all duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] border ${
         isPill 
-          ? "top-6 w-[90%] max-w-[896px] rounded-full bg-surface-glass-regular backdrop-blur-thick border-border/50"
+          ? "top-6 w-[90%] max-w-[896px] rounded-full bg-surface-glass-regular backdrop-blur-thick border-border"
           : "top-0 w-[100%] max-w-[3000px] rounded-none bg-background/70 backdrop-blur-md border-transparent border-b-border/30"
       }`}
       style={{
@@ -121,7 +121,6 @@ const Navbar = () => {
             </span>
           </Link>
 
-          {}
           <div className="hidden lg:flex items-center gap-6">
             {navItems.map((item) => (
               <button
@@ -134,45 +133,36 @@ const Navbar = () => {
             ))}
           </div>
 
-          {}
           <div className="hidden lg:flex items-center gap-3">
-            <a href="https://github.com/zync-meet/Zync" target="_blank" rel="noopener noreferrer">
-              <Button variant="outline" size="default" className="gap-2 hidden xl:flex">
+            <Button variant="outline" asChild>
+              <a href="https://github.com/zync-meet/Zync" target="_blank" rel="noopener noreferrer" aria-label="Star on GitHub">
                 <Github className="w-4 h-4" />
-                Star on GitHub
-              </Button>
-              <Button variant="outline" size="icon" className="xl:hidden">
-                <Github className="w-4 h-4" />
-              </Button>
-            </a>
+                <span className="hidden xl:inline">Star on GitHub</span>
+              </a>
+            </Button>
             <ThemeToggle />
             {currentUser ? (
-              <Link to="/dashboard">
-                <Button variant="hero" size="default">
-                  Dashboard
-                </Button>
-              </Link>
+              <Button variant="hero" size="default" asChild>
+                <Link to="/dashboard">Dashboard</Link>
+              </Button>
             ) : (
               <>
-                <Link to="/login">
-                  <Button variant="ghost" size="default">
-                    Log In
-                  </Button>
-                </Link>
-                <Link to="/signup">
-                  <Button variant="hero" size="default">
-                    Sign Up
-                  </Button>
-                </Link>
+                <Button variant="ghost" size="default" asChild>
+                  <Link to="/login">Log In</Link>
+                </Button>
+                <Button variant="hero" size="default" asChild>
+                  <Link to="/signup">Sign Up</Link>
+                </Button>
               </>
             )}
           </div>
 
-          {}
           <div className="flex lg:hidden items-center gap-2">
             <ThemeToggle />
             <button
               className="p-2 text-foreground"
+              aria-label="Menu"
+              aria-expanded={isOpen}
               onClick={() => setIsOpen(!isOpen)}
             >
               {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -180,9 +170,8 @@ const Navbar = () => {
           </div>
         </div>
 
-        {}
         {isOpen && (
-          <div className="lg:hidden py-4 border-t border-border/10 animate-fade-in">
+          <div className="lg:hidden py-4 border-t border-border animate-fade-in">
             <div className="flex flex-col gap-4">
               {navItems.map((item) => (
                 <button
@@ -193,31 +182,25 @@ const Navbar = () => {
                   {item.name}
                 </button>
               ))}
-              <div className="flex flex-col gap-2 pt-4 border-t border-border/10">
-                <a href="https://github.com/zync-meet/Zync" target="_blank" rel="noopener noreferrer" onClick={() => setIsOpen(false)}>
-                  <Button variant="outline" className="w-full justify-center gap-2">
+              <div className="flex flex-col gap-2 pt-4 border-t border-border">
+                <Button variant="outline" className="w-full justify-center gap-2" asChild>
+                  <a href="https://github.com/zync-meet/Zync" target="_blank" rel="noopener noreferrer" onClick={() => setIsOpen(false)}>
                     <Github className="w-4 h-4" />
                     Star on GitHub
-                  </Button>
-                </a>
+                  </a>
+                </Button>
                 {currentUser ? (
-                  <Link to="/dashboard" onClick={() => setIsOpen(false)}>
-                    <Button variant="hero" className="w-full justify-center">
-                      Dashboard
-                    </Button>
-                  </Link>
+                  <Button variant="hero" className="w-full justify-center" asChild>
+                    <Link to="/dashboard" onClick={() => setIsOpen(false)}>Dashboard</Link>
+                  </Button>
                 ) : (
                   <>
-                    <Link to="/login" onClick={() => setIsOpen(false)}>
-                      <Button variant="ghost" className="w-full justify-center">
-                        Log In
-                      </Button>
-                    </Link>
-                    <Link to="/signup" onClick={() => setIsOpen(false)}>
-                      <Button variant="hero" className="w-full justify-center">
-                        Sign Up
-                      </Button>
-                    </Link>
+                    <Button variant="ghost" className="w-full justify-center" asChild>
+                      <Link to="/login" onClick={() => setIsOpen(false)}>Log In</Link>
+                    </Button>
+                    <Button variant="hero" className="w-full justify-center" asChild>
+                      <Link to="/signup" onClick={() => setIsOpen(false)}>Sign Up</Link>
+                    </Button>
                   </>
                 )}
               </div>

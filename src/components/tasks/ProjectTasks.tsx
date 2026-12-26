@@ -56,7 +56,7 @@ export const ProjectTasks = ({ project, users, onAddTask, onChanged }: ProjectTa
         const stepId = step._id || step.id;
         const stepTasks = tasks.filter((task) => task.stepId === stepId);
         return (
-          <section key={stepId} className="rounded-lg border border-border/20 bg-card/50 p-4">
+          <section key={stepId} className="rounded-lg border border-border bg-card/50 p-4">
             <div className="flex items-center gap-2">
               <Badge variant="outline">{index + 1}</Badge>
               <h3 className="font-semibold">{step.title}</h3>

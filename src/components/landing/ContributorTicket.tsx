@@ -155,7 +155,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ type: 'spring', stiffness: 300, damping: 30 }}
           style={{ rotateX, rotateY, transformStyle: 'preserve-3d' }}
-          className="relative w-full rounded-[32px] bg-surface-glass-thin backdrop-blur-thick border border-border/10 shadow-[inset_0_1px_0_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] flex flex-col items-center justify-center px-6 py-10 sm:p-12 min-h-[350px] sm:min-h-[400px] overflow-hidden"
+          className="relative w-full rounded-[32px] bg-surface-glass-thin backdrop-blur-thick border border-border shadow-[inset_0_1px_0_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] flex flex-col items-center justify-center px-6 py-10 sm:p-12 min-h-[350px] sm:min-h-[400px] overflow-hidden"
         >
           {/* Holographic Glare */}
           <motion.div
@@ -204,7 +204,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
             <h3 className="text-2xl sm:text-[28px] font-medium tracking-tight text-foreground leading-none">
               Welcome, {githubUser?.name?.split(' ')[0] || githubUser?.login}.
             </h3>
-            <p className="text-sm sm:text-base text-muted-foreground/80 max-w-[260px] leading-relaxed mt-1">
+            <p className="text-sm sm:text-base text-muted-foreground max-w-[260px] leading-relaxed mt-1">
               Contributor access has been authorized for{' '}
               <span className="text-foreground">{email}</span>.
             </p>
@@ -238,7 +238,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
           {/* Badge Header */}
           <div className="flex justify-between items-center mb-8 border-b border-black/5 dark:border-white/5 pb-4">
             <div className="flex items-center gap-2">
-              <Github className="w-4 h-4 text-foreground/50" />
+              <Github className="w-4 h-4 text-muted-foreground" />
               <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest">
                 Open Source
               </span>
@@ -280,7 +280,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
                   exit={{ opacity: 0 }}
                   className="space-y-2"
                 >
-                  <label className="text-[10px] font-mono text-foreground/60 uppercase tracking-widest">
+                  <label className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest">
                     GitHub Username
                   </label>
                   <div className="relative">
@@ -290,7 +290,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
                       value={githubUsername}
                       onChange={(e) => setGithubUsername(e.target.value)}
                       onKeyDown={handleUsernameKeyDown}
-                      className="w-full h-12 bg-transparent border-b border-black/10 dark:border-white/10 focus:border-black/40 dark:focus:border-white/40 outline-none text-foreground placeholder:text-muted-foreground/30 text-base sm:text-lg transition-colors pb-2"
+                      className="w-full h-12 bg-transparent border-b border-black/10 dark:border-white/10 focus:border-black/40 dark:focus:border-white/40 outline-none text-foreground placeholder:text-muted-foreground text-base sm:text-lg transition-colors pb-2"
                       spellCheck={false}
                       required
                     />
@@ -311,7 +311,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
                     )}
                   </div>
                   {githubError && !isFetchingGithub && githubUsername && (
-                    <p className="text-xs text-red-400 mt-2">{githubError}</p>
+                    <p className="text-xs text-destructive mt-2">{githubError}</p>
                   )}
                 </motion.div>
               )}
@@ -334,7 +334,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
                       placeholder="Email address for invite"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="pl-10 h-11 bg-surface-glass-thin border-border/10 focus-visible:ring-1 focus-visible:ring-foreground/20 text-sm"
+                      className="pl-10 h-11 bg-surface-glass-thin border-border focus-visible:ring-1 focus-visible:ring-foreground/20 text-sm"
                       required
                     />
                   </div>
@@ -354,7 +354,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
                     )}
                   </Button>
                   {submitError && (
-                    <p role="alert" className="text-xs text-red-400">
+                    <p role="alert" className="text-xs text-destructive">
                       {submitError}
                     </p>
                   )}

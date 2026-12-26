@@ -9,8 +9,8 @@ import { cn, getFullUrl } from '@/lib/utils';
 const MAX_FACES = 4;
 
 const STATUS = {
-  live: { label: 'Now', className: 'bg-red-500/10 text-red-600 dark:text-red-400' },
-  scheduled: { label: 'Coming up', className: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
+  live: { label: 'Now', className: 'bg-red-500/10 text-red-700 dark:text-red-400' },
+  scheduled: { label: 'Coming up', className: 'bg-blue-500/10 text-blue-700 dark:text-blue-400' },
   ended: { label: 'Ended', className: 'bg-muted text-muted-foreground' },
   cancelled: { label: 'Cancelled', className: 'bg-muted text-muted-foreground' },
 };
@@ -39,7 +39,7 @@ export const MeetingCard = ({ meeting, users, currentUid, onEdit, onDelete }: Me
   };
 
   return (
-    <article className="flex flex-col gap-3 rounded-2xl border border-border/20 bg-card/50 p-4" aria-label={meeting.title}>
+    <article className="flex flex-col gap-3 rounded-2xl border border-border bg-card/50 p-4" aria-label={meeting.title}>
       <div className="flex items-center justify-between gap-2">
         <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', status.className)}>{status.label}</span>
         <span className="text-right text-xs text-muted-foreground">{formatMeetingTime(meeting.startTime, meeting.endTime)}</span>

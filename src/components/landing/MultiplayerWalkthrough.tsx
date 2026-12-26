@@ -117,7 +117,7 @@ export const MultiplayerWalkthrough = () => {
   }, [isMobile]);
 
   return (
-    <div className="relative w-full max-w-[460px] bg-card/80 backdrop-blur-xl border border-border/10 shadow-elevation5 rounded-2xl flex flex-col font-sans overflow-hidden mx-auto h-[340px] sm:h-[380px]">
+    <div className="relative w-full max-w-[460px] bg-card/80 backdrop-blur-xl border border-border shadow-elevation5 rounded-2xl flex flex-col font-sans overflow-hidden mx-auto h-[340px] sm:h-[380px]">
       {/* Background glow for premium feel */}
       <div className="absolute top-0 inset-x-0 h-24 sm:h-32 bg-gradient-to-b from-foreground/5 to-transparent pointer-events-none" />
 
@@ -145,7 +145,7 @@ export const MultiplayerWalkthrough = () => {
       />
 
       {/* Top Bar */}
-      <div className="h-10 sm:h-12 shrink-0 flex items-center px-4 sm:px-5 border-b border-border/10 bg-secondary/20 relative z-10">
+      <div className="h-10 sm:h-12 shrink-0 flex items-center px-4 sm:px-5 border-b border-border bg-secondary/20 relative z-10">
         <div className="flex items-center gap-1.5 text-[10px] sm:text-xs text-muted-foreground font-medium">
           <span>My Notes</span>
           <ChevronRight size={14} className="text-border/50" />
@@ -169,15 +169,15 @@ export const MultiplayerWalkthrough = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 text-[10px] sm:text-xs text-muted-foreground bg-secondary/30 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md border border-border/10">
+          <div className="flex items-center gap-1.5 text-[10px] sm:text-xs text-muted-foreground bg-secondary/30 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md border border-border">
             <CheckCircle2 size={12} className="text-task-green" />
             <span className="text-task-green font-medium">Saved</span>
           </div>
         </div>
 
-        <h1 className="text-2xl sm:text-[28px] font-bold text-foreground tracking-tight leading-tight mb-3 sm:mb-5">
+        <p className="text-2xl sm:text-[28px] font-bold text-foreground tracking-tight leading-tight mb-3 sm:mb-5">
           Project Specs
-        </h1>
+        </p>
 
         {/* Blocks */}
         <div className="space-y-2 sm:space-y-2.5 text-sm sm:text-[15px] leading-relaxed text-muted-foreground">
@@ -199,18 +199,18 @@ export const MultiplayerWalkthrough = () => {
           {/* Block active by Sarah */}
           <div className="relative py-1 sm:py-1.5 px-2 sm:px-3 border-l-[3px] border-task-purple bg-task-purple/5 rounded-r-md min-h-[32px] sm:min-h-[36px] flex items-center transition-colors">
             {sarahPhase === 'inserted' ? (
-              <span className="inline-flex items-center gap-1 sm:gap-1.5 font-medium text-foreground bg-background border border-border/10 shadow-sm px-1.5 sm:px-2 py-0.5 rounded-md">
+              <span className="inline-flex items-center gap-1 sm:gap-1.5 font-medium text-foreground bg-background border border-border shadow-sm px-1.5 sm:px-2 py-0.5 rounded-md">
                 Implement SSO
                 <span className="text-muted-foreground text-[9px] sm:text-[11px] bg-secondary px-1 sm:px-1.5 py-0.5 rounded font-mono">
                   ENG-88
                 </span>
               </span>
             ) : sarahPhase === 'menu' ? (
-              <span className="text-muted-foreground/80 font-medium bg-secondary/50 px-1 sm:px-1.5 rounded">
+              <span className="text-muted-foreground font-medium bg-secondary/50 px-1 sm:px-1.5 rounded">
                 /task
               </span>
             ) : (
-              <span className="text-muted-foreground/30 opacity-0">...</span>
+              <span className="text-muted-foreground opacity-0">...</span>
             )}
 
             {/* Inline Task Slash Menu Simulation */}
@@ -220,9 +220,9 @@ export const MultiplayerWalkthrough = () => {
                   initial={{ opacity: 0, y: 5 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95 }}
-                  className="absolute top-full left-0 mt-1 sm:mt-1.5 w-48 sm:w-52 bg-card border border-border/10 shadow-elevation4 rounded-xl overflow-hidden z-20"
+                  className="absolute top-full left-0 mt-1 sm:mt-1.5 w-48 sm:w-52 bg-card border border-border shadow-elevation4 rounded-xl overflow-hidden z-20"
                 >
-                  <div className="px-2 sm:px-3 py-1.5 sm:py-2 text-[9px] sm:text-[10px] font-bold text-muted-foreground uppercase tracking-wider border-b border-border/5 bg-secondary/10">
+                  <div className="px-2 sm:px-3 py-1.5 sm:py-2 text-[9px] sm:text-[10px] font-bold text-muted-foreground uppercase tracking-wider border-b border-border bg-secondary/10">
                     Link Task
                   </div>
                   <div className="p-1 sm:p-1.5">

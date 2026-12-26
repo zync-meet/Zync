@@ -16,7 +16,7 @@ const buttonVariants = cva(
         ghost: "text-foreground/80 hover:bg-accent hover:text-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         hero: "bg-foreground text-background hover:bg-foreground/90 shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300",
-        "outline-nav": "border border-border/10 bg-transparent text-foreground hover:bg-secondary/50 transition-colors",
+        "outline-nav": "border border-border bg-transparent text-foreground hover:bg-secondary/50 transition-colors",
       },
       size: {
         default: "h-10 px-4 py-2",

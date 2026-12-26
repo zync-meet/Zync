@@ -104,7 +104,7 @@ export const ProfileCard = ({ me }: { me: UserData }) => {
   };
 
   return (
-    <Card className="bg-card/50 border-border/10 backdrop-blur-xl">
+    <Card className="bg-card/50 border-border backdrop-blur-xl">
       <CardHeader>
         <CardTitle>Personal information</CardTitle>
         <CardDescription>{me.email}</CardDescription>

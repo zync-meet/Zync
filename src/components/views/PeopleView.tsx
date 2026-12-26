@@ -73,7 +73,7 @@ const PeopleView = ({ userStatuses, onChat, onMessages, quickChat, sample }: Peo
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-4 lg:flex-row lg:gap-0 lg:overflow-hidden lg:p-0">
-      <aside className="shrink-0 space-y-6 lg:w-64 lg:overflow-y-auto lg:border-r lg:border-border/20 lg:p-4">
+      <aside className="shrink-0 space-y-6 lg:w-64 lg:overflow-y-auto lg:border-r lg:border-border lg:p-4">
         <section aria-label="Teams">
           <div className="flex gap-2 overflow-x-auto lg:flex-col lg:gap-1">
             {teams.map((item) => (
@@ -103,7 +103,7 @@ const PeopleView = ({ userStatuses, onChat, onMessages, quickChat, sample }: Peo
         />
       </aside>
 
-      <main className="min-w-0 space-y-8 lg:flex-1 lg:overflow-y-auto lg:p-8">
+      <div className="min-w-0 space-y-8 lg:flex-1 lg:overflow-y-auto lg:p-8">
         <div className="flex items-center justify-between gap-4">
           <h1 className="min-w-0 break-words text-2xl font-bold">{team.name}</h1>
           {onMessages && <Button variant="outline" className="shrink-0" onClick={onMessages}><MessageSquare className="mr-2 h-4 w-4" /> Messages</Button>}
@@ -123,9 +123,9 @@ const PeopleView = ({ userStatuses, onChat, onMessages, quickChat, sample }: Peo
           )}
         </section>
         {!sample && <TeamManagement team={team} uid={uid} onMembersChanged={refresh} />}
-      </main>
+      </div>
 
-      <aside className="shrink-0 lg:flex lg:w-80 lg:flex-col lg:border-l lg:border-border/20">
+      <aside className="shrink-0 lg:flex lg:w-80 lg:flex-col lg:border-l lg:border-border">
         {chatWith ? (
           <QuickChat
             me={toPerson({ uid: uid || '', displayName: me?.displayName, photoURL: me?.photoURL })}

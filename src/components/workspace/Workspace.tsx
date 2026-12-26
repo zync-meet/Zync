@@ -21,12 +21,12 @@ const ProjectCard = ({ project }: { project: Project }) => {
   const done = tasks.filter((task) => task.status === 'Done').length;
   const isOwner = project.ownerUid === auth.currentUser?.uid;
   return (
-    <Card className="relative flex flex-col border-border/10 transition-shadow focus-within:ring-2 focus-within:ring-ring hover:shadow-lg">
+    <Card className="relative flex flex-col border-border transition-shadow focus-within:ring-2 focus-within:ring-ring hover:shadow-lg">
       <CardContent className="flex flex-1 flex-col gap-3 p-5">
         <div className="flex items-start gap-2">
           <h3 className="min-w-0 flex-1 text-lg font-semibold">
             {/* The link covers the whole card. */}
-            <Link to={`/dashboard/workspace/project/${project.id}`} className="line-clamp-2 break-words outline-none after:absolute after:inset-0">
+            <Link to={`/dashboard/workspace/project/${project.id}`} className="line-clamp-2 break-words after:absolute after:inset-0">
               {project.name}
             </Link>
           </h3>
@@ -46,7 +46,7 @@ const ProjectCard = ({ project }: { project: Project }) => {
             <p className="flex items-center gap-2">
               <Github className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{project.githubRepoOwner}/{project.githubRepoName}</span>
-              {project.githubDisconnectedAt && <span className="shrink-0 text-amber-600 dark:text-amber-400">Not found on GitHub</span>}
+              {project.githubDisconnectedAt && <span className="shrink-0 text-amber-700 dark:text-amber-400">Not found on GitHub</span>}
             </p>
           )}
           <p>{isOwner ? 'Made' : `${project.owner?.displayName || 'Someone'} made it`} on {format(new Date(project.createdAt), 'MMM d, yyyy')}</p>

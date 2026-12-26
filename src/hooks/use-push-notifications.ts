@@ -1,11 +1,21 @@
 import { useEffect } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
+import { getMessaging, getToken } from 'firebase/messaging';
 import { apiRequest } from '@/lib/api-request';
-import { auth, getToken, messaging } from '@/lib/firebase';
+import app, { auth } from '@/lib/firebase';
 
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY as string | undefined;
 // Built from src/firebase-messaging-sw.js. It shows what arrives while Zync is closed.
 const WORKER_URL = `${import.meta.env.BASE_URL}firebase-messaging-sw.js`;
+
+// Some browsers have no push messages, and say so with an error.
+const messaging = (() => {
+  try {
+    return getMessaging(app);
+  } catch {
+    return null;
+  }
+})();
 
 export const pushAvailable = () =>
   Boolean(messaging && VAPID_KEY) && typeof Notification !== 'undefined' && 'serviceWorker' in navigator;

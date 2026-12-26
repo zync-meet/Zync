@@ -43,7 +43,7 @@ export const NotificationBell = ({ uid }: { uid?: string }) => {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(380px,calc(100vw-1.5rem))] p-0">
-        <div className="flex h-12 items-center justify-between border-b border-border/40 px-4">
+        <div className="flex h-12 items-center justify-between border-b border-border px-4">
           <h2 className="text-sm font-semibold">Notifications</h2>
           {unread > 0 && (
             <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={markAllRead}>

@@ -68,7 +68,7 @@ export const TeamSettings = ({ team, uid }: { team: Team; uid?: string }) => {
       {team.inviteCode && (
         <div>
           <h3 className="mb-1.5 text-sm font-medium text-muted-foreground">Invite code</h3>
-          <div className="flex items-center justify-between rounded-lg border border-border/20 bg-card/50 py-1 pl-3 pr-1">
+          <div className="flex items-center justify-between rounded-lg border border-border bg-card/50 py-1 pl-3 pr-1">
             <code className="font-mono text-lg font-bold tracking-widest">{team.inviteCode}</code>
             <Button variant="ghost" size="icon" aria-label="Copy invite code" onClick={copyCode}><Copy className="h-4 w-4" /></Button>
           </div>

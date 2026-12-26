@@ -90,7 +90,7 @@ const ActivityView = ({ uid, sample }: {
 
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {tiles.map(({ label, value, note }) => (
-            <div key={label} className="flex flex-col justify-between rounded-xl border border-border/20 bg-card/50 p-4">
+            <div key={label} className="flex flex-col justify-between rounded-xl border border-border bg-card/50 p-4">
               <dt className="text-sm text-muted-foreground">{label}</dt>
               <dd className="mt-2 text-2xl font-semibold">{value}{note && <span className="ml-2 text-sm font-normal text-destructive">{note}</span>}</dd>
             </div>
@@ -105,7 +105,7 @@ const ActivityView = ({ uid, sample }: {
         {people.length > 1 && (
           <section className="space-y-3" aria-label="Team">
             <h2 className="font-semibold">Your teams</h2>
-            <div className="overflow-x-auto rounded-xl border border-border/20 bg-card/50">
+            <div className="overflow-x-auto rounded-xl border border-border bg-card/50">
               <table className="w-full text-left text-sm">
                 <thead className="text-xs text-muted-foreground">
                   <tr>{['Person', '7 days', 'Open', 'Late', 'Finished'].map((title, index) => <th key={title} scope="col" className={index ? 'px-3 py-2 text-right font-medium' : 'px-4 py-2 font-medium'}>{title}</th>)}</tr>
@@ -114,7 +114,7 @@ const ActivityView = ({ uid, sample }: {
                   {people.map((one) => {
                     const own = tasks && tasksOf(tasks, one.uid);
                     return (
-                      <tr key={one.uid} className="border-t border-border/20">
+                      <tr key={one.uid} className="border-t border-border">
                         <th scope="row" className="px-4 py-2 font-medium">
                           <span className="flex min-w-0 items-center gap-2">
                             <PersonAvatar name={one.name} photoURL={one.photoURL} className="hidden h-7 w-7 sm:flex" />
@@ -137,7 +137,7 @@ const ActivityView = ({ uid, sample }: {
         <section className="space-y-3" aria-label="What happened">
           <h2 className="font-semibold">What happened</h2>
           {news.length ? (
-            <ul className="divide-y divide-border/20 rounded-xl border border-border/20 bg-card/50">
+            <ul className="divide-y divide-border/20 rounded-xl border border-border bg-card/50">
               {(showAll ? news : news.slice(0, EVENTS_AT_FIRST)).map((event) => (
                 <li key={event.id} className="flex items-baseline justify-between gap-4 px-4 py-3 text-sm">
                   <span className="min-w-0">

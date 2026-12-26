@@ -166,11 +166,10 @@ const FixedToolbar: React.FC<FixedToolbarProps> = ({ editor, className, onLinkTa
         "sticky top-0 z-50",
         "flex items-center gap-0.5 px-4 py-2 overflow-x-auto [&>*]:shrink-0",
         "backdrop-blur-md bg-background/80",
-        "border-b border-border/10",
+        "border-b border-border",
         className
       )}
     >
-      {}
       <ToolbarButton
         icon={<Undo2 size={16} className="text-muted-foreground" />}
         tooltip="Undo (Ctrl+Z)"
@@ -184,7 +183,6 @@ const FixedToolbar: React.FC<FixedToolbarProps> = ({ editor, className, onLinkTa
 
       <ToolbarDivider />
 
-      {}
       <ToolbarButton
         icon={<Bold size={16} className={cn(activeStyles.bold ? "text-foreground" : "text-muted-foreground")} />}
         tooltip="Bold (Ctrl+B)"
@@ -218,7 +216,6 @@ const FixedToolbar: React.FC<FixedToolbarProps> = ({ editor, className, onLinkTa
 
       <ToolbarDivider />
 
-      {}
       <ToolbarButton
         icon={<Heading1 size={16} className={cn(currentBlockType === "heading" ? "text-foreground" : "text-muted-foreground")} />}
         tooltip="Heading 1"
@@ -237,7 +234,6 @@ const FixedToolbar: React.FC<FixedToolbarProps> = ({ editor, className, onLinkTa
 
       <ToolbarDivider />
 
-      {}
       <ToolbarButton
         icon={<List size={16} className={cn(currentBlockType === "bulletListItem" ? "text-foreground" : "text-muted-foreground")} />}
         tooltip="Bullet List"
@@ -257,7 +253,6 @@ const FixedToolbar: React.FC<FixedToolbarProps> = ({ editor, className, onLinkTa
         isActive={currentBlockType === "checkListItem"}
       />
 
-      {}
       {(onLinkTask || onAddTask) && (
         <>
           <ToolbarDivider />

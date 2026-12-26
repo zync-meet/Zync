@@ -114,7 +114,7 @@ export const SuggestTasksDialog = ({ open, onOpenChange, project, onCreated }: S
           <>
             <ul className="space-y-2" aria-label="Suggested tasks">
               {choices.map((choice, index) => (
-                <li key={index} className="flex items-start gap-3 rounded-lg border border-border/40 p-3">
+                <li key={index} className="flex items-start gap-3 rounded-lg border border-border p-3">
                   <Checkbox
                     className="mt-2"
                     checked={choice.picked}
