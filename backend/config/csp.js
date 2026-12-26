@@ -73,7 +73,6 @@ const CSP_DIRECTIVES = {
     // Documented exception: React inline style attributes (see header).
     "'self'",
     "'unsafe-inline'",
-    'https://fonts.googleapis.com',
   ],
   'worker-src': ["'self'", 'blob:'],
   'frame-src': [
@@ -82,7 +81,7 @@ const CSP_DIRECTIVES = {
     'https://*.firebaseapp.com',
     'https://*.google.com',
   ],
-  'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
+  'font-src': ["'self'", 'data:'],
 };
 
 /**
