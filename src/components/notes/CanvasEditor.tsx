@@ -47,7 +47,7 @@ const throttle = <A extends unknown[]>(run: (...args: A) => void, ms: number) =>
   return Object.assign(call, { flush });
 };
 
-const Board = ({ note, user, onUpdate, doc, provider, isEditable, notice }: CanvasEditorProps & LiveNoteView) => {
+const Board = ({ note, onUpdate, doc, provider, isEditable, notice }: Omit<CanvasEditorProps, 'user'> & LiveNoteView) => {
   const { resolvedTheme } = useTheme();
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const [title, setTitle] = useState(note.title);

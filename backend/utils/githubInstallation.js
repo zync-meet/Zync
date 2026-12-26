@@ -72,10 +72,6 @@ const RESOLUTION = {
 const statusOf = (error) =>
   error?.status || error?.response?.status || null;
 
-/**
- * WHAT: Distinguishes an authoritative "this does not exist" from a transient
- * failure. WHY: Only an authoritative 404 may clear a stored installation id.
- */
 const isAuthoritativeMissing = (error) => {
   const status = statusOf(error);
   return status === 404 || status === 410;
@@ -96,10 +92,6 @@ const appRequest = async (path) => {
   });
 };
 
-/**
- * WHAT: Persists a freshly resolved installation id onto the user document.
- * WHY: Keeps the cached copy aligned with GitHub so subsequent calls are fast.
- */
 const persistInstallationId = async (uid, installationId) => {
   const user = await User.findOne({ uid }).select('githubIntegration').lean();
   const existing = user?.githubIntegration || {};
@@ -128,12 +120,6 @@ const persistInstallationId = async (uid, installationId) => {
   await cache.invalidate(reposCacheKey(uid), installationCacheKey(uid)).catch(() => {});
 };
 
-/**
- * WHAT: Confirms a stored installation id still exists on GitHub.
- * WHY: Cheap authoritative check before we trust or discard the cached id.
- *
- * @returns {'valid'|'suspended'|'missing'|'unknown'}
- */
 const verifyInstallationId = async (installationId) => {
   const numeric = Number.parseInt(installationId, 10);
   if (!Number.isFinite(numeric) || numeric <= 0) {
@@ -159,12 +145,6 @@ const verifyInstallationId = async (installationId) => {
   }
 };
 
-/**
- * WHAT: Finds the installation id for a GitHub account by login.
- * WHY: Lets Zync recover an id that was never stored, or was wrongly wiped.
- *
- * @returns {{ id: number|null, authoritativeMissing: boolean }}
- */
 const discoverInstallationId = async (login) => {
   if (!login) {
     return { id: null, authoritativeMissing: false };
@@ -196,16 +176,6 @@ const discoverInstallationId = async (login) => {
   return { id: null, authoritativeMissing: sawAuthoritativeMissing };
 };
 
-/**
- * WHAT: Resolves the effective GitHub App installation id for a Zync user,
- * healing the stored value when it has drifted from GitHub.
- * WHY: Single, trustworthy entry point so no caller ever has to guess whether
- * a failure means "uninstalled" or "GitHub hiccuped".
- *
- * @param {string} uid Zync user id
- * @param {{ forceRefresh?: boolean }} [options]
- * @returns {Promise<{installationId: string|null, reason: string, login: string|null}>}
- */
 const resolveInstallation = async (uid, options = {}) => {
   const { forceRefresh = false } = options;
 
@@ -289,11 +259,6 @@ const resolveInstallation = async (uid, options = {}) => {
   };
 };
 
-/**
- * WHAT: Builds an Octokit client scoped to the user's installation, retrying
- * once with a forced re-resolution if the first attempt is rejected.
- * WHY: Absorbs the stale-cached-token 401s that used to nuke the installation id.
- */
 const getInstallationOctokit = async (uid, options = {}) => {
   const appId = process.env.GITHUB_APP_ID;
   let privateKey = process.env.GITHUB_PRIVATE_KEY || process.env.GITHUB_APP_PRIVATE_KEY;
@@ -344,11 +309,6 @@ const getInstallationOctokit = async (uid, options = {}) => {
   }
 };
 
-/**
- * WHAT: Clears every cached artifact derived from the installation.
- * WHY: Called after repo create/delete and installation webhooks so the next
- * read reflects reality instead of a 5-minute-old snapshot.
- */
 const invalidateInstallationCaches = async (uid) => {
   if (!uid) {
     return;

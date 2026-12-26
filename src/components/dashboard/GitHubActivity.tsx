@@ -26,7 +26,8 @@ import {
 } from '@/components/kibo-ui/contribution-graph';
 import { eachDayOfInterval, formatISO } from 'date-fns';
 import { Users, GitFork, Star, GitCommit, GitPullRequest, Clock, ExternalLink, AlertCircle, ChevronDown, BookMarked, LogOut } from 'lucide-react';
-import { Github } from '@/components/ui/GithubIcon';;
+import { Github } from '@/components/ui/GithubIcon';
+;
 
 import { useGitHubStats, useGitHubEvents, useGitHubContributions } from '@/hooks/useGitHubData';
 import { useQueryClient } from '@tanstack/react-query';
@@ -129,10 +130,6 @@ const GitHubActivity = ({
 
   const yearStart = new Date(selectedYear, 0, 1);
   const yearEnd = new Date(selectedYear, 11, 31);
-
-  const today = new Date();
-  const isCurrentYear = selectedYear === today.getFullYear();
-  const end = isCurrentYear ? today : yearEnd;
 
   const days = eachDayOfInterval({
     start: yearStart,

@@ -1,78 +1,3 @@
-/**
- * @fileoverview MultiplayerWalkthrough.tsx
- * @module MultiplayerWalkthrough
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Client-Side Presentation & Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SimulatedCursor } from './SimulatedCursor';
@@ -81,7 +6,6 @@ import { ChevronRight, CheckCircle2 } from 'lucide-react';
 export const MultiplayerWalkthrough = () => {
   const [alexPhase, setAlexPhase] = useState('idle');
   const [alexPos, setAlexPos] = useState({ x: '-20%', y: '40%' });
-  const [alexClicking, setAlexClicking] = useState(false);
   const [alexText, setAlexText] = useState('');
 
   const [sarahPhase, setSarahPhase] = useState('idle');
@@ -89,7 +13,6 @@ export const MultiplayerWalkthrough = () => {
   const [sarahClicking, setSarahClicking] = useState(false);
   const [showTaskMenu, setShowTaskMenu] = useState(false);
 
-  const [mikePhase, setMikePhase] = useState('idle');
   const [mikePos, setMikePos] = useState({ x: '50%', y: '120%' });
 
   const [isMobile, setIsMobile] = useState(false);
@@ -109,18 +32,15 @@ export const MultiplayerWalkthrough = () => {
         return;
       }
 
-
       setAlexPhase('idle');
       setAlexText('');
       setAlexPos({ x: '-40%', y: '40%' });
       setSarahPhase('idle');
       setSarahPos({ x: '120%', y: '60%' });
       setShowTaskMenu(false);
-      setMikePhase('idle');
       setMikePos({ x: '50%', y: '120%' });
 
       await new Promise((r) => setTimeout(r, 1200));
-
 
       if (!isActive) {
         return;
@@ -128,12 +48,10 @@ export const MultiplayerWalkthrough = () => {
       setAlexPos({ x: isMobile ? '10%' : '13%', y: isMobile ? '63%' : '69%' });
       setAlexPhase('typing');
 
-
       setSarahPos({ x: isMobile ? '10%' : '13%', y: isMobile ? '74%' : '81%' });
       setMikePos({ x: isMobile ? '65%' : '60%', y: isMobile ? '88%' : '94%' });
 
       await new Promise((r) => setTimeout(r, 800));
-
 
       if (!isActive) {
         return;
@@ -151,7 +69,6 @@ export const MultiplayerWalkthrough = () => {
 
       await new Promise((r) => setTimeout(r, 400));
 
-
       if (!isActive) {
         return;
       }
@@ -162,7 +79,6 @@ export const MultiplayerWalkthrough = () => {
       setShowTaskMenu(true);
 
       await new Promise((r) => setTimeout(r, 700));
-
 
       if (!isActive) {
         return;
@@ -179,12 +95,10 @@ export const MultiplayerWalkthrough = () => {
       setShowTaskMenu(false);
       setSarahPhase('inserted');
 
-
       setSarahPos({ x: isMobile ? '80%' : '73%', y: isMobile ? '74%' : '79%' });
       setAlexPos({ x: isMobile ? '85%' : '77%', y: isMobile ? '63%' : '69%' });
 
       await new Promise((r) => setTimeout(r, 2000));
-
 
       setAlexPos({ x: '-40%', y: '40%' });
       setSarahPos({ x: '120%', y: '60%' });
@@ -211,7 +125,7 @@ export const MultiplayerWalkthrough = () => {
       <SimulatedCursor
         x={alexPos.x}
         y={alexPos.y}
-        isClicking={alexClicking}
+        isClicking={false}
         name="Alex"
         color="hsl(var(--task-green))"
       />

@@ -122,7 +122,6 @@ area:backend-routes:
 area:backend-controllers:
   - changed-files:
       - any-glob-to-any-file:
-          - 'backend/controllers/**/*'
 
 # Backend Services
 area:backend-services:

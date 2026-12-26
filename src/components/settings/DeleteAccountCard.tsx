@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from 'sonner';
 import { apiRequest } from '@/lib/api-request';
 import { forgetPerson } from '@/lib/outbox';
 import { signOutAndClearState } from '@/lib/auth-signout';
@@ -46,7 +46,6 @@ const consequences = ({ projects, teams, notes, sharedNotes, meetings }: Preview
 };
 
 export function DeleteAccountCard() {
-  const { toast } = useToast();
   const [asked, setAsked] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState('');
@@ -64,7 +63,7 @@ export function DeleteAccountCard() {
     try {
       await action();
     } catch (error) {
-      toast({ title: 'That did not work', description: (error as Error).message, variant: 'destructive' });
+      toast.error('That did not work', { description: (error as Error).message });
     } finally {
       setBusy(false);
     }
@@ -75,7 +74,7 @@ export function DeleteAccountCard() {
       setCode('');
       await apiRequest('/api/users/delete/request', { method: 'POST', body: {} });
       setCodeSent(true);
-      toast({ title: 'Code sent', description: 'Look in your email for the 6-digit code.' });
+      toast.success('Code sent', { description: 'Look in your email for the 6-digit code.' });
     });
 
   const confirm = () =>

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from 'sonner';
 import { apiRequest } from '@/lib/api-request';
 import { canManage, describeEvent, type TeamEvent } from '@/lib/teams';
 import { getFullUrl, getUserInitials } from '@/lib/utils';
@@ -19,7 +19,6 @@ interface TeamManagementProps {
 
 /** Join requests and the latest activity. Shows nothing to ordinary members. */
 export function TeamManagement({ team, uid, onMembersChanged }: TeamManagementProps) {
-  const { toast } = useToast();
   const queryClient = useQueryClient();
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -44,9 +43,9 @@ export function TeamManagement({ team, uid, onMembersChanged }: TeamManagementPr
     setBusy(true);
     try {
       await apiRequest(`/api/teams/${team.id}/${accept ? 'accept' : 'reject'}-member`, { method: 'POST', body: { userId: person.uid } });
-      toast({ description: accept ? `${person.displayName} is now in the team.` : `The request of ${person.displayName} was declined.` });
+      toast.success(accept ? `${person.displayName} is now in the team.` : `The request of ${person.displayName} was declined.`);
     } catch (error) {
-      toast({ title: 'That did not work', description: (error as Error).message, variant: 'destructive' });
+      toast.error('That did not work', { description: (error as Error).message });
     } finally {
       setBusy(false);
       queryClient.invalidateQueries({ queryKey: ['teamDetails', team.id] });

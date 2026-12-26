@@ -19,7 +19,7 @@ import '@xyflow/react/style.css';
 import { Button } from '@/components/ui/button';
 import LiquidGlassNode from './LiquidGlassNode';
 import { Diagram, fromFlow, generatedIds, loadDiagram, mergeDiagram, saveDiagram, toDiagram, toFlow } from '@/lib/architecture';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from 'sonner';
 
 const nodeTypes = {
   liquidGlass: LiquidGlassNode,
@@ -62,9 +62,11 @@ const NodePalette: React.FC<{ onAddNode: (type: string) => void }> = ({ onAddNod
             </button>
           </div>
           {nodePaletteItems.map((item) => (
-            <div
+            <button
+              type="button"
               key={item.type}
               draggable
+              onClick={() => onAddNode(item.type)}
               onDragStart={(e) => {
                 e.dataTransfer.setData('application/reactflow', item.type);
                 e.dataTransfer.effectAllowed = 'move';
@@ -77,10 +79,10 @@ const NodePalette: React.FC<{ onAddNode: (type: string) => void }> = ({ onAddNod
             >
               <span className="text-sm">{item.icon}</span>
               <span className="font-medium">{item.label}</span>
-            </div>
+            </button>
           ))}
           <p className="text-[9px] text-muted-foreground mt-1 pt-1 border-t border-border/30">
-            Drag to canvas to add
+            Click, or drag to the canvas
           </p>
         </div>
       )}
@@ -247,7 +249,6 @@ const ArchitectureMap: React.FC<ArchitectureMapProps> = ({ projectId, project, a
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<Edge | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const { toast } = useToast();
   const flowInstanceRef = useReactFlow();
 
   const { architecture } = project;
@@ -425,18 +426,18 @@ const ArchitectureMap: React.FC<ArchitectureMapProps> = ({ projectId, project, a
       setNodesTyped((nds: Node[]) => nds.filter((n) => n.id !== nodeId));
       setEdgesTyped((eds: Edge[]) => eds.filter((e) => e.source !== nodeId && e.target !== nodeId));
       setSelectedNode(null);
-      toast({ title: 'Deleted', description: 'Node removed from diagram.' });
+      toast.success('Deleted', { description: 'Node removed from diagram.' });
     },
-    [setNodesTyped, setEdgesTyped, toast]
+    [setNodesTyped, setEdgesTyped]
   );
 
   const deleteSelectedEdge = useCallback(
     (edgeId: string) => {
       setEdgesTyped((eds: Edge[]) => eds.filter((e) => e.id !== edgeId));
       setSelectedEdge(null);
-      toast({ title: 'Deleted', description: 'Edge removed from diagram.' });
+      toast.success('Deleted', { description: 'Edge removed from diagram.' });
     },
-    [setEdgesTyped, toast]
+    [setEdgesTyped]
   );
 
   const handleExport = useCallback(() => {
@@ -450,8 +451,8 @@ const ArchitectureMap: React.FC<ArchitectureMapProps> = ({ projectId, project, a
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast({ title: 'Exported', description: 'Architecture diagram exported successfully.' });
-  }, [nodes, edges, project.name, toast]);
+    toast.success('Exported', { description: 'Architecture diagram exported successfully.' });
+  }, [nodes, edges, project.name]);
 
   const handleImport = useCallback(() => {
     const input = document.createElement('input');
@@ -473,9 +474,9 @@ const ArchitectureMap: React.FC<ArchitectureMapProps> = ({ projectId, project, a
           setEdgesTyped(imported.edges);
           setSelectedNode(null);
           setSelectedEdge(null);
-          toast({ title: 'Imported', description: 'Architecture diagram imported successfully.' });
+          toast.success('Imported', { description: 'Architecture diagram imported successfully.' });
         } catch {
-          toast({ title: 'Import Failed', description: 'Failed to parse architecture file.', variant: 'destructive' });
+          toast.error('Import Failed', { description: 'Failed to parse architecture file.' });
         }
       };
       reader.readAsText(file);

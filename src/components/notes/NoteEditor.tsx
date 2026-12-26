@@ -1,78 +1,3 @@
-/**
- * @fileoverview NoteEditor.tsx
- * @module NoteEditor
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Client-Side Presentation & Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
 import { withCollaboration } from '@blocknote/core/yjs';
@@ -124,10 +49,7 @@ const NoteEditorInner: React.FC<
   const [taskLinkDialogOpen, setTaskLinkDialogOpen] = useState(false);
   const [selectedTaskText, setSelectedTaskText] = useState('');
 
-  const { activeUsers, updateCursorPosition, remoteCursors } = useNotePresence(note.id, user);
-
-
-
+  const { activeUsers, updateCursorPosition } = useNotePresence(note.id, user);
 
   /** Title typed but not saved yet, so leaving the note right away does not lose it. */
   const pendingTitleRef = useRef<string | null>(null);
@@ -196,8 +118,6 @@ const NoteEditorInner: React.FC<
 
   const editor = useCreateBlockNote(editorOptions);
 
-
-
   // The document itself is synced by the provider. This keeps the JSON copy used
   // by lists and the API up to date, and only after this user's own edits: a
   // device that merely opened the note must never write.
@@ -252,8 +172,8 @@ const NoteEditorInner: React.FC<
           updateCursorPosition(cursorPos.block.id);
         }
       }
-    } catch (e) {
-
+    } catch {
+      // The editor is not on the page yet.
     }
   }, [editor, updateCursorPosition]);
 
@@ -261,7 +181,6 @@ const NoteEditorInner: React.FC<
     if (!editor) {
       return;
     }
-
 
     const previousHighlights = document.querySelectorAll('[data-collab-user]');
     previousHighlights.forEach((el) => {
@@ -276,13 +195,11 @@ const NoteEditorInner: React.FC<
       return;
     }
 
-
     let blockEls = document.querySelectorAll('.bn-block-outer[data-id]');
     if (blockEls.length === 0) {
 
       blockEls = document.querySelectorAll('[data-id]');
     }
-
 
     const processedIds = new Set<string>();
 
@@ -292,7 +209,7 @@ const NoteEditorInner: React.FC<
         return;
       }
 
-      const activeCollaborator = remoteCursors[blockId];
+      const activeCollaborator = activeUsers.find((person) => person.blockId === blockId);
       if (activeCollaborator) {
         processedIds.add(blockId);
         blockEl.setAttribute('data-collab-user', activeCollaborator.id);
@@ -303,7 +220,7 @@ const NoteEditorInner: React.FC<
         (blockEl as HTMLElement).style.position = 'relative';
       }
     });
-  }, [editor, activeUsers, remoteCursors]);
+  }, [editor, activeUsers]);
 
   const openTaskCreation = () => {
     if (!editor) {
@@ -345,8 +262,8 @@ const NoteEditorInner: React.FC<
     try {
       const pos = editor.getTextCursorPosition();
       targetBlock = pos ? pos.block : undefined;
-    } catch (e) {
-
+    } catch {
+      // No cursor yet: the block goes to the end.
     }
 
     const blockToInsert = {
@@ -364,7 +281,6 @@ const NoteEditorInner: React.FC<
     if (targetBlock) {
       editor.insertBlocks([blockToInsert], targetBlock, 'after');
     } else {
-
       editor.insertBlocks([blockToInsert], editor.document[editor.document.length - 1], 'after');
     }
     setTaskLinkDialogOpen(false);
@@ -437,9 +353,6 @@ const NoteEditorInner: React.FC<
     </div>
   );
 };
-
-
-
 
 const TEXT_NOTE: LiveNoteKind = {
   createSeed,

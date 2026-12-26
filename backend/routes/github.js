@@ -1,78 +1,3 @@
-/**
- * @fileoverview github.js
- * @module github
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Server-Side API & Business Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
 const express = require('express');
 const router = express.Router();
 const { sendInternalError } = require('../utils/errorResponses');
@@ -233,7 +158,6 @@ router.post('/connect', verifyToken, async (req, res) => {
   }
 });
 
-
 router.delete('/disconnect', verifyToken, async (req, res) => {
   const uid = req.user.uid;
 
@@ -270,8 +194,6 @@ router.delete('/disconnect', verifyToken, async (req, res) => {
 router.get('/repos', verifyToken, handleErrors(async (req, res) => {
   res.json(await repoService.listRepos(req.user.uid));
 }));
-
-
 
 router.post('/install', verifyToken, async (req, res) => {
   const { installationId } = req.body;
@@ -316,13 +238,6 @@ router.post('/install', verifyToken, async (req, res) => {
   }
 });
 
-
-/**
- * WHAT: Authoritative "is the Zync GitHub App installed?" check.
- * WHY: Lets the UI decide whether to show the install prompt based on GitHub's
- * answer rather than inferring it from an empty repo list or a failed request.
- * Also self-heals a missing/stale installationId as a side effect.
- */
 router.get('/installation-status', verifyToken, async (req, res) => {
   const uid = req.user.uid;
 
@@ -372,7 +287,6 @@ router.get('/installation-status', verifyToken, async (req, res) => {
   }
 });
 
-
 const disconnectGithub = async (uid, extra = {}) => {
   try {
     const user = await User.findOne({ uid }).lean();
@@ -394,9 +308,6 @@ const disconnectGithub = async (uid, extra = {}) => {
   }
 };
 
-
-// WHAT: Pulls every repository the GitHub App installation can see.
-// WHY: Extracted so it can be retried with a freshly resolved installation.
 const listInstallationRepos = async (octokit) => {
   let allRepos = [];
   let currentPage = 1;
@@ -426,17 +337,6 @@ const listInstallationRepos = async (octokit) => {
   }));
 };
 
-/**
- * WHAT: Returns the repositories available to the user's GitHub App installation.
- * WHY: Powers the "Add Project" modal.
- *
- * IMPORTANT: This route must NEVER report `notInstalled` unless GitHub itself
- * confirms the installation is gone. Previously a transient 401/404 (very common
- * right after a repo is created or deleted, because Octokit's cached installation
- * token becomes stale) permanently nulled the stored installationId, which made
- * the UI show "Install Zync GitHub App" forever. Resolution now goes through the
- * self-healing resolver, which verifies against GitHub and rediscovers the id.
- */
 router.get('/user-repos', verifyToken, async (req, res) => {
   const uid = req.user.uid;
   const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
@@ -556,7 +456,6 @@ router.get('/user-repos', verifyToken, async (req, res) => {
   }
 });
 
-
 router.get('/stats', verifyToken, async (req, res) => {
   const uid = req.user.uid;
 
@@ -601,7 +500,6 @@ router.get('/stats', verifyToken, async (req, res) => {
     res.status(500).json({ message: 'Failed to fetch GitHub stats' });
   }
 });
-
 
 router.get('/events', verifyToken, async (req, res) => {
   const uid = req.user.uid;
@@ -655,7 +553,6 @@ router.get('/events', verifyToken, async (req, res) => {
     res.status(500).json({ message: 'Failed to fetch GitHub events' });
   }
 });
-
 
 router.get('/contributions', verifyToken, async (req, res) => {
   const uid = req.user.uid;
@@ -736,7 +633,6 @@ router.get('/contributions', verifyToken, async (req, res) => {
   }
 });
 
-
 router.get('/readme', verifyToken, async (req, res) => {
   const { owner, repo } = req.query;
   const uid = req.user.uid;
@@ -792,6 +688,5 @@ router.patch('/repos/:owner/:repo/settings', verifyToken, handleErrors(async (re
   await repoService.updateOwnRepo(req.user.uid, req.params.owner, req.params.repo, req.body);
   res.json({ message: 'Saved' });
 }));
-
 
 module.exports = router;
