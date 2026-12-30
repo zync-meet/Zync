@@ -109,6 +109,18 @@ test('two people in one note: they see each other write, and lose it when it is 
   await anaApp.keyboard.type(' and butter');
   await expect(benApp.locator(TEXT)).toContainText('butter');
 
+  // One name for Ana on Ben's page: at the cursor while Ana writes, at the line afterwards.
+  const line = benApp.locator('[data-collab-name="Ana Lee"]');
+  const nameAtLine = () => line.evaluate((el) => getComputedStyle(el, '::before').display);
+  const nameAtCursor = line.locator('.bn-collaboration-cursor__base[data-active]');
+  await expect(async () => {
+    await anaApp.keyboard.type('.');
+    await expect(nameAtCursor).toHaveCount(1, { timeout: 500 });
+    expect(await nameAtLine()).toBe('none');
+  }).toPass({ timeout: 15_000 });
+  await expect(nameAtCursor).toHaveCount(0);
+  expect(await nameAtLine()).toBe('block');
+
   await anaApp.getByRole('button', { name: 'Share', exact: true }).click();
   await dialog.getByRole('button', { name: 'Remove Ben Ray' }).click();
   await expect(benApp.locator(TEXT)).toHaveCount(0, { timeout: 15_000 });

@@ -646,6 +646,12 @@
   animation: collab-label-enter 0.2s ease-out;
 }
 
+/* While somebody writes, the editor shows the name at the cursor itself. One name is enough. */
+.ZYNC-editor-overrides
+  [data-collab-user]:has(> .bn-block > .bn-block-content .bn-collaboration-cursor__base[data-active])::before {
+  display: none;
+}
+
 .ZYNC-editor-overrides [data-collab-user]::after,
 .ZYNC-editor-overrides .bn-block-outer[data-collab-user]::after {
   content: '';
