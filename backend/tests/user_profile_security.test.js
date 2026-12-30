@@ -4,11 +4,8 @@
  * Regression tests for the unauthenticated profile/phone-verification routes:
  *   GET  /api/users/:uid          (was public — PII enumeration)
  *   PUT  /api/users/:uid          (was public — any-user record tampering)
- *   POST /api/users/verify-phone/request  (was public — set phone on any user)
- *   POST /api/users/verify-phone/confirm  (was public)
  *
- * All four must now require a token, and the profile/phone routes must
- * operate only on the authenticated user's own record.
+ * Both must now require a token, and must operate only on the authenticated user's own record.
  */
 const request = require('supertest');
 const express = require('express');
@@ -69,10 +66,7 @@ jest.mock('../utils/emailTemplates', () => ({
   getAccountDeletionCodeEmailHtml: jest.fn(() => '<html></html>'),
 }));
 jest.mock('../services/cloudinaryService', () => ({
-  deleteCloudinaryAsset: jest.fn(() => Promise.resolve()),
-}));
-jest.mock('../services/geoService', () => ({
-  resolveIp: jest.fn(() => Promise.resolve(null)),
+  deletePhoto: jest.fn(() => Promise.resolve()),
 }));
 const mockUserModel = jest.requireMock('../models/User');
 const userRoutes = require('../routes/userRoutes');
@@ -98,22 +92,6 @@ describe('user profile & phone-verification route security', () => {
     test('PUT /api/users/:uid without token → 401', async () => {
       const res = await request(app).put('/api/users/alice_uid').send({ displayName: 'hax' });
       expect(res.status).toBe(401);
-    });
-
-    test('POST /api/users/verify-phone/request without token → 401', async () => {
-      const res = await request(app)
-        .post('/api/users/verify-phone/request')
-        .send({ uid: 'alice_uid', phoneNumber: '+15550001111' });
-      expect(res.status).toBe(401);
-      expect(mockUserModel.findOne).not.toHaveBeenCalled();
-    });
-
-    test('POST /api/users/verify-phone/confirm without token → 401', async () => {
-      const res = await request(app)
-        .post('/api/users/verify-phone/confirm')
-        .send({ uid: 'alice_uid', code: '123456' });
-      expect(res.status).toBe(401);
-      expect(mockUserModel.findOne).not.toHaveBeenCalled();
     });
   });
 
@@ -159,41 +137,10 @@ describe('user profile & phone-verification route security', () => {
     });
   });
 
-  describe('phone verification operates on the authenticated user only', () => {
-    test('verify-phone/request ignores body uid, uses token uid', async () => {
-      const userDoc = { uid: 'alice_uid', email: 'alice@test.com' };
-      mockUserModel.findOne.mockReturnValue(createSelectLeanChain(userDoc));
-
-      const res = await request(app)
-        .post('/api/users/verify-phone/request')
-        .set(SELF_TOKEN)
-        .send({ uid: 'mallory_uid', phoneNumber: '+15550001111' });
-
-      expect(res.status).toBe(200);
-      // The DB lookup must target the token's uid, not the body's uid.
-      const [filter] = mockUserModel.findOne.mock.calls[0];
-      expect(filter).toEqual({ uid: 'alice_uid' });
-      const updateCalls = mockUserModel.updateOne.mock.calls;
-      expect(updateCalls.length).toBeGreaterThan(0);
-      expect(updateCalls[0][0]).toEqual({ uid: 'alice_uid' });
-    });
-
-    test('verify-phone/confirm targets the token uid, not the body uid', async () => {
-      const userDoc = {
-        uid: 'alice_uid',
-        phoneVerificationCode: '123456',
-        phoneVerificationCodeExpires: new Date(Date.now() + 60 * 60 * 1000),
-      };
-      mockUserModel.findOne.mockReturnValue(createSelectLeanChain(userDoc));
-
-      const res = await request(app)
-        .post('/api/users/verify-phone/confirm')
-        .set(SELF_TOKEN)
-        .send({ uid: 'mallory_uid', code: '123456' });
-
-      expect(res.status).toBe(200);
-      const [filter] = mockUserModel.findOne.mock.calls[0];
-      expect(filter).toEqual({ uid: 'alice_uid' });
+  describe('phone verification removed: it emailed a code and never checked the phone', () => {
+    test.each(['request', 'confirm'])('POST /api/users/verify-phone/%s no longer exists (404)', async (step) => {
+      const res = await request(app).post(`/api/users/verify-phone/${step}`).set(SELF_TOKEN).send({ code: '1' });
+      expect(res.status).toBe(404);
     });
   });
 

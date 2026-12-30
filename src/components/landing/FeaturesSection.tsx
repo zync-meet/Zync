@@ -1,88 +1,5 @@
-/**
- * @fileoverview FeaturesSection.tsx
- * @module FeaturesSection
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Client-Side Presentation & Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
-import {
-  FileText,
-  GitBranch,
-  Calendar,
-  MessageSquare,
-  Bell,
-  CheckCircle2,
-  Sparkles,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+import type { ReactNode } from 'react';
+import { GitBranch, CheckCircle2, Sparkles } from "lucide-react";
 import { ProjectSetupWalkthrough } from "./ProjectSetupWalkthrough";
 import { GithubSyncWalkthrough } from "./GithubSyncWalkthrough";
 import { SmartCalendarWalkthrough } from "./SmartCalendarWalkthrough";
@@ -90,50 +7,15 @@ import { MultiplayerWalkthrough } from "./MultiplayerWalkthrough";
 import { BuiltinChatWalkthrough } from "./BuiltinChatWalkthrough";
 import { FocusedNotificationsWalkthrough } from "./FocusedNotificationsWalkthrough";
 
-const FeaturesSection = () => {
-  const features = [
-    {
-      icon: Sparkles,
-      title: "AI Project Setup",
-      description: "Describe your idea and get a complete project structure, workflows, and task breakdown in seconds.",
-      color: "bg-task-purple/10 text-task-purple",
-    },
-    {
-      icon: GitBranch,
-      title: "GitHub Sync",
-      description: "Connect repositories and auto-complete tasks when commits are pushed. Your code drives your workflow.",
-      color: "bg-task-green/10 text-task-green",
-    },
-    {
-      icon: FileText,
-      title: "Real-Time Notes",
-      description: "Collaborate on documents with conflict-free block editing. Real-time cursors keep everyone on the same page.",
-      color: "bg-secondary/20 text-foreground",
-    },
-    {
-      icon: Calendar,
-      title: "Smart Calendar",
-      description: "See your team's schedule at a glance. Plan sprints, set deadlines, and balance workloads effectively.",
-      color: "bg-task-orange/10 text-task-orange",
-    },
-    {
-      icon: MessageSquare,
-      title: "Built-in Chat",
-      description: "Discuss tasks, share files, and schedule calls—all without leaving the project context.",
-      color: "bg-task-teal/10 text-task-teal",
-    },
-    {
-      icon: Bell,
-      title: "Focused Notifications",
-      description: "Get notified about what matters. Email and in-app alerts for assignments, deadlines, and updates.",
-      color: "bg-task-pink/10 text-task-pink",
-    },
-  ];
+/** Moving pictures of the app. Their words change all the time and say nothing that the text does not. */
+const Picture = ({ children }: { children: ReactNode }) => (
+  <div data-picture aria-hidden="true" inert className="contents">{children}</div>
+);
 
+const FeaturesSection = () => {
   return (
     <section id="features" className="py-10 md:py-28 scroll-mt-20 px-4 sm:px-6">
       <div className="container mx-auto px-4">
-        {}
         {/* Everything to ship faster Header & Bento Box Grid (Hidden on mobile) */}
         <div className="hidden md:block mb-20">
           <div className="max-w-2xl mx-auto text-center mb-16">
@@ -165,7 +47,7 @@ const FeaturesSection = () => {
               </div>
               
               <div className="flex-[1.5] w-full flex justify-center lg:justify-end relative z-10 px-4 sm:px-8">
-                 <ProjectSetupWalkthrough />
+                 <Picture><ProjectSetupWalkthrough /></Picture>
               </div>
             </div>
 
@@ -183,18 +65,18 @@ const FeaturesSection = () => {
                 </p>
                 
                 <div className="mt-auto w-full relative z-10 flex justify-center px-4 sm:px-8">
-                   <GithubSyncWalkthrough />
+                   <Picture><GithubSyncWalkthrough /></Picture>
                 </div>
             </div>
           </div>
         </div>
 
         {/* Real-Time Notes */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border/30">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border">
           <div className="order-2 lg:order-1">
             <div className="relative z-10 flex justify-center lg:justify-start">
               <div className="w-full max-w-lg flex justify-center relative px-4 sm:px-8">
-                <MultiplayerWalkthrough />
+                <Picture><MultiplayerWalkthrough /></Picture>
               </div>
             </div>
           </div>
@@ -208,7 +90,7 @@ const FeaturesSection = () => {
             <div className="space-y-2.5">
               {["Conflict-free CRDT editing", "Live cursors & presence", "Slash commands for tasks"].map((item) => (
                 <div key={item} className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-foreground/60 flex-shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                   <span className="text-foreground text-sm">{item}</span>
                 </div>
               ))}
@@ -217,7 +99,7 @@ const FeaturesSection = () => {
         </div>
 
         {/* Smart Calendar */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border/30">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border">
           <div>
             <h3 className="text-2xl md:text-3xl font-bold text-foreground mb-4">
               Smart Calendar
@@ -228,7 +110,7 @@ const FeaturesSection = () => {
             <div className="space-y-2.5">
               {["Weekly schedule view", "Deadline tracking", "Workload visibility"].map((item) => (
                 <div key={item} className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-foreground/60 flex-shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                   <span className="text-foreground text-sm">{item}</span>
                 </div>
               ))}
@@ -236,17 +118,17 @@ const FeaturesSection = () => {
           </div>
           <div className="relative z-10 flex justify-center lg:justify-end">
             <div className="w-full max-w-sm flex justify-center relative px-4 sm:px-8">
-              <SmartCalendarWalkthrough />
+              <Picture><SmartCalendarWalkthrough /></Picture>
             </div>
           </div>
         </div>
 
         {/* Built-in Chat */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border/30">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border">
           <div className="order-2 lg:order-1">
             <div className="relative z-10 flex justify-center lg:justify-start">
               <div className="w-full max-w-sm flex justify-center relative px-4 sm:px-8">
-                <BuiltinChatWalkthrough />
+                <Picture><BuiltinChatWalkthrough /></Picture>
               </div>
             </div>
           </div>
@@ -260,7 +142,7 @@ const FeaturesSection = () => {
             <div className="space-y-2.5">
               {["Contextual threads", "File sharing", "Instant meetings"].map((item) => (
                 <div key={item} className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-foreground/60 flex-shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                   <span className="text-foreground text-sm">{item}</span>
                 </div>
               ))}
@@ -269,7 +151,7 @@ const FeaturesSection = () => {
         </div>
 
         {/* Focused Notifications */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border/30">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center py-10 md:py-16 border-t border-border">
           <div>
             <h3 className="text-2xl md:text-3xl font-bold text-foreground mb-4">
               Focused Notifications
@@ -280,7 +162,7 @@ const FeaturesSection = () => {
             <div className="space-y-2.5">
               {["Smart filtering", "Custom triggers", "Actionable alerts"].map((item) => (
                 <div key={item} className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-foreground/60 flex-shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                   <span className="text-foreground text-sm">{item}</span>
                 </div>
               ))}
@@ -288,7 +170,7 @@ const FeaturesSection = () => {
           </div>
           <div className="relative z-10 flex justify-center lg:justify-end">
             <div className="w-full max-w-sm flex justify-center relative px-4 sm:px-8">
-              <FocusedNotificationsWalkthrough />
+              <Picture><FocusedNotificationsWalkthrough /></Picture>
             </div>
           </div>
         </div>

@@ -13,7 +13,7 @@ const getMessagingInstance = () => {
     messagingInstance = getMessaging();
     return messagingInstance;
   } catch (error) {
-    console.error('[PushNotifications] Failed to initialize Firebase Admin Messaging:', error.message);
+    console.error('[PushNotifications] Failed to initialize Firebase Admin Messaging:', error);
     return null;
   }
 };
@@ -69,7 +69,7 @@ const sendPushNotification = async (uid, payload) => {
       }
     }
   } catch (error) {
-    console.error('[PushNotifications] Error sending push notification:', error.message);
+    console.error('[PushNotifications] Error sending push notification:', error);
   }
 };
 

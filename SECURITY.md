@@ -21,8 +21,8 @@ Email a detailed report to **consolemaster.app@gmail.com** with subject prefix
 - Affected endpoints/modules
 - Impact estimate
 
-We aim to acknowledge within 48h and triage within a week. Details of the full
-policy: [docs/security/SECURITY.md](docs/security/SECURITY.md).
+We aim to acknowledge within 48h and triage within a week. How Zync is
+protected: [Security in ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md#security).
 
 ## Scope
 

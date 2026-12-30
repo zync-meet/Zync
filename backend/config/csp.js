@@ -42,7 +42,6 @@ const CSP_DIRECTIVES = {
     'https://api.github.com',
     'http://localhost:*',
     'ws://localhost:*',
-    'wss://*.glitch.me',
     'https://*.googleapis.com',
     'https://www.google.com',
     'https://www.gstatic.com',
@@ -51,6 +50,8 @@ const CSP_DIRECTIVES = {
     // Client-side HIBP k-anonymity password check (signup): only a
     // 5-char SHA-1 prefix is sent, never the password itself.
     'https://api.pwnedpasswords.com',
+    // Error reports, see src/lib/error-reports.ts
+    'https://*.sentry.io',
   ],
   'img-src': [
     "'self'",
@@ -62,12 +63,16 @@ const CSP_DIRECTIVES = {
     'blob:',
     'https://ui-avatars.com',
     'https://res.cloudinary.com',
+    // Pictures of the Design page, by the sites in designCollection.js.
+    'https://cdn.dribbble.com',
+    'https://r2.siteinspire.com',
+    'https://cdn.lapa.ninja',
+    'https://assets.awwwards.com',
   ],
   'style-src': [
     // Documented exception: React inline style attributes (see header).
     "'self'",
     "'unsafe-inline'",
-    'https://fonts.googleapis.com',
   ],
   'worker-src': ["'self'", 'blob:'],
   'frame-src': [
@@ -76,7 +81,7 @@ const CSP_DIRECTIVES = {
     'https://*.firebaseapp.com',
     'https://*.google.com',
   ],
-  'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
+  'font-src': ["'self'", 'data:'],
 };
 
 /**

@@ -1,78 +1,3 @@
-/**
- * @fileoverview BuiltinChatWalkthrough.tsx
- * @module BuiltinChatWalkthrough
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Client-Side Presentation & Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState, useEffect } from 'react';
 import { SimulatedCursor } from './SimulatedCursor';
@@ -131,9 +56,9 @@ export const BuiltinChatWalkthrough = () => {
   const textToType = 'The new design looks amazing! 🚀';
 
   return (
-    <div className="relative w-full max-w-sm aspect-[4/3] sm:aspect-[4/3] bg-surface-glass-regular backdrop-blur-regular border border-border/10 rounded-2xl sm:rounded-xl overflow-hidden shadow-elevation3 mx-auto flex flex-col min-h-[300px] sm:min-h-0">
+    <div className="relative w-full max-w-sm aspect-[4/3] sm:aspect-[4/3] bg-surface-glass-regular backdrop-blur-regular border border-border rounded-2xl sm:rounded-xl overflow-hidden shadow-elevation3 mx-auto flex flex-col min-h-[300px] sm:min-h-0">
       {/* Header (Mirrors ChatView Avatar & Status) */}
-      <div className="flex items-center gap-2 p-3 border-b border-border/10 bg-secondary/30 relative z-10">
+      <div className="flex items-center gap-2 p-3 border-b border-border bg-secondary/30 relative z-10">
         <div className="relative">
           <div className="w-7 h-7 rounded-full bg-secondary flex items-center justify-center text-[10px] font-bold text-foreground">
             SC
@@ -190,7 +115,7 @@ export const BuiltinChatWalkthrough = () => {
       </div>
 
       {/* Input Area (Mirrors ChatView Form) */}
-      <div className="absolute bottom-0 left-0 right-0 p-2 bg-background/80 backdrop-blur-md border-t border-border/10">
+      <div className="absolute bottom-0 left-0 right-0 p-2 bg-background/80 backdrop-blur-md border-t border-border">
         <div className="flex items-center gap-1.5">
           <div className="flex gap-0.5">
             <div className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:bg-secondary/50">
@@ -201,7 +126,7 @@ export const BuiltinChatWalkthrough = () => {
             </div>
           </div>
 
-          <div className="flex-1 h-7 sm:h-6 bg-secondary/30 border border-border/20 rounded-md relative flex items-center px-2 overflow-hidden">
+          <div className="flex-1 h-7 sm:h-6 bg-secondary/30 border border-border rounded-md relative flex items-center px-2 overflow-hidden">
             {step === 0 || step === 1 ? (
               <span className="text-[9px] sm:text-[8px] text-muted-foreground">
                 Type a message...

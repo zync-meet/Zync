@@ -118,12 +118,6 @@ area:backend-routes:
       - any-glob-to-any-file:
           - 'backend/routes/**/*'
 
-# Backend Controllers
-area:backend-controllers:
-  - changed-files:
-      - any-glob-to-any-file:
-          - 'backend/controllers/**/*'
-
 # Backend Services
 area:backend-services:
   - changed-files:
@@ -148,12 +142,12 @@ area:backend-sockets:
       - any-glob-to-any-file:
           - 'backend/sockets/**/*'
 
-# Database / Prisma
+# Database
 area:database:
   - changed-files:
       - any-glob-to-any-file:
-          - 'backend/prisma/**/*'
-          - 'backend/lib/prisma.js'
+          - 'backend/models/**/*'
+          - 'backend/config/mongo.js'
 
 # -----------------------------------------------------------------------------
 # Testing
@@ -311,7 +305,7 @@ type:security:
           - '**/security/**/*'
           - '**/auth/**/*'
           - 'backend/middleware/authMiddleware.js'
-          - 'docs/security/SECURITY.md'
+          - 'SECURITY.md'
 
 # Performance-related changes
 type:performance:
@@ -369,7 +363,6 @@ generated:
   - changed-files:
       - any-glob-to-any-file:
           - '**/generated/**/*'
-          - 'backend/prisma/generated/**/*'
           - '**/*.generated.*'
 
 # Lock files (dependency updates)

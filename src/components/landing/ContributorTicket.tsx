@@ -1,79 +1,4 @@
-/**
- * @fileoverview ContributorTicket.tsx
- * @module ContributorTicket
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Client-Side Presentation & Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef } from 'react';
 import {
   motion,
   AnimatePresence,
@@ -83,9 +8,11 @@ import {
   useMotionTemplate,
 } from 'framer-motion';
 import { Mail, Loader2, ArrowRight, Check } from 'lucide-react';
-import { Github } from '@/components/ui/GithubIcon';;
+import { Github } from '@/components/ui/GithubIcon';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { API_BASE_URL } from '@/lib/utils';
+;
 
 interface GithubUser {
   login: string;
@@ -108,7 +35,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
   const [email, setEmail] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
-
+  const [submitError, setSubmitError] = useState('');
 
   const ref = useRef<HTMLDivElement>(null);
 
@@ -120,7 +47,6 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
 
   const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ['15deg', '-15deg']);
   const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ['-15deg', '15deg']);
-
 
   const glareX = useTransform(mouseXSpring, [-0.5, 0.5], ['100%', '0%']);
   const glareY = useTransform(mouseYSpring, [-0.5, 0.5], ['100%', '0%']);
@@ -190,8 +116,9 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
     }
 
     setIsSubmitting(true);
+    setSubmitError('');
     try {
-      const response = await fetch('http://localhost:5000/api/collaborator', {
+      const response = await fetch(`${API_BASE_URL}/api/collaborator`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -204,14 +131,14 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to submit');
+        const answer = await response.json().catch(() => null);
+        setSubmitError(answer?.error || answer?.message || 'This did not work. Please try again later.');
+        return;
       }
 
       setIsSuccess(true);
-    } catch (error) {
-      console.error('Submission error:', error);
-
-      setIsSuccess(true);
+    } catch {
+      setSubmitError('We cannot be reached right now. Please try again in a minute.');
     } finally {
       setIsSubmitting(false);
     }
@@ -228,7 +155,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ type: 'spring', stiffness: 300, damping: 30 }}
           style={{ rotateX, rotateY, transformStyle: 'preserve-3d' }}
-          className="relative w-full rounded-[32px] bg-surface-glass-thin backdrop-blur-thick border border-border/10 shadow-[inset_0_1px_0_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] flex flex-col items-center justify-center px-6 py-10 sm:p-12 min-h-[350px] sm:min-h-[400px] overflow-hidden"
+          className="relative w-full rounded-[32px] bg-surface-glass-thin backdrop-blur-thick border border-border shadow-[inset_0_1px_0_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] flex flex-col items-center justify-center px-6 py-10 sm:p-12 min-h-[350px] sm:min-h-[400px] overflow-hidden"
         >
           {/* Holographic Glare */}
           <motion.div
@@ -277,7 +204,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
             <h3 className="text-2xl sm:text-[28px] font-medium tracking-tight text-foreground leading-none">
               Welcome, {githubUser?.name?.split(' ')[0] || githubUser?.login}.
             </h3>
-            <p className="text-sm sm:text-base text-muted-foreground/80 max-w-[260px] leading-relaxed mt-1">
+            <p className="text-sm sm:text-base text-muted-foreground max-w-[260px] leading-relaxed mt-1">
               Contributor access has been authorized for{' '}
               <span className="text-foreground">{email}</span>.
             </p>
@@ -311,7 +238,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
           {/* Badge Header */}
           <div className="flex justify-between items-center mb-8 border-b border-black/5 dark:border-white/5 pb-4">
             <div className="flex items-center gap-2">
-              <Github className="w-4 h-4 text-foreground/50" />
+              <Github className="w-4 h-4 text-muted-foreground" />
               <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest">
                 Open Source
               </span>
@@ -353,7 +280,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
                   exit={{ opacity: 0 }}
                   className="space-y-2"
                 >
-                  <label className="text-[10px] font-mono text-foreground/60 uppercase tracking-widest">
+                  <label className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest">
                     GitHub Username
                   </label>
                   <div className="relative">
@@ -363,7 +290,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
                       value={githubUsername}
                       onChange={(e) => setGithubUsername(e.target.value)}
                       onKeyDown={handleUsernameKeyDown}
-                      className="w-full h-12 bg-transparent border-b border-black/10 dark:border-white/10 focus:border-black/40 dark:focus:border-white/40 outline-none text-foreground placeholder:text-muted-foreground/30 text-base sm:text-lg transition-colors pb-2"
+                      className="w-full h-12 bg-transparent border-b border-black/10 dark:border-white/10 focus:border-black/40 dark:focus:border-white/40 outline-none text-foreground placeholder:text-muted-foreground text-base sm:text-lg transition-colors pb-2"
                       spellCheck={false}
                       required
                     />
@@ -384,7 +311,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
                     )}
                   </div>
                   {githubError && !isFetchingGithub && githubUsername && (
-                    <p className="text-xs text-red-400 mt-2">{githubError}</p>
+                    <p className="text-xs text-destructive mt-2">{githubError}</p>
                   )}
                 </motion.div>
               )}
@@ -407,7 +334,7 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
                       placeholder="Email address for invite"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="pl-10 h-11 bg-surface-glass-thin border-border/10 focus-visible:ring-1 focus-visible:ring-foreground/20 text-sm"
+                      className="pl-10 h-11 bg-surface-glass-thin border-border focus-visible:ring-1 focus-visible:ring-foreground/20 text-sm"
                       required
                     />
                   </div>
@@ -426,6 +353,11 @@ const ContributorTicket = ({ onMint, isApproved }: ContributorTicketProps) => {
                       </>
                     )}
                   </Button>
+                  {submitError && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {submitError}
+                    </p>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>

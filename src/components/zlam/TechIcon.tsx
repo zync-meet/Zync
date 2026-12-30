@@ -1,4 +1,39 @@
 import React from 'react';
+// Only the icons that are used: importing all of them adds 5 MB to the page.
+import {
+  siReact,
+  siVuedotjs,
+  siAngular,
+  siNextdotjs,
+  siNodedotjs,
+  siExpress,
+  siMongodb,
+  siPostgresql,
+  siMysql,
+  siRedis,
+  siElasticsearch,
+  siDocker,
+  siKubernetes,
+  siFirebase,
+  siGraphql,
+  siTypescript,
+  siJavascript,
+  siPython,
+  siOpenjdk,
+  siGo,
+  siGoland,
+  siTailwindcss,
+  siLaravel,
+  siDjango,
+  siFlask,
+  siFramer,
+  siGsap,
+  siLucide,
+  siSharp,
+  siVite,
+  siVercel,
+  siSupabase,
+} from 'simple-icons';
 
 type TechKey =
   | 'react'
@@ -75,6 +110,41 @@ const techBrandColorMap: Record<TechKey, string> = {
   supabase: '#3ECF8E',
 };
 
+const techIcons: Partial<Record<TechKey, { svg: string }>> = {
+  react: siReact,
+  vue: siVuedotjs,
+  angular: siAngular,
+  nextdotjs: siNextdotjs,
+  nodejs: siNodedotjs,
+  express: siExpress,
+  mongodb: siMongodb,
+  postgresql: siPostgresql,
+  mysql: siMysql,
+  redis: siRedis,
+  elasticsearch: siElasticsearch,
+  docker: siDocker,
+  kubernetes: siKubernetes,
+  firebase: siFirebase,
+  graphql: siGraphql,
+  typescript: siTypescript,
+  javascript: siJavascript,
+  python: siPython,
+  java: siOpenjdk,
+  go: siGo,
+  goland: siGoland,
+  tailwindcss: siTailwindcss,
+  laravel: siLaravel,
+  django: siDjango,
+  flask: siFlask,
+  framer: siFramer,
+  gsap: siGsap,
+  lucide: siLucide,
+  sharp: siSharp,
+  vite: siVite,
+  vercel: siVercel,
+  supabase: siSupabase,
+};
+
 const normalize = (raw: string): string => {
   const text = String(raw)
     .replace(/\([^)]*\)/g, ' ')
@@ -142,26 +212,6 @@ const resolveTechKey = (raw: string): TechKey | undefined => {
   return undefined;
 };
 
-// simple-icons is ESM; sync import bundles it — no async chunk, icons instant.
-import * as si from 'simple-icons';
-
-const simpleIconMap = (() => {
-  const map = new Map<string, { svg: string; hex: string }>();
-  for (const key of Object.keys(si)) {
-    if (key.startsWith('si')) {
-      const icon = (si as any)[key];
-      if (icon?.svg && typeof icon.svg === 'string') {
-        map.set(key, { svg: icon.svg, hex: icon.hex || '#000000' });
-      }
-    }
-  }
-  return map;
-})();
-
-function toSimpleIconKey(key: string): string {
-  return key.charAt(0).toUpperCase() + key.slice(1);
-}
-
 // Black-branded icons (Next.js, Express, Vercel, plain JS, etc.) are invisible on dark bg.
 // Give them a light tint — brand stays recognizable, but actually shows up.
 const resolveBrandColor = (key: TechKey): string => {
@@ -183,7 +233,7 @@ const TechIcon: React.FC<{ tech?: string; className?: string }> = ({ tech, class
 
   // Real brand icon: theme-neutral tile sized by className.
   if (key) {
-    const icon = simpleIconMap.get(`si${toSimpleIconKey(key)}Icon`) || simpleIconMap.get(`si${toSimpleIconKey(key)}`);
+    const icon = techIcons[key];
     if (icon) {
       return (
         <span

@@ -125,7 +125,7 @@ describe('shared error handler', () => {
 describe('leak sweep (regression guard)', () => {
   it('no 500 response body may reference raw error message/stack', () => {
     const base = path.join(__dirname, '..');
-    const dirs = ['routes', 'controllers', 'services'];
+    const dirs = ['routes', 'services', 'middleware', 'utils'];
     const files = [];
     const walk = (dir) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

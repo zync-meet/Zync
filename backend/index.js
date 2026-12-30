@@ -1,89 +1,21 @@
-/**
- * @fileoverview index.js
- * @module index
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Server-Side API & Business Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
+require('dotenv').config({ quiet: true });
+const errorReports = require('./utils/errorReports');
+const { takeOverConsole, requestContext } = require('./utils/logger');
+takeOverConsole();
+const reporting = errorReports.start();
 const express = require('express');
-require('dotenv').config();
 const mongoose = require('mongoose');
 const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const { Server } = require('socket.io');
-const rateLimit = require('express-rate-limit');
-require('dotenv').config();
+const { createRateLimiters } = require('./config/rateLimit');
 const { loadSheddingMiddleware } = require('./middleware/loadShedding');
+const { connectWithRetry, requireDb, stopRetrying } = require('./utils/database');
+const { drain } = require('./utils/shutdown');
+const { connectOptions } = require('./config/mongo');
+const { buildIndexes } = require('./utils/indexes');
 
 // Every outbound axios call (GitHub, Google, LinkedIn, ...) gets a default
 // timeout so a slow upstream can never hang a request indefinitely. Individual
@@ -91,17 +23,6 @@ const { loadSheddingMiddleware } = require('./middleware/loadShedding');
 require('axios').defaults.timeout = 15000;
 
 const app = express();
-
-// Initialize architecture queue for health monitoring
-global.architectureQueue = {
-  getStats: () => ({
-    queueLength: 0,
-    processing: 0,
-    maxConcurrent: 3,
-    completedTasks: 0,
-    averageDuration: 0
-  })
-};
 
 app.set('trust proxy', 1);
 
@@ -131,6 +52,8 @@ const corsOptions = createCorsOptions({
 
 const server = http.createServer(app);
 const io = new Server(server, {
+  // Room for the images of a canvas; see MAX_YJS_UPDATE_BYTES in noteSocketHandler.
+  maxHttpBufferSize: 5 * 1024 * 1024,
   cors: {
     origin: allowedOrigins,
     methods: ['GET', 'POST'],
@@ -139,6 +62,8 @@ const io = new Server(server, {
 
 app.set('io', io);
 
+// Must run before the handlers below: see registerSocketAuth.
+require('./sockets/socketAuth').registerSocketAuth(io);
 require('./sockets/noteSocketHandler')(io);
 require('./sockets/presenceSocketHandler')(io);
 require('./sockets/chatSocketHandler')(io);
@@ -148,23 +73,22 @@ const taskIO = require('./sockets/taskSocketHandler')(io);
 require('./sockets/rootSocketHandler')(io);
 
 app.set('taskIO', taskIO);
+require('./services/notificationService').attach(io);
+require('./services/meetingService').startReminders();
+require('./services/chatFiles').startCleanup();
 
 const PORT = process.env.PORT || 5000;
 
 const projectRoutes = require('./routes/projectRoutes');
 const userRoutes = require('./routes/userRoutes');
 const sessionRoutes = require('./routes/sessionRoutes');
-const designRoutes = require('./routes/designRoutes');
 const inspirationRoutes = require('./routes/inspirationRoutes');
 const uploadRoutes = require('./routes/uploadRoutes');
 const webhookRoutes = require('./routes/webhookRoutes');
-const generationRoutes = require('./routes/generateProjectRoutes');
 const githubRoutes = require('./routes/github');
-const linkRoutes = require('./routes/linkRoutes');
 const githubAppWebhook = require('./routes/githubAppWebhook');
 const noteRoutes = require('./routes/noteRoutes');
 const chatRoutes = require('./routes/chatRoutes');
-const taskRoutes = require('./routes/taskRoutes');
 const calendarRoutes = require('./routes/calendarRoutes');
 const supportRoutes = require('./routes/supportRoutes');
 const internalMetricsRoutes = require('./routes/internalMetrics');
@@ -173,6 +97,7 @@ const architectureAgentRoutes = require('./routes/architectureAgentRoutes');
 const { createSecurityMiddleware } = require('./config/csp');
 const errorHandler = require('./middleware/errorHandler');
 
+app.use(requestContext);
 app.use(createSecurityMiddleware());
 
 // gzip/deflate responses (project trees, notes and the inspiration list are large JSON).
@@ -181,24 +106,8 @@ app.use(require('compression')());
 app.use(cors(corsOptions));
 
 const isProduction = process.env.NODE_ENV === 'production';
-const limiter = rateLimit({
-  windowMs: isProduction ? 15 * 60 * 1000 : 60 * 1000,
-  max: isProduction ? 100 : 600,
-  skip: (req) =>
-    req.path.startsWith('/webhooks') || req.path.startsWith('/github-app'),
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    message:
-      'Too many requests from this IP, please try again after 15 minutes',
-    status: 429,
-  },
-});
-
-
-app.use('/api/', limiter);
+app.use('/api/', ...createRateLimiters({ isProduction }));
 app.use('/api/', loadSheddingMiddleware);
-
 
 const webhookJsonParser = express.json({
   verify: (req, res, buf) => {
@@ -208,25 +117,34 @@ const webhookJsonParser = express.json({
 app.use('/api/webhooks', webhookJsonParser);
 app.use('/api/github-app', webhookJsonParser);
 
-
+// Long notes are bigger than the default 100kb body limit.
+app.use('/api/notes', express.json({ limit: '5mb' }));
 app.use(express.json());
+// Not the webhooks: they are signed by GitHub and hold what people wrote there.
+const { refuseOperators } = require('./utils/noOperators');
+app.use('/api', (req, res, next) =>
+  /^\/(webhooks|github-app)\b/.test(req.path) ? next() : refuseOperators(req, res, next)
+);
 
 // Uploaded files are NOT served publicly. The generic upload route is
 // auth-gated + quota'd; profile photos go through Cloudinary. If a file needs
 // to be fetched, expose an authenticated download endpoint instead.
 
+// These work without the database: the list is a file, and AI needs only its service.
+const WITHOUT_DATABASE = ['/design', '/inspiration', '/architecture-agent'];
+app.use('/api', (req, res, next) =>
+  WITHOUT_DATABASE.some((prefix) => req.path.startsWith(prefix)) ? next() : requireDb(req, res, next)
+);
+
 app.use('/api/projects', projectRoutes);
-app.use('/api/generate-project', generationRoutes);
 app.use('/api/github', githubRoutes);
-app.use('/api/link', linkRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/sessions', sessionRoutes);
-app.use('/api/design', designRoutes);
 app.use('/api/inspiration', inspirationRoutes);
 app.use('/api/notes', noteRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/architecture-agent', architectureAgentRoutes);
-app.use('/api/tasks', taskRoutes);
+app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/upload', uploadRoutes);
 app.use('/api/webhooks', webhookRoutes);
 app.use('/api/github-app', githubAppWebhook);
@@ -250,7 +168,6 @@ const internalAuth = (req, res, next) => {
 };
 app.use('/internal', internalAuth, internalMetricsRoutes);
 
-
 // Unknown API routes return JSON, not Express's default HTML error page.
 app.use(['/api', '/internal'], (req, res) => {
   res.status(404).json({ message: 'Not found' });
@@ -258,46 +175,9 @@ app.use(['/api', '/internal'], (req, res) => {
 
 const distPath = path.join(__dirname, '..', 'dist');
 const distIndexHtml = path.join(distPath, 'index.html');
-// Health check endpoint with memory monitoring
-app.get('/health', (req, res) => {
-  const memoryUsage = process.memoryUsage();
-  const heapUsedMB = Math.round(memoryUsage.heapUsed / 1024 / 1024);
-  const heapTotalMB = Math.round(memoryUsage.heapTotal / 1024 / 1024);
-  const rssMB = Math.round(memoryUsage.rss / 1024 / 1024);
-
-  // Determine health status based on memory usage
-  const memoryLimit = 512; // 512 MB for Render free tier
-  const memoryPercent = (heapUsedMB / memoryLimit) * 100;
-
-  let status = 'healthy';
-  if (memoryPercent > 80) status = 'degraded';
-  if (memoryPercent > 95) status = 'critical';
-
-  const healthData = {
-    status,
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime(),
-    memory: {
-      heapUsed: `${heapUsedMB}MB`,
-      heapTotal: `${heapTotalMB}MB`,
-      rss: `${rssMB}MB`,
-      limit: `${memoryLimit}MB`,
-      percent: `${Math.round(memoryPercent)}%`
-    },
-    system: {
-      platform: process.platform,
-      nodeVersion: process.version,
-      arch: process.arch
-    },
-    queue: global.architectureQueue ? global.architectureQueue.getStats() : null
-  };
-
-  const statusCode = status === 'healthy' ? 200 : (status === 'degraded' ? 200 : 503);
-  res.status(statusCode).json(healthData);
-});
+app.use(require('./routes/healthRoutes'));
 if (fs.existsSync(distIndexHtml)) {
   app.use(express.static(distPath));
-
 
   app.get('/{*splat}', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/internal')) {
@@ -314,65 +194,15 @@ if (fs.existsSync(distIndexHtml)) {
   });
 }
 
-
-const MONGO_OPTIONS = {
-  dbName: 'ZYNC_USER',
-  retryWrites: false,
-  tls: true,
-  // tlsAllowInvalidCertificates intentionally removed: disabling certificate
-  // validation on production TLS is a MITM vector. Use a trusted CA for the
-  // database instead of disabling validation.
-  serverSelectionTimeoutMS: 30000,
-  socketTimeoutMS: 60000,
-  connectTimeoutMS: 30000,
-  autoCreate: false,
-  autoIndex: false,
-};
-
-const MAX_RETRIES = 5;
-const RETRY_DELAY_MS = 5000;
-
-async function connectWithRetry(attempt = 1) {
-  const mongoUri =
-    process.env.MONGO_URI && String(process.env.MONGO_URI).trim();
-  if (!mongoUri) {
-    console.warn(
-      '⚠️  MONGO_URI not set — skipping database connection (API will run without MongoDB).'
-    );
-    return;
+const mongoUri = String(process.env.MONGO_URI || '').trim();
+connectWithRetry(mongoUri, { connectOptions: connectOptions(mongoUri) });
+mongoose.connection.once('connected', async () => {
+  const { built, problems } = await buildIndexes();
+  console.log(`[MongoDB] ${built} indexes are in place`);
+  for (const { collection, fields, message } of problems) {
+    console.error(`[MongoDB] Index not built: ${collection} (${fields}): ${message}`);
   }
-  const isLocalMongo = mongoUri.includes('127.0.0.1') || mongoUri.includes('localhost');
-  const mongoOpts = {
-    ...MONGO_OPTIONS,
-    tls: isLocalMongo ? false : true,
-    ...(isLocalMongo ? {} : { dbName: 'ZYNC_USER' }),
-  };
-  if (isLocalMongo) {
-    delete mongoOpts.dbName;
-  }
-  try {
-    const conn = await mongoose.connect(mongoUri, mongoOpts);
-    console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
-    console.log(`   Database Name: ${conn.connection.name}`);
-  } catch (err) {
-    console.error(
-      `❌ MongoDB Connection Error (attempt ${attempt}/${MAX_RETRIES}): ${err.message}`
-    );
-    if (attempt < MAX_RETRIES) {
-      console.log(`   Retrying in ${RETRY_DELAY_MS / 1000}s...`);
-      await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
-      return connectWithRetry(attempt + 1);
-    }
-    console.error(
-      '⚠️  All DB connection attempts failed — server continues without DB.'
-    );
-  }
-}
-
-connectWithRetry().catch((err) => {
-  console.error('[MongoDB] Unexpected connection bootstrap error:', err);
 });
-
 
 const { connectRedis } = require('./utils/redisClient');
 connectRedis();
@@ -399,6 +229,7 @@ const startServer = (port) => {
   server.once('error', onError);
 
   const listenPort = Number(port) || 5000;
+  console.log(`Error reports are ${reporting ? 'on' : 'off (SENTRY_DSN is not set)'}`);
   console.log(
     `Binding HTTP server on 0.0.0.0:${listenPort} (PORT=${process.env.PORT || '(unset)'})`
   );
@@ -409,7 +240,8 @@ const startServer = (port) => {
   });
 };
 
-startServer(PORT);
+// Before anyone connects, because joining the other servers resets the rooms.
+require('./sockets/cluster').joinCluster(io).finally(() => startServer(PORT));
 
 // Keep-alive must outlive typical reverse-proxy idle timeouts (ALB/nginx/Render
 // use 60s) or clients see sporadic 502s on reused connections.
@@ -417,24 +249,33 @@ server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
 
 let shuttingDown = false;
-const shutdown = async (signal) => {
+const shutdown = async (signal, exitCode = 0) => {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`[Shutdown] ${signal} received, draining...`);
   const force = setTimeout(() => process.exit(1), 15000);
   force.unref();
   try {
-    await new Promise((resolve) => server.close(resolve));
-    io.close();
+    stopRetrying();
+    await drain({ io, server, save: require('./services/noteDocStore').flushAll });
+    console.log('[Shutdown] Everything is saved');
     await mongoose.disconnect().catch(() => {});
+  } catch (error) {
+    console.error('[Shutdown] Could not save everything:', error);
   } finally {
-    process.exit(0);
+    await errorReports.flush();
+    process.exit(exitCode);
   }
 };
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('unhandledRejection', (reason) => {
   console.error('[Process] Unhandled promise rejection:', reason);
+});
+// Nobody knows what still works after this, so save the open notes and let Render start anew.
+process.on('uncaughtException', (error) => {
+  console.error('[Process] Uncaught exception, stopping:', error);
+  shutdown('uncaughtException', 1);
 });
 
 app.use(errorHandler);

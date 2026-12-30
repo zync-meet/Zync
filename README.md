@@ -25,52 +25,64 @@
   </p>
 
   <br />
-  <a href="https://zync-meet.vercel.app"><img src="public/workspace-overview.png" width="900" style="border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" alt="Zync AI Workspace Overview" /></a>
+  <a href="https://zync-meet.vercel.app"><img src="docs/images/workspace-overview.webp" width="900" style="border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" alt="Zync AI Workspace Overview" /></a>
 </div>
 
 <br/>
 
 ## 📖 What is Zync?
 
-Modern teams are forced to fragment their workflows across five different apps: one for whiteboarding, one for docs, one for tasks, and another for AI generation. 
+Modern teams are forced to fragment their workflows across many different apps: one for docs, one for tasks, one for meetings, one for chat, and another for AI generation. 
 
-**Zync is an open-source, all-in-one workspace.** We merge real-time document editing, visual canvasing, and project management into a single, local-first platform. Unlike other tools, Zync is supercharged by multi-modal AI from the ground up to automate the busywork of project management. 
+**Zync is an open-source, all-in-one workspace.** It brings live notes, tasks, meetings, a calendar and chat into a single platform. Unlike other tools, Zync is supercharged by multi-modal AI from the ground up to automate the busywork of project management. 
 
-Your data, your servers, your workflow. Zync is built to be a better, open-source alternative to tools like Notion, Miro, and Linear.
+Your data, your servers, your workflow. Zync is built to be a better, open-source alternative to tools like Notion and Linear.
 
 ---
 
 ## ✨ Core Features
 
-### 📝 The Hyper-Fused Editor
-Many productivity apps claim to be a canvas, but Zync actually merges the doc and the whiteboard. Our flexible block-based architecture allows you to drop rich text, sticky notes, embedded web pages, multi-view databases, and shapes onto a limitless, edgeless canvas.
+### 📝 Shared Notes
+Write together in a block-based editor and see each other's changes as you type. Share a note or a whole folder, and choose who can edit and who can only read.
 
 <br/>
 <div align="center">
-  <a href="https://zync-meet.vercel.app"><img src="public/notes-editor.png" width="800" style="border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" alt="Zync Real-Time Notes & Editor" /></a>
+  <a href="https://zync-meet.vercel.app"><img src="docs/images/notes-editor.webp" width="800" style="border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" alt="Zync Real-Time Notes & Editor" /></a>
 </div>
 <br/>
 
-### 🤖 Multimodal AI Partner
-Zync integrates with **Kilo Code Gateway** (primary architecture agent) and **Groq** (fast task generation & commit analysis) as AI co-pilots.
-- **Architecture Agent:** Natural-language chat → structured JSON architecture maps via Kilo Gateway (`kilo-auto/free`).
-- **Project Architect:** Instant project scaffolding with tasks & deliverables via Groq ultra-low-latency inference.
-- **Commit Analysis:** GitHub webhook integration uses Groq to summarize architectural impact of commits.
+### 🐙 GitHub, Both Ways
+- **Issues:** open Issues become tasks. After that, closing an Issue finishes its task, and finishing a task closes its Issue.
+- **Pull requests:** opening one moves its task to *PR Raised*, and merging it moves the task to *Done*.
+- **Commits:** write `TASK-12` in a commit message to link it, or `Fixes TASK-12` to finish the task.
+
+### 🤖 AI That Asks First
+- **Architecture from your code:** Zync reads the main files of your repository and draws how it is built.
+- **Task ideas:** AI suggests the next tasks. Only the ones you pick are added.
+- **Architecture assistant:** ask questions or ask for changes. You decide whether to apply them to the diagram.
+
+When the AI cannot answer, Zync says so. It never fills the gap with a made-up result. AI services: Kilo, Groq and Gemini ([setup](docs/guides/GITHUB_APP_AND_AI_SETUP.md)).
 
 ### ⚡️ Real-Time Sync
 Zync utilizes **Yjs** (a high-performance CRDT implementation) and **WebSockets** to keep documents and boards in sync across collaborators in real time without merge conflicts.
 
-### 🔄 Kanban & GitHub Sync
-Don't duplicate your work. Zync features a built-in Kanban board that bidirectionally syncs with GitHub Issues and Projects. Move a card in Zync, and watch the issue update on GitHub.
+### ✅ Tasks, Meetings & Calendar
+Plan work on a drag-and-drop board with owners, due dates, priorities, labels, subtasks and comments. Schedule meetings, get reminders, and see everything in one calendar that can sync with Google Calendar.
 
 <br/>
 <div align="center">
-  <a href="https://zync-meet.vercel.app"><img src="public/kanban-board.png" width="800" style="border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" alt="Zync Kanban & GitHub Task Board" /></a>
+  <a href="https://zync-meet.vercel.app"><img src="docs/images/kanban-board.webp" width="800" style="border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" alt="Zync Kanban & GitHub Task Board" /></a>
 </div>
 <br/>
 
-### 💬 Embedded Instant Chat
-Stop context-switching to Slack or Discord. Zync features low-latency WebSockets communication embedded directly into your workspace, allowing teams to chat contextually right next to the canvas they are editing.
+### 💬 Chat
+Talk one-to-one, in groups, or in the chat every project has. Reply, react, edit, send files and search old messages, without leaving your work.
+
+### 🎨 Canvas
+Draw together on a shared board, right next to your notes. Built with [Excalidraw](https://github.com/excalidraw/excalidraw).
+
+### 📴 Works Offline
+No connection? Keep reading and editing notes and canvases you opened before, change tasks and write messages. Everything is sent when you are back ([what works offline](docs/features/63-offline-and-canvas.md)).
 
 ---
 
@@ -80,30 +92,25 @@ Stop context-switching to Slack or Discord. Zync features low-latency WebSockets
 |:---|:---:|:---:|:---:|
 | **Open Source** | 🟢 Yes | 🔴 No | 🔴 No |
 | **Self-Hostable** | 🟢 Yes | 🔴 No | 🔴 No |
-| **Local-First & Offline** | 🟢 Yes | 🔴 No | 🟡 Limited |
 | **Native AI Workflows** | 🟢 Deeply Integrated | 🟡 Paid Add-on | 🟡 Paid Add-on |
-| **Edgeless Canvas + Docs** | 🟢 Fully Merged | 🔴 Docs Only | 🔴 Canvas Only |
-| **GitHub Bidirectional Sync** | 🟢 Yes | 🟡 Third-party | 🔴 No |
 
 ---
 
 ## 🏗️ Architecture & How It Works
 
-Zync is built using enterprise-grade, modern open-source tools:
+Zync is built with modern open-source tools ([how it all fits together](docs/architecture/ARCHITECTURE.md)):
 
-- **Frontend**: A blazing fast Single Page Application built with **React**, **Vite**, and **TailwindCSS**. State is managed via **React Query** and **Jotai**.
+- **Frontend**: A Single Page Application built with **React**, **Vite**, and **TailwindCSS**. **React Query** keeps the answers of the server.
 - **Real-Time Engine**: Built on **Yjs** for conflict-free replicated data types (CRDTs), ensuring all clients stay perfectly in sync. **Socket.IO** handles the bidirectional transport layer.
-- **Backend**: A robust **Node.js/Express** API that handles authentication, REST endpoints, and orchestration.
-- **Database Layer**: **Prisma** handles complex relational data, while **MongoDB (Mongoose)** manages unstructured document data. **Redis** acts as our high-performance pub/sub and caching layer.
-- **AI Engine**: Kilo Code Gateway (architecture agent chat) + Groq SDK (project scaffolding & commit analysis).
+- **Backend**: A **Node.js/Express** API.
+- **Database Layer**: **MongoDB** through **Mongoose**. **Redis** passes live updates between servers and holds rate limits and the cache.
+- **AI Engine**: Groq, Kilo Code Gateway and Gemini, tried in turn.
 
 ---
 
 ## 🚀 Quick Start (Local Development)
 
-Getting Zync running locally takes less than 30 seconds thanks to our automated workspace hooks.
-
-Setting up Zync locally is completely frictionless. Our `postinstall` hooks handle the backend dependencies automatically.
+You need **Node.js 26**. [LOCAL_DEV.md](docs/LOCAL_DEV.md) shows how to run everything on your computer, without any accounts or keys.
 
 ```bash
 # 1. Clone the repository
@@ -116,6 +123,7 @@ npm install
 # 3. Setup Environment Variables
 cp .env.example .env
 cp backend/.env.example backend/.env
+# Fill in at least MONGO_URI and the Firebase settings
 
 # 4. Start the Application
 npm run dev
@@ -132,10 +140,11 @@ Take full control of your data. Zync is designed to be easily deployed on your o
 ### Managed Cloud (Vercel & Render)
 Zync includes out-of-the-box configuration files for one-click deployments:
 - **Frontend**: Deploy instantly via `vercel.json` on [Vercel](https://vercel.com).
-- **Backend**: Deploy as a Web Service via `render.yaml` on [Render](https://render.com).
+- **Backend**: Deploy as a Web Service via `render.yaml` on [Render](https://render.com). Then [keep it awake and watched](docs/guides/UPTIME.md).
+- **Database**: MongoDB Atlas. [Set it up, or move from another database](docs/guides/DATABASE.md).
 
 ### Oracle Cloud / Terraform
-For enterprise scale, we provide complete Terraform scripts to provision a highly-available Zync cluster on Oracle Cloud Infrastructure (OCI). See our [Oracle VM Setup Guide](docs/guides/ORACLE_VM_SETUP.md).
+To run the server on a machine of your own at Oracle Cloud, there are Terraform scripts. See the [Oracle VM Setup Guide](docs/guides/ORACLE_VM_SETUP.md).
 
 ---
 
@@ -145,34 +154,31 @@ Zync stands on the shoulders of open-source giants. We extend our deepest gratit
 * **[Yjs](https://yjs.dev/)**: The fundamental CRDT engine powering our real-time state management.
 * **[React](https://react.dev/) & [Vite](https://vitejs.dev/)**: For a blazing fast, component-driven frontend.
 * **[Socket.IO](https://socket.io/)**: Enabling low-latency, bidirectional communication.
-* **[Prisma](https://www.prisma.io/) & [MongoDB](https://www.mongodb.com/)**: Our robust database ORM and storage layer.
+* **[MongoDB](https://www.mongodb.com/) & [Mongoose](https://mongoosejs.com/)**: Our database and storage layer.
 
 ---
 
 ## 📚 Documentation
 
-Dive deeper into Zync's internals by exploring our comprehensive documentation in the `docs/` folder:
-
-**Architecture & Design**
-- 🏛️ [Master Architecture & System Design](docs/architecture/ARCHITECTURE.md)
-- 🏗️ [Tech Stack Overview](docs/architecture/tech_stack_overview.md)
-- 🧠 [AI Project Architect](docs/architecture/ai_project_architect.md)
-- 🔒 [Security & Auth Architecture](docs/architecture/security_and_auth_architecture.md)
-- ⚡️ [Performance Strategy](docs/architecture/performance_and_caching_strategy.md)
-
-**Guides & Audits**
-- 🚀 [Performance Audit](docs/audit/PERFORMANCE_AUDIT.md)
-- 🔑 [LinkedIn Login Guide](docs/guides/LINKEDIN_LOGIN_GUIDE.md)
-- ☁️ [Oracle VM Setup](docs/guides/ORACLE_VM_SETUP.md)
+- 🏛️ [How Zync works](docs/architecture/ARCHITECTURE.md)
+- 💻 [Run it on your computer](docs/LOCAL_DEV.md)
+- 🗄️ [Database](docs/guides/DATABASE.md) · [Uptime](docs/guides/UPTIME.md) · [Error reports](docs/guides/ERROR_REPORTS.md)
+- 🐙 [GitHub App and AI setup](docs/guides/GITHUB_APP_AND_AI_SETUP.md)
+- 📚 [All documents](docs/README.md)
 
 ---
 
 ## 🗺️ Roadmap
 
-- [x] Hyper-fused Markdown + Canvas Editor
+- [x] Block Notes Editor
 - [x] Real-time CRDT Sync
-- [x] Kilo Gateway Architecture Agent
-- [x] GitHub Kanban Bidirectional Sync
+- [x] AI Architecture, Task Ideas & Assistant
+- [x] Task Board with Comments, Subtasks & Due Dates
+- [x] Meetings, Calendar & Google Calendar Sync
+- [x] GitHub Issues & Pull Request Sync
+- [x] Group & Project Chat
+- [x] Canvas inside Notes
+- [x] Offline Mode
 - [ ] Desktop App (Electron/Tauri)
 - [ ] End-to-End Encryption (E2EE) for Workspaces
 - [ ] Plugin System for Custom AI Agents
@@ -194,12 +200,12 @@ Zync is proudly built and maintained by:
 
 We are building a vibrant, open-source community and we'd love for you to join us! Whether you are fixing a typo, optimizing a query, or building a massive new feature, all contributions are celebrated.
 
-1. Read our [Contributing Guide](docs/CONTRIBUTING.md) to understand our workflow.
+1. Read our [Contributing Guide](CONTRIBUTING.md) to understand our workflow.
 2. Review our [Contribution Workflow](docs/guides/contribution_workflow.md).
 3. Check out our [Issues Board](https://github.com/zync-meet/Zync/issues) and look for issues labeled `good first issue`.
 4. Connect with us on [LinkedIn](https://www.linkedin.com/company/zync-meet/), reach out via email at [consolemaster.app@gmail.com](mailto:consolemaster.app@gmail.com), or start a [GitHub Discussion](https://github.com/zync-meet/Zync/discussions) to get help.
 
-See also: [Code of Conduct](docs/CODE_OF_CONDUCT.md) · [Security Policy](SECURITY.md) · [Governance](GOVERNANCE.md) · [Changelog](CHANGELOG.md)
+See also: [Code of Conduct](CODE_OF_CONDUCT.md) · [Security Policy](SECURITY.md) · [Governance](GOVERNANCE.md) · [Changelog](CHANGELOG.md)
 
 ---
 

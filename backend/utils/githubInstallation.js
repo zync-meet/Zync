@@ -44,7 +44,8 @@
 const axios = require('axios');
 const User = require('../models/User');
 const cache = require('./cache');
-const { getAppJwt } = require('./githubAppAuth');
+const { getAppJwt, getInstallationAccessToken } = require('./githubAppAuth');
+const { decryptToken } = require('./githubToken');
 
 const GITHUB_API = 'https://api.github.com';
 const ACCEPT = 'application/vnd.github.v3+json';
@@ -71,10 +72,6 @@ const RESOLUTION = {
 const statusOf = (error) =>
   error?.status || error?.response?.status || null;
 
-/**
- * WHAT: Distinguishes an authoritative "this does not exist" from a transient
- * failure. WHY: Only an authoritative 404 may clear a stored installation id.
- */
 const isAuthoritativeMissing = (error) => {
   const status = statusOf(error);
   return status === 404 || status === 410;
@@ -95,10 +92,6 @@ const appRequest = async (path) => {
   });
 };
 
-/**
- * WHAT: Persists a freshly resolved installation id onto the user document.
- * WHY: Keeps the cached copy aligned with GitHub so subsequent calls are fast.
- */
 const persistInstallationId = async (uid, installationId) => {
   const user = await User.findOne({ uid }).select('githubIntegration').lean();
   const existing = user?.githubIntegration || {};
@@ -127,12 +120,6 @@ const persistInstallationId = async (uid, installationId) => {
   await cache.invalidate(reposCacheKey(uid), installationCacheKey(uid)).catch(() => {});
 };
 
-/**
- * WHAT: Confirms a stored installation id still exists on GitHub.
- * WHY: Cheap authoritative check before we trust or discard the cached id.
- *
- * @returns {'valid'|'suspended'|'missing'|'unknown'}
- */
 const verifyInstallationId = async (installationId) => {
   const numeric = Number.parseInt(installationId, 10);
   if (!Number.isFinite(numeric) || numeric <= 0) {
@@ -158,12 +145,6 @@ const verifyInstallationId = async (installationId) => {
   }
 };
 
-/**
- * WHAT: Finds the installation id for a GitHub account by login.
- * WHY: Lets Zync recover an id that was never stored, or was wrongly wiped.
- *
- * @returns {{ id: number|null, authoritativeMissing: boolean }}
- */
 const discoverInstallationId = async (login) => {
   if (!login) {
     return { id: null, authoritativeMissing: false };
@@ -195,16 +176,6 @@ const discoverInstallationId = async (login) => {
   return { id: null, authoritativeMissing: sawAuthoritativeMissing };
 };
 
-/**
- * WHAT: Resolves the effective GitHub App installation id for a Zync user,
- * healing the stored value when it has drifted from GitHub.
- * WHY: Single, trustworthy entry point so no caller ever has to guess whether
- * a failure means "uninstalled" or "GitHub hiccuped".
- *
- * @param {string} uid Zync user id
- * @param {{ forceRefresh?: boolean }} [options]
- * @returns {Promise<{installationId: string|null, reason: string, login: string|null}>}
- */
 const resolveInstallation = async (uid, options = {}) => {
   const { forceRefresh = false } = options;
 
@@ -288,11 +259,6 @@ const resolveInstallation = async (uid, options = {}) => {
   };
 };
 
-/**
- * WHAT: Builds an Octokit client scoped to the user's installation, retrying
- * once with a forced re-resolution if the first attempt is rejected.
- * WHY: Absorbs the stale-cached-token 401s that used to nuke the installation id.
- */
 const getInstallationOctokit = async (uid, options = {}) => {
   const appId = process.env.GITHUB_APP_ID;
   let privateKey = process.env.GITHUB_PRIVATE_KEY || process.env.GITHUB_APP_PRIVATE_KEY;
@@ -343,11 +309,6 @@ const getInstallationOctokit = async (uid, options = {}) => {
   }
 };
 
-/**
- * WHAT: Clears every cached artifact derived from the installation.
- * WHY: Called after repo create/delete and installation webhooks so the next
- * read reflects reality instead of a 5-minute-old snapshot.
- */
 const invalidateInstallationCaches = async (uid) => {
   if (!uid) {
     return;
@@ -355,7 +316,52 @@ const invalidateInstallationCaches = async (uid) => {
   await cache.invalidate(installationCacheKey(uid), reposCacheKey(uid)).catch(() => {});
 };
 
+/** What the Zync app may do in this installation, or null when GitHub does not say. */
+const getInstallationAccess = async (uid) => {
+  try {
+    const { installationId } = await resolveInstallation(uid);
+    const { data } = await appRequest(`/app/installations/${Number.parseInt(installationId, 10)}`);
+    return data;
+  } catch (error) {
+    console.warn('[GitHubInstallation] Could not read the permissions:', error.message);
+    return null;
+  }
+};
+
+const MAX_REPOS_TO_CHECK = 5;
+
+/**
+ * Whether this person may use an installation. The number comes from the
+ * browser, so without this check anyone could name someone else's and open
+ * their private repositories.
+ */
+const canUseInstallation = async (github, installationId) => {
+  const numeric = Number.parseInt(installationId, 10);
+  if (!Number.isFinite(numeric) || numeric <= 0) return false;
+  const { data } = await appRequest(`/app/installations/${numeric}`);
+  if (!data) return false;
+  if (github?.username && String(data.account?.login).toLowerCase() === String(github.username).toLowerCase()) return true;
+
+  // An organization's installation: only someone who administers its repositories can install the app.
+  const token = decryptToken(github?.accessToken);
+  if (!token) return false;
+  const appToken = await getInstallationAccessToken(numeric);
+  const { data: list } = await axios.get(`${GITHUB_API}/installation/repositories?per_page=${MAX_REPOS_TO_CHECK}`, {
+    headers: { Authorization: `Bearer ${appToken}`, Accept: ACCEPT },
+    timeout: 10000,
+  });
+  for (const repo of list.repositories || []) {
+    const isAdmin = await axios
+      .get(`${GITHUB_API}/repos/${repo.full_name}`, { headers: { Authorization: `Bearer ${token}`, Accept: ACCEPT }, timeout: 10000 })
+      .then((response) => Boolean(response.data?.permissions?.admin), () => false);
+    if (isAdmin) return true;
+  }
+  return false;
+};
+
 module.exports = {
+  canUseInstallation,
+  getInstallationAccess,
   RESOLUTION,
   resolveInstallation,
   getInstallationOctokit,

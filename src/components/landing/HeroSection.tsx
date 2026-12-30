@@ -1,102 +1,19 @@
-/**
- * @fileoverview HeroSection.tsx
- * @module HeroSection
- *
- * Hero section for Zync landing page.
- * Desktop (>=768px): 3D MacBook Pro preview with scroll interaction (100% unchanged).
- * Mobile (<768px): Normalized padding, clear headline spacing, and floating MobilePreview frame below CTAs.
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Client-Side Presentation & Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
-import { useState, useRef, useEffect } from 'react';
+import { Suspense, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useScroll, useTransform, animate } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { ArrowRight } from 'lucide-react';
-import DesktopPreview from '@/components/landing/DesktopPreview';
 import MobilePreview from '@/components/landing/MobilePreview';
 import { SimulatedCursor } from '@/components/landing/SimulatedCursor';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { lazyView } from '@/lib/lazy-view';
+
+// The demo is much larger than the rest of the page, which must not wait for it.
+const DesktopPreview = lazyView(() => import('@/components/landing/DesktopPreview'));
 
 const HeroSection = () => {
-  const [email, setEmail] = useState('');
   const navigate = useNavigate();
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 768);
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, []);
+  const isMobile = useIsMobile();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
@@ -111,7 +28,7 @@ const HeroSection = () => {
   const heroY = useTransform(scrollYProgress, [0, 0.6], [0, -50]);
 
   const handleGetStarted = () => {
-    navigate('/signup', { state: { email } });
+    navigate('/signup');
   };
 
   return (
@@ -270,7 +187,7 @@ const HeroSection = () => {
                     });
                   }
                 }}
-                className="h-12 px-8 w-full sm:w-auto rounded-full text-base font-medium bg-surface-glass-regular backdrop-blur-md border border-border/10 hover:bg-surface-glass-thick group active:scale-95 transition-all"
+                className="h-12 px-8 w-full sm:w-auto rounded-full text-base font-medium bg-surface-glass-regular backdrop-blur-md border border-border hover:bg-surface-glass-thick group active:scale-95 transition-all"
               >
                 Explore How It Works
                 <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
@@ -320,12 +237,12 @@ const HeroSection = () => {
                     </div>
                   </div>
                   <div
-                    className="relative rounded-[1.2rem] bg-sidebar border border-border/50 w-full flex-1 overflow-hidden"
+                    className="relative rounded-[1.2rem] bg-sidebar border border-border w-full flex-1 overflow-hidden"
                     style={{
                       boxShadow: 'inset 0 0 0 1px hsl(var(--foreground) / 0.05)',
                     }}
                   >
-                    <DesktopPreview />
+                    <Suspense fallback={null}><DesktopPreview /></Suspense>
                   </div>
                 </div>
               </div>

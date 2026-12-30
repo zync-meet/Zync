@@ -1,6 +1,6 @@
 # Running Zync Fully Locally
 
-This guide explains how to run Zync entirely on your local machine using local Docker containers (MongoDB, Redis), the Firebase Emulator Suite (Auth, Firestore, Storage), and our demo workspace seed script. No external API keys or cloud credentials are required.
+This guide explains how to run Zync entirely on your local machine using local Docker containers (MongoDB, Redis), the Firebase Auth emulator, and our demo workspace seed script. No external API keys or cloud credentials are required.
 
 ---
 
@@ -11,10 +11,8 @@ This guide explains how to run Zync entirely on your local machine using local D
 | **MongoDB** | `mongodb://127.0.0.1:27018/zync_local` | Docker container (`mongo:7`), unencrypted (no TLS) |
 | **Redis** | `redis://127.0.0.1:6380` | Docker container (`redis:7-alpine`), cache and session store |
 | **Firebase Auth Emulator** | `127.0.0.1:9099` | Local user authentication (`demo-zync`) |
-| **Firebase Firestore Emulator** | `127.0.0.1:8088` | Local real-time documents and team snapshots |
-| **Firebase Storage Emulator** | `127.0.0.1:9199` | Local asset and media bucket |
 | **Zync Backend API** | `http://localhost:5010` | Express REST API, WebSockets, Mongoose |
-| **Zync Frontend (Vite)** | `http://localhost:5311` | React 18 SPA with Tailwind and TanStack Query |
+| **Zync Frontend (Vite)** | `http://localhost:5311` | React SPA with Tailwind and TanStack Query |
 
 ---
 
@@ -22,7 +20,7 @@ This guide explains how to run Zync entirely on your local machine using local D
 
 Ensure you have the following installed on your system:
 - **Docker** and Docker CLI
-- **Node.js** (v18+ or v20+) and **npm**
+- **Node.js** 26 (see `.nvmrc`) and **npm**
 - **Firebase CLI** (`npm install -g firebase-tools` or `npx firebase-tools`)
 
 ---
@@ -53,16 +51,14 @@ docker run -d \
 
 ### Step 3.2: Start the Firebase Emulator Suite
 
-Start the Firebase emulators for Auth, Firestore, and Storage under the `demo-zync` project:
+Start the Firebase emulator for Auth under the `demo-zync` project:
 
 ```bash
-firebase emulators:start --only auth,firestore,storage --project demo-zync
+firebase emulators:start --only auth --project demo-zync
 ```
 
 This starts:
 - Authentication emulator on `127.0.0.1:9099`
-- Cloud Firestore emulator on `127.0.0.1:8088`
-- Cloud Storage emulator on `127.0.0.1:9199`
 
 ---
 
@@ -90,7 +86,6 @@ REDIS_TLS=false
 # Firebase Emulators & Dummy GCP Service Account
 GCLOUD_PROJECT=demo-zync
 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
-FIRESTORE_EMULATOR_HOST=127.0.0.1:8088
 GCP_SERVICE_ACCOUNT_KEY='{"project_id":"demo-zync","client_email":"demo@demo-zync.iam.gserviceaccount.com"}'
 
 # Third-party integrations disabled for clean local boot
@@ -120,12 +115,9 @@ npm run dev
 ```
 
 Verify that the console logs clean startup messages:
-- `✅ MongoDB Connected: 127.0.0.1:27018`
 - `[github] GITHUB_APP_ID not set — GitHub App features disabled`
-- `[mailer] GOOGLE_REFRESH_TOKEN not set — Email sending disabled`
 - `[sheets] GOOGLE_SHEETS_CLIENT_EMAIL not set — Google Sheets logging disabled`
 - `[cloudinary] CLOUDINARY_CLOUD_NAME not set — Cloudinary media upload disabled`
-- `[kilo] KILO_CODE_GATEWAY_URL not set — Kilo Code Gateway disabled (using local fallback architecture)`
 - `🚀 Server successfully started on port 5010`
 
 ---
@@ -143,7 +135,7 @@ The script:
 1. Verifies local safety constraints (refuses to run unless `MONGO_URI` is local, emulators are active, and project is `demo-*`).
 2. Clears any previous demo records to ensure full idempotency.
 3. Provisions 4 demo users in the Auth emulator and MongoDB (`alex@zync.dev`, `priya@zync.dev`, `rahul@zync.dev`, `sneha@zync.dev`).
-4. Creates team **"Zync Core"** and syncs its snapshot to Firestore.
+4. Creates team **"Zync Core"**.
 5. Populates 3 projects: **"Zync Dashboard"**, **"API Gateway"**, and **"Mobile App"**.
 6. Generates 30 tasks across all statuses (`Ready`, `In Progress`, `Review`, `Done`) with assigned users and commit links.
 7. Seeds 6 rich BlockNote documents (including pinned *"Architecture Plan"* and *"Sprint 14 Planning"*).
@@ -191,7 +183,7 @@ Sign in on the login page using the seeded demo credentials:
 
 Once authenticated, explore the fully populated workspace:
 - **Dashboard / Home:** View sprint metrics, active tasks count, and team activity timeline.
-- **My Workspace & Project Details:** Inspect the 3 projects, browse the Kanban board with cards in *Ready*, *In Progress*, *Review*, and *Done*, and check step hierarchies.
+- **Projects & Project Details:** Inspect the 3 projects, browse the Kanban board with cards in *Ready*, *In Progress*, *Review*, and *Done*, and check step hierarchies.
 - **Notes:** Open the pinned *"Architecture Plan"*, *"Sprint 14 Planning"*, or *"API Rate-Limit Design"* notes rendered via BlockNote.
 - **Chat:** View the conversational threads with Priya Sharma and Rahul Patel.
 - **Calendar & Meetings:** View scheduled meetings (Daily Standup, Architecture Review, Sprint 14 Demo, etc.).

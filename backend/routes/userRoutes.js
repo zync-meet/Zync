@@ -1,100 +1,31 @@
-/**
- * @fileoverview userRoutes.js
- * @module userRoutes
- *
- * ============================================================================
- * ZYNC ENTERPRISE ARCHITECTURE DOCUMENTATION
- * ============================================================================
- *
- * 1. ARCHITECTURAL CONTEXT
- * ----------------------------------------------------------------------------
- * This module is a critical component of the Zync platform's Server-Side API & Business Logic Layer.
- * It is designed to operate within a highly scalable, distributed micro-services
- * or monolithic-hybrid architecture. The logic contained within this file has 
- * been strictly organized to adhere to SOLID principles, ensuring maintainability,
- * scalability, and ease of testing.
- *
- * 2. SECURITY CONSIDERATIONS
- * ----------------------------------------------------------------------------
- * - Data Sanitization: All inputs processed by this module must be sanitized
- *   to prevent Cross-Site Scripting (XSS) and SQL/NoSQL Injection attacks.
- * - Authentication: If this module handles sensitive user data, it assumes
- *   that the calling context has already verified the user's JWT or session token.
- * - Rate Limiting: High-frequency operations triggered by this file should be
- *   subject to API rate limiting to prevent Denial of Service (DoS) attacks.
- * - PII Handling: Personally Identifiable Information (PII) must never be
- *   logged in plaintext by this module.
- *
- * 3. PERFORMANCE & OPTIMIZATION
- * ----------------------------------------------------------------------------
- * - Time Complexity: Operations within this file are optimized for O(1) or O(n)
- *   where possible. Nested iterations should be strictly reviewed.
- * - Memory Management: Variables and closures should be properly scoped to 
- *   prevent memory leaks, especially in long-running Node.js processes or
- *   React component lifecycles.
- * - Caching: Redundant data fetching or heavy computations should leverage
- *   Redis (backend) or React Query / local state (frontend) caching mechanisms.
- *
- * 4. TESTING GUIDELINES
- * ----------------------------------------------------------------------------
- * - Unit Tests: Every exported function or component in this file must have 
- *   accompanying unit tests covering at least 90% of the code paths.
- * - Mocking: External dependencies (APIs, databases, third-party libraries)
- *   must be mocked using Jest to ensure deterministic test results.
- * - Integration: This module should be tested in conjunction with its immediate
- *   dependencies to verify data flow integrity.
- *
- * 5. ERROR HANDLING STRATEGY
- * ----------------------------------------------------------------------------
- * - Graceful Degradation: If a non-critical subsystem fails, this module should
- *   catch the error and fallback to a safe default state rather than crashing.
- * - Logging: All unhandled exceptions must be logged to the central monitoring
- *   system (e.g., Sentry, Datadog) with full stack traces and context.
- * - User Feedback: Frontend components must provide clear, localized error
- *   messages to the user without exposing sensitive technical details.
- *
- * 6. STATE MANAGEMENT (FRONTEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - If this is a React component, avoid prop drilling by leveraging Context API
- *   or global state stores (Zustand/Redux) for deeply nested state.
- * - Side effects (useEffect) must carefully manage their dependency arrays to
- *   prevent infinite render loops.
- *
- * 7. DATABASE INTERACTIONS (BACKEND SPECIFIC)
- * ----------------------------------------------------------------------------
- * - Queries must be indexed and optimized. Avoid N+1 query problems by using
- *   Prisma's include/select capabilities effectively.
- * - Database transactions should be used for all multi-step write operations
- *   to ensure ACID compliance and data consistency.
- *
- * ============================================================================
- * @author Chitkul Lakshya <consolemaster.app@gmail.com>
- * @copyright Copyright (c) 2026 Zync Meet. All rights reserved.
- * @license AGPL-3.0-only
- * ============================================================================
- */
 const express = require('express');
+const chatService = require('../services/chatService');
 const crypto = require('crypto');
 const router = express.Router();
-const bcrypt = require('bcryptjs');
+const { checkPin, setPin } = require('../services/securityPin');
 const verifyToken = require('../middleware/authMiddleware');
 const User = require('../models/User');
 const Team = require('../models/Team');
-const Project = require('../models/Project');
-const { encrypt } = require('../utils/encryption');
 const { sendZyncEmail } = require('../services/mailer');
+const {
+  PUBLIC_USER_FIELDS,
+  OWN_USER_FIELDS,
+  stripPrivateUserFields,
+} = require('../utils/userFields');
+const { isTeamMember } = require('../utils/teamAccess');
 const { appendRow } = require('../services/sheetLogger');
 const { normalizeDoc, normalizeDocs } = require('../utils/normalize');
 const { paginateArray, setPaginationHeaders } = require('../utils/pagination');
 const {
   getNewUserRegistrationTemplate,
-  getPhoneVerificationEmailHtml,
   getChatRequestEmailHtml,
   getAccountDeletionCodeEmailHtml,
 } = require('../utils/emailTemplates');
-const { deleteCloudinaryAsset } = require('../services/cloudinaryService');
-const { resolveIp } = require('../services/geoService');
+const { deleteAccount, previewDeletion } = require('../services/accountDeletion');
+const { handleErrors, RequestError } = require('../utils/requestError');
+const { relatedUids } = require('../services/peopleService');
 const cache = require('../utils/cache');
+const { byEmail } = require('../utils/findByEmail');
 const { escapeRegExp } = require('../utils/regexUtils');
 
 const getNewUserAlertRecipients = () => {
@@ -108,21 +39,21 @@ const getNewUserAlertRecipients = () => {
     .filter(Boolean);
 };
 
-const wasUserInsertedFromUpsertResult = (result) => {
-  const lastErrorObject = result?.lastErrorObject;
-  if (!lastErrorObject) return false;
-
-  if (Object.prototype.hasOwnProperty.call(lastErrorObject, 'upserted')) {
-    return Boolean(lastErrorObject.upserted);
-  }
-
-  if (
-    Object.prototype.hasOwnProperty.call(lastErrorObject, 'updatedExisting')
-  ) {
-    return lastErrorObject.updatedExisting === false;
-  }
-
-  return false;
+/** Two requests of a new user can both try to create the profile; the second one finds it. */
+const saveProfile = async (uid, update) => {
+  const save = () =>
+    User.findOneAndUpdate({ uid }, update, {
+      upsert: true,
+      returnDocument: 'after',
+      lean: true,
+      setDefaultsOnInsert: true,
+      includeResultMetadata: true,
+    });
+  const { value, lastErrorObject } = await save().catch((error) => {
+    if (error.code !== 11000 || !error.keyPattern?.uid) throw error;
+    return save();
+  });
+  return { user: value, isNew: lastErrorObject?.updatedExisting === false };
 };
 
 const dispatchNewUserNotifications = ({ displayName, email, uid }) => {
@@ -150,17 +81,6 @@ const dispatchNewUserNotifications = ({ displayName, email, uid }) => {
   );
 };
 
-const sendVerificationEmail = async (email, code) => {
-  return sendZyncEmail(
-    email,
-    'Phone Verification Code',
-    getPhoneVerificationEmailHtml({ code }),
-    `Your verification code is: ${code}`
-  );
-};
-
-
-
 router.get('/me', verifyToken, async (req, res) => {
   try {
     const cacheKey = `user:me:${req.user.uid}`;
@@ -170,7 +90,7 @@ router.get('/me', verifyToken, async (req, res) => {
 
     const user = await User.findOne({ uid: req.user.uid })
       .select(
-        '-githubIntegration.accessToken -googleIntegration.accessToken -googleIntegration.refreshToken -deleteConfirmationCode -deleteConfirmationExpires -phoneVerificationCode -phoneVerificationCodeExpires'
+        OWN_USER_FIELDS
       )
       .lean();
     if (!user) return res.status(404).json({ message: 'User not found' });
@@ -188,10 +108,11 @@ router.get('/me', verifyToken, async (req, res) => {
   }
 });
 
+const text = (value, max = 500) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+
 router.post('/sync', verifyToken, async (req, res) => {
   const {
     uid: bodyUid,
-    email,
     displayName,
     photoURL,
     phoneNumber,
@@ -207,226 +128,82 @@ router.post('/sync', verifyToken, async (req, res) => {
 
   try {
     const existingUser = await User.findOne({ uid }).lean();
-    const safeEmail = email || existingUser?.email;
+    // Only the verified token may set the email. It is used to find people when
+    // sharing notes, so a client-supplied value would allow impersonation.
+    const safeEmail = req.user.email || existingUser?.email;
     if (!safeEmail) {
       return res
         .status(400)
         .json({ message: 'Email is required to sync user profile' });
     }
 
-    let finalDisplayName = displayName;
-    if (!finalDisplayName && safeEmail) {
-      finalDisplayName = safeEmail.split('@')[0];
-    }
-
+    // What somebody chose in Settings stays. The login only fills what is empty.
+    const emailName = safeEmail.split('@')[0];
+    const chosen = existingUser?.displayName && existingUser.displayName !== emailName;
     const updateData = {
       email: safeEmail,
+      emailVerified: req.user.emailVerified === true,
       status: 'online',
       lastSeen: new Date(),
     };
-    if (finalDisplayName) updateData.displayName = finalDisplayName;
-    if (photoURL) updateData.photoURL = photoURL;
-    if (phoneNumber !== undefined) updateData.phoneNumber = phoneNumber;
-    if (firstName) updateData.firstName = firstName;
-    if (lastName) updateData.lastName = lastName;
-    if (timezone) updateData.timezone = timezone;
+    if (!chosen) updateData.displayName = text(displayName, 80) || emailName;
+    for (const [field, value] of Object.entries({ photoURL, firstName, lastName, phoneNumber })) {
+      if (!existingUser?.[field] && text(value)) updateData[field] = text(value);
+    }
+    if (text(timezone)) updateData.timezone = text(timezone);
 
-    const user = await User.findOneAndUpdate(
-      { uid },
-      {
-        $set: updateData,
-        $setOnInsert: {
-          uid,
-          displayName: finalDisplayName || 'User',
-          firstName: firstName || null,
-          lastName: lastName || null,
-          photoURL: photoURL || null,
-          phoneNumber: phoneNumber || null,
-          status: 'online',
-          lastSeen: new Date(),
-          createdAt: new Date(),
-          welcomeNotificationSent: true,
-        },
-      },
-      {
-        upsert: true,
-        new: true,
-        lean: true,
-        setDefaultsOnInsert: true,
-      }
-    );
+    const { user, isNew } = await saveProfile(uid, {
+      $set: updateData,
+      // Nothing that is also in $set: MongoDB refuses the whole update then.
+      $setOnInsert: { welcomeNotificationSent: true },
+    });
 
-    const isNewUserInsert = !existingUser || wasUserInsertedFromUpsertResult(user);
-
-    if (isNewUserInsert) {
+    if (isNew) {
       console.log(
-        `[SYNC] Sending welcome notifications for newly inserted user: ${uid} (${email})`
+        `[SYNC] Sending welcome notifications for newly inserted user: ${uid}`
       );
 
       dispatchNewUserNotifications({
-        displayName: finalDisplayName,
+        displayName: user.displayName,
         email: safeEmail,
         uid,
       });
-    }
-
-
-    if (!user.country) {
-      const clientIp =
-        req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip;
-      resolveIp(clientIp)
-        .then((geo) => {
-          if (geo) {
-            User.updateOne(
-              { uid },
-              {
-                $set: {
-                  country: geo.country,
-                  countryCode: geo.countryCode,
-                  city: geo.city,
-                },
-              }
-            ).catch(() => {});
-          }
-        })
-        .catch(() => {});
     }
 
     const teams = await Team.find({ members: user.uid }).lean();
     const teamInfo = teams.length > 0 ? normalizeDoc(teams[0]) : null;
 
     cache.invalidate(`user:me:${uid}`);
-    res.status(200).json({ ...normalizeDoc(user), teamId: teamInfo });
+    res.status(200).json({ ...stripPrivateUserFields(normalizeDoc(user)), teamId: teamInfo });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: 'Another account already uses this email address. Please contact support.' });
+    }
     console.error('Error syncing user:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-router.post('/sync-github', verifyToken, async (req, res) => {
-  const { accessToken, username, firebaseUid } = req.body;
-  const uid = req.user?.uid || firebaseUid;
-
-  if (!accessToken) {
-    return res.status(400).json({ message: 'GitHub Access Token is required' });
-  }
-
-  try {
-    const encryptedToken = encrypt(accessToken);
-
-    const user = await User.findOneAndUpdate(
-      { uid },
-      {
-        $set: {
-          githubIntegration: {
-            connected: true,
-            accessToken: encryptedToken,
-            username: username,
-            connectedAt: new Date().toISOString(),
-          },
-        },
-      },
-      {
-        returnDocument: 'after',
-        lean: true,
-        select:
-          '-githubIntegration.accessToken -deleteConfirmationCode -deleteConfirmationExpires -phoneVerificationCode -phoneVerificationCodeExpires',
-      }
-    );
-
-    if (!user) {
-      return res
-        .status(404)
-        .json({ message: 'User not found in database. Please refresh.' });
-    }
-
-    cache.invalidate(`user:me:${uid}`);
-    res.json({
-      message: 'GitHub account linked successfully',
-      user: normalizeDoc(user),
-    });
-  } catch (error) {
-    console.error('Error syncing GitHub data:', error);
-    res
-      .status(500)
-      .json({ message: 'Server error updating GitHub integration' });
-  }
-});
-
-
-router.get('/detect-location', verifyToken, async (req, res) => {
-  try {
-    const clientIp =
-      req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip;
-    const geo = await resolveIp(clientIp);
-
-    if (!geo) {
-      return res.json({
-        timezone: null,
-        country: null,
-        countryCode: null,
-        city: null,
-      });
-    }
-
-
-    const uid = req.user.uid;
-    await User.updateOne(
-      { uid },
-      {
-        $set: {
-          country: geo.country,
-          countryCode: geo.countryCode,
-          city: geo.city,
-        },
-      }
-    );
-    cache.invalidate(`user:me:${uid}`);
-
-    res.json(geo);
-  } catch (error) {
-    console.error('Error detecting location:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-router.get('/search', verifyToken, async (req, res) => {
-  const rawQuery = req.query.query;
-  if (typeof rawQuery !== 'string' || !rawQuery.trim()) return res.json([]);
-  // Escape user input (a bare '(' used to 500, and crafted patterns can burn DB CPU)
-  // and cap its length.
-  const query = rawQuery.trim().slice(0, 64);
-
-  try {
-    const currentUserUid = req.user.uid;
-    const searchLower = escapeRegExp(query.toLowerCase());
-
-    const users = await User.find({
-      uid: { $ne: currentUserUid },
-      $or: [
-        { displayName: { $regex: searchLower, $options: 'i' } },
-        { email: { $regex: searchLower, $options: 'i' } },
-        { firstName: { $regex: searchLower, $options: 'i' } },
-        { lastName: { $regex: searchLower, $options: 'i' } },
-      ],
-    })
-      .select('uid displayName email photoURL status lastSeen teamMemberships')
-      .limit(200)
-      .lean();
-
-    const { items, pagination } = paginateArray(
-      normalizeDocs(users),
-      req.query,
-      { defaultLimit: 20, maxLimit: 100 }
-    );
-    setPaginationHeaders(res, pagination);
-
-    res.json(items);
-  } catch (error) {
-    console.error('Error searching users:', error);
-    res.status(500).json({ message: 'Server error during search' });
-  }
-});
+/**
+ * Finds people to send a chat request to: by part of the name, or by the full
+ * email address. Addresses are never shown, so nobody can collect them here.
+ */
+router.get('/search', verifyToken, handleErrors(async (req, res) => {
+  const query = typeof req.query.query === 'string' ? req.query.query.trim().slice(0, 100) : '';
+  if (query.length < 2) return res.json([]);
+  const pattern = escapeRegExp(query);
+  const users = await User.find({
+    uid: { $ne: req.user.uid },
+    $or: [
+      { displayName: { $regex: pattern, $options: 'i' } },
+      byEmail(query),
+    ],
+  })
+    .select('uid displayName photoURL')
+    .limit(20)
+    .lean();
+  res.json(users.map(({ uid, displayName, photoURL }) => ({ uid, displayName: displayName || 'Zync user', photoURL })));
+}));
 
 router.post('/chat-request', verifyToken, async (req, res) => {
   const { recipientId, message } = req.body;
@@ -480,7 +257,7 @@ router.post('/chat-request', verifyToken, async (req, res) => {
         message: message || '',
       }),
       `New Chat Request from ${sender.displayName}: "${message}"`
-    )).catch((e) => console.error('[mail] background send failed:', e && e.message));
+    )).catch((e) => console.error('[mail] background send failed:', e));
 
     cache.invalidate(`user:me:${recipientId}`);
     res.json({ message: 'Chat request sent successfully' });
@@ -535,6 +312,13 @@ router.post('/chat-request/respond', verifyToken, async (req, res) => {
         { uid: senderId },
         { $addToSet: { connections: recipientUid } }
       );
+      // What was written with the request becomes the first message of the chat.
+      const { message } = chatRequests[requestIndex];
+      if (message) {
+        await chatService
+          .send(senderId, chatService.directId(senderId, recipientUid), { text: String(message) })
+          .catch((error) => console.error('[Chat] Could not add the request message:', error));
+      }
     }
 
     res.json({ message: `Request ${status}` });
@@ -590,10 +374,13 @@ router.get('/', verifyToken, async (req, res) => {
     if (teamId) {
       const team = await Team.findById(teamId).lean();
       if (!team) return res.status(404).json({ message: 'Team not found' });
+      if (!isTeamMember(team, req.user.uid)) {
+        return res.status(403).json({ message: 'You are not a member of this team' });
+      }
       const users = await User.find({ uid: { $in: team.members } })
         .sort({ lastSeen: -1 })
         .select(
-          '-githubIntegration.accessToken -deleteConfirmationCode -deleteConfirmationExpires -phoneVerificationCode -phoneVerificationCodeExpires'
+          PUBLIC_USER_FIELDS
         )
         .lean();
       const { items, pagination } = paginateArray(
@@ -604,31 +391,12 @@ router.get('/', verifyToken, async (req, res) => {
       return res.status(200).json(items);
     }
 
-    const relatedUids = new Set(currentUser.connections || []);
+    const related = await relatedUids(req.user.uid);
+    related.add(req.user.uid);
 
-    const [allMyTeams, ownedTeams, myProjects, ownedProjects] = await Promise.all([
-      Team.find({ members: req.user.uid }).lean(),
-      Team.find({ ownerId: req.user.uid }).lean(),
-      Project.find({ team: req.user.uid }).lean(),
-      Project.find({ ownerUid: req.user.uid }).lean(),
-    ]);
-
-    const uniqueTeams = [...allMyTeams, ...ownedTeams];
-    uniqueTeams.forEach((t) => {
-      if (t.members) t.members.forEach((m) => relatedUids.add(m));
-    });
-
-    const uniqueProjects = [...myProjects, ...ownedProjects];
-    uniqueProjects.forEach((p) => {
-      if (p.team) p.team.forEach((m) => relatedUids.add(m));
-      if (p.ownerUid) relatedUids.add(p.ownerUid);
-    });
-
-    relatedUids.add(req.user.uid);
-
-    const users = await User.find({ uid: { $in: Array.from(relatedUids) } })
+    const users = await User.find({ uid: { $in: Array.from(related) } })
       .select(
-        '-githubIntegration.accessToken -deleteConfirmationCode -deleteConfirmationExpires -phoneVerificationCode -phoneVerificationCodeExpires'
+        PUBLIC_USER_FIELDS
       )
       .sort({ lastSeen: -1 })
       .lean();
@@ -655,7 +423,7 @@ router.get('/:uid', verifyToken, async (req, res) => {
     }
     const user = await User.findOne({ uid: req.params.uid })
       .select(
-        '-githubIntegration.accessToken -deleteConfirmationCode -deleteConfirmationExpires -phoneVerificationCode -phoneVerificationCodeExpires'
+        OWN_USER_FIELDS
       )
       .lean();
     if (!user) return res.status(404).json({ message: 'User not found' });
@@ -676,7 +444,6 @@ const PROFILE_UPDATE_FIELDS = [
   'phoneNumber',
   'country',
   'countryCode',
-  'city',
   'timezone',
 ];
 const PROFILE_FIELD_MAX_LEN = 500;
@@ -722,296 +489,73 @@ router.put('/:uid', verifyToken, async (req, res) => {
     );
     if (!user) return res.status(404).json({ message: 'User not found' });
     cache.invalidate(`user:me:${uid}`);
-    res.status(200).json(normalizeDoc(user));
+    res.status(200).json(stripPrivateUserFields(normalizeDoc(user)));
   } catch (error) {
     console.error('Error updating profile:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-router.post('/delete/request', verifyToken, async (req, res) => {
-  const { uid } = req.body;
+router.get('/delete/preview', verifyToken, handleErrors(async (req, res) => {
+  res.json(await previewDeletion(req.user.uid));
+}));
 
-  if (req.user.uid !== uid) {
-    return res.status(403).json({ message: 'Unauthorized' });
-  }
+router.post('/delete/request', verifyToken, handleErrors(async (req, res) => {
+  const { uid } = req.user;
+  const user = await User.findOne({ uid }).lean();
+  if (!user) throw new RequestError(404, 'User not found');
 
-  try {
-    const user = await User.findOne({ uid }).lean();
-    if (!user) return res.status(404).json({ message: 'User not found' });
-
-    // Cryptographically secure 6-digit code (Math.random() is predictable).
-    const code = String(crypto.randomInt(100000, 1000000));
-
-    await User.updateOne(
-      { uid },
-      {
-        $set: {
-          deleteConfirmationCode: code,
-          deleteConfirmationExpires: new Date(Date.now() + 10 * 60 * 1000),
-        },
-      }
-    );
-
-    await sendZyncEmail(
+  // Cryptographically secure 6-digit code (Math.random() is predictable).
+  const code = String(crypto.randomInt(100000, 1000000));
+  await User.updateOne(
+    { uid },
+    { $set: { deleteConfirmationCode: code, deleteConfirmationExpires: new Date(Date.now() + 10 * 60 * 1000) } }
+  );
+  const sent = await Promise.resolve(
+    sendZyncEmail(
       user.email,
       'Account Deletion Verification Code',
       getAccountDeletionCodeEmailHtml({ code }),
       `Verification Code: ${code}`
-    );
+    )
+  ).catch(() => null);
+  if (!sent) throw new RequestError(502, 'Could not send the email with the code. Please try again later.');
+  res.json({ message: 'Verification code sent to email' });
+}));
 
-    res.status(200).json({ message: 'Verification code sent to email' });
-  } catch (error) {
-    console.error('Error requesting deletion:', error);
-    res.status(500).json({ message: 'Server error' });
+router.post('/delete/confirm', verifyToken, handleErrors(async (req, res) => {
+  const { uid } = req.user;
+  const { code } = req.body || {};
+  if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new RequestError(400, 'Invalid code');
+
+  // Each code gives one try, so it cannot be guessed.
+  const user = await User.findOneAndUpdate(
+    { uid },
+    { $set: { deleteConfirmationCode: null, deleteConfirmationExpires: null } },
+    { returnDocument: 'before', lean: true }
+  );
+  if (!user) throw new RequestError(404, 'User not found');
+  if (user.deleteConfirmationCode !== code) {
+    throw new RequestError(400, 'Wrong code. Ask for a new one and try again.');
   }
-});
+  if (!(user.deleteConfirmationExpires > new Date())) throw new RequestError(400, 'This code is too old. Ask for a new one.');
 
-router.post('/delete/confirm', verifyToken, async (req, res) => {
-  const { uid, code } = req.body;
-  console.log(`[DELETE] Request to delete user: ${uid} with code: ${code}`);
+  const { loginRemoved } = await deleteAccount(uid, { io: req.app.get('io') });
+  res.json({ message: 'Account deleted', loginRemoved });
+}));
 
-  if (req.user.uid !== uid) {
-    console.warn(
-      `[DELETE] Unauthorized attempt by ${req.user.uid} to delete ${uid}`
-    );
-    return res.status(403).json({ message: 'Unauthorized' });
-  }
-
-  try {
-    const user = await User.findOne({ uid }).lean();
-    if (!user) {
-      console.warn(`[DELETE] User not found: ${uid}`);
-      return res.status(404).json({ message: 'User not found' });
-    }
-
-    if (user.deleteConfirmationCode !== code) {
-      console.warn(`[DELETE] Invalid code for user ${uid}`);
-      return res.status(400).json({ message: 'Invalid code' });
-    }
-
-    if (user.deleteConfirmationExpires < new Date()) {
-      console.warn(`[DELETE] Code expired for user ${uid}`);
-      return res.status(400).json({ message: 'Code expired' });
-    }
-
-    await Team.updateMany({ members: uid }, { $pull: { members: uid } });
-    console.log(`[DELETE] Removed user ${uid} from teams`);
-
-
-    if (user.photoURL) {
-      try {
-        await deleteCloudinaryAsset(user.photoURL);
-        console.log(`[DELETE] Deleted profile photo for user: ${uid}`);
-      } catch (deleteError) {
-        console.warn(
-          `[DELETE] Failed to delete profile photo for user ${uid}:`,
-          deleteError.message
-        );
-      }
-    }
-
-    await User.deleteOne({ uid });
-    cache.invalidate(`user:me:${uid}`);
-    console.log(`[DELETE] User ${uid} deleted from database`);
-
-    try {
-      const { getAuth } = require('firebase-admin/auth');
-      await getAuth().deleteUser(uid);
-      console.log(
-        `[DELETE] User ${uid} deleted from Firebase Auth (server-side)`
-      );
-    } catch (fbError) {
-      console.error(
-        `[DELETE] Failed to delete user from Firebase Auth:`,
-        fbError.message
-      );
-    }
-
-    res.status(200).json({ message: 'User deleted successfully' });
-  } catch (error) {
-    console.error('Error confirming deletion:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// NOTE: Previously unauthenticated — anyone could set an arbitrary phone
-// number on any user record. Now requires a valid token and operates only on
-// the authenticated user.
-router.post('/verify-phone/request', verifyToken, async (req, res) => {
-  const uid = req.user.uid;
-  const { phoneNumber } = req.body;
-  try {
-    const user = await User.findOne({ uid }).lean();
-    if (!user) return res.status(404).json({ message: 'User not found' });
-
-    // Cryptographically secure 6-digit code (Math.random() is predictable).
-    const code = String(crypto.randomInt(100000, 1000000));
-
-    await User.updateOne(
-      { uid },
-      {
-        $set: {
-          phoneVerificationCode: code,
-          phoneVerificationCodeExpires: new Date(Date.now() + 10 * 60 * 1000),
-          phoneNumber: phoneNumber,
-          isPhoneVerified: false,
-        },
-      }
-    );
-
-    cache.invalidate(`user:me:${uid}`);
-    await sendVerificationEmail(user.email, code);
-
-    res.status(200).json({ message: 'Verification code sent to email' });
-  } catch (error) {
-    console.error('Error requesting verification:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// NOTE: Now requires a valid token and operates only on the authenticated
-// user (previously any uid could be passed in the body unauthenticated).
-router.post('/verify-phone/confirm', verifyToken, async (req, res) => {
-  const uid = req.user.uid;
-  const { code } = req.body;
-  try {
-    const user = await User.findOne({ uid }).lean();
-    if (!user) return res.status(404).json({ message: 'User not found' });
-
-    if (user.phoneVerificationCode !== code) {
-      return res.status(400).json({ message: 'Invalid code' });
-    }
-
-    if (user.phoneVerificationCodeExpires < new Date()) {
-      return res.status(400).json({ message: 'Code expired' });
-    }
-
-    await User.updateOne(
-      { uid },
-      {
-        $set: {
-          isPhoneVerified: true,
-          phoneVerificationCode: null,
-          phoneVerificationCodeExpires: null,
-        },
-      }
-    );
-
-    cache.invalidate(`user:me:${uid}`);
-    res.status(200).json({ message: 'Phone number verified successfully' });
-  } catch (error) {
-    console.error('Error verifying phone:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// --- Security PIN -----------------------------------------------------------
-// PIN must be 4-6 digits. After PIN_MAX_ATTEMPTS wrong guesses the PIN is
-// locked for PIN_LOCK_MS so it cannot be brute-forced (a 4-digit PIN only has
-// 10,000 combinations, far more than the global IP rate limit stops).
-const PIN_REGEX = /^\d{4,6}$/;
-const PIN_MAX_ATTEMPTS = 5;
-const PIN_LOCK_MS = 15 * 60 * 1000;
-
-// Returns minutes remaining if the PIN is currently locked, otherwise 0.
-const pinLockMinutes = (user) => {
-  if (user.pinLockedUntil && user.pinLockedUntil.getTime() > Date.now()) {
-    return Math.ceil((user.pinLockedUntil.getTime() - Date.now()) / 60000);
-  }
-  return 0;
-};
-
-// Checks a PIN guess and updates the failure counter atomically.
-// Returns true on match; false on mismatch (after recording the failure).
-const checkPinAttempt = async (user, candidate) => {
-  const isMatch = await bcrypt.compare(String(candidate), user.securityPin);
-  if (isMatch) {
-    if (user.pinFailedAttempts || user.pinLockedUntil) {
-      await User.updateOne(
-        { uid: user.uid },
-        { $set: { pinFailedAttempts: 0, pinLockedUntil: null } }
-      );
-    }
-    return true;
-  }
-  const expired =
-    user.pinLockedUntil && user.pinLockedUntil.getTime() <= Date.now();
-  const attempts = (expired ? 0 : user.pinFailedAttempts || 0) + 1;
-  const update =
-    attempts >= PIN_MAX_ATTEMPTS
-      ? { pinFailedAttempts: 0, pinLockedUntil: new Date(Date.now() + PIN_LOCK_MS) }
-      : { pinFailedAttempts: attempts };
-  await User.updateOne({ uid: user.uid }, { $set: update });
-  return false;
-};
-
-router.post('/set-pin', verifyToken, async (req, res) => {
+router.post('/set-pin', verifyToken, handleErrors(async (req, res) => {
   const { newPin, currentPin } = req.body || {};
-  try {
-    if (typeof newPin !== 'string' || !PIN_REGEX.test(newPin)) {
-      return res.status(400).json({ message: 'PIN must be 4-6 digits' });
-    }
-    const user = await User.findOne({ uid: req.user.uid }).select(
-      '+securityPin +pinFailedAttempts +pinLockedUntil'
-    );
-    if (!user) return res.status(404).json({ message: 'User not found' });
+  // Whoever has just logged in again may replace a forgotten PIN.
+  const loggedInNow = Date.now() / 1000 - (req.user.loggedInAt || 0) < 10 * 60;
+  await setPin(req.user.uid, newPin, currentPin, loggedInNow);
+  res.json({ message: 'Security PIN updated successfully' });
+}));
 
-    if (user.securityPin) {
-      if (!currentPin) return res.status(400).json({ message: 'Current PIN required' });
-      const locked = pinLockMinutes(user);
-      if (locked) {
-        return res
-          .status(429)
-          .json({ message: `Too many incorrect attempts. Try again in ${locked} minute(s).` });
-      }
-      if (!(await checkPinAttempt(user, currentPin))) {
-        return res.status(401).json({ message: 'Invalid current PIN' });
-      }
-    }
-
-    user.securityPin = await bcrypt.hash(newPin, 10);
-    user.pinFailedAttempts = 0;
-    user.pinLockedUntil = null;
-    await user.save();
-
-    res.json({ message: 'Security PIN updated successfully' });
-  } catch (error) {
-    console.error('Error setting PIN:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-router.post('/verify-pin', verifyToken, async (req, res) => {
-  const { pin } = req.body || {};
-  try {
-    if (typeof pin !== 'string' || !pin) {
-      return res.status(400).json({ message: 'PIN required' });
-    }
-    const user = await User.findOne({ uid: req.user.uid })
-      .select('+securityPin +pinFailedAttempts +pinLockedUntil')
-      .lean();
-    if (!user) return res.status(404).json({ message: 'User not found' });
-
-    if (!user.securityPin) return res.status(400).json({ message: 'Security PIN not set' });
-
-    const locked = pinLockMinutes(user);
-    if (locked) {
-      return res
-        .status(429)
-        .json({ message: `Too many incorrect attempts. Try again in ${locked} minute(s).` });
-    }
-
-    if (!(await checkPinAttempt(user, pin))) {
-      return res.status(401).json({ message: 'Invalid Security PIN' });
-    }
-
-    res.json({ message: 'Security PIN verified successfully', valid: true });
-  } catch (error) {
-    console.error('Error verifying PIN:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
+router.post('/verify-pin', verifyToken, handleErrors(async (req, res) => {
+  await checkPin(req.user.uid, req.body?.pin);
+  res.json({ message: 'Security PIN verified successfully', valid: true });
+}));
 
 router.post('/fcm-token', verifyToken, async (req, res) => {
   const { token, platform } = req.body;
@@ -1020,12 +564,8 @@ router.post('/fcm-token', verifyToken, async (req, res) => {
   }
   try {
     const uid = req.user.uid;
-    await User.updateOne(
-      { uid },
-      {
-        $pull: { fcmTokens: { token } },
-      }
-    );
+    // The device may have belonged to another person before.
+    await User.updateMany({ 'fcmTokens.token': String(token) }, { $pull: { fcmTokens: { token: String(token) } } });
     await User.updateOne(
       { uid },
       {

@@ -23,6 +23,22 @@ describe('Content-Security-Policy (backend production CSP)', () => {
     expect(CSP_DIRECTIVES['script-src']).not.toContain("'unsafe-inline'");
   });
 
+  // The live site gets its header from vercel.json, which cannot import this list.
+  it('allows on the live site everything that is allowed here', () => {
+    const { value } = require('../../vercel.json').headers[0].headers.find(({ key }) => key === 'Content-Security-Policy');
+    const live = Object.fromEntries(value.split(';').map((part) => part.trim().split(' ')).map(([name, ...sources]) => [name, sources]));
+    for (const [name, sources] of Object.entries(CSP_DIRECTIVES)) {
+      expect(live[name]).toEqual(expect.arrayContaining(sources.filter((source) => !source.includes('localhost'))));
+    }
+  });
+
+  it('allows the pictures of the Design page', () => {
+    const { SITES } = require('../services/designCollection');
+    const shown = require('../data/inspiration.json').filter(({ source, image }) => SITES.includes(source) && /^https/.test(image));
+    const hosts = new Set(shown.map(({ image }) => new URL(image).origin));
+    expect(CSP_DIRECTIVES['img-src']).toEqual(expect.arrayContaining([...hosts]));
+  });
+
   it('keeps the documented style-src unsafe-inline exception', () => {
     // React renders style={{...}} attributes throughout the UI; removing
     // this breaks the frontend. Documented in config/csp.js.
